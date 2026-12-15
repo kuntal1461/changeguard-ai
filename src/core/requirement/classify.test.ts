@@ -52,6 +52,42 @@ const rows: Row[] = [
     'material',
     'numbers',
   ],
+  [
+    'spelling typo fixed',
+    'description',
+    'Show the dialy limit on the transfer screen.',
+    'Show the daily limit on the transfer screen.',
+    'cosmetic',
+  ],
+  [
+    'two typos fixed',
+    'description',
+    'Recieve the refund on the custmer account',
+    'Receive the refund on the customer account',
+    'cosmetic',
+  ],
+  [
+    'short word swap is not a typo',
+    'description',
+    'The flag is true',
+    'The flag is tree',
+    'material',
+  ],
+  [
+    'three changed words are not a typo fix',
+    'description',
+    'Recieve refnud on custmer card',
+    'Receive refund on customer card',
+    'material',
+  ],
+  [
+    'a typo-like change of a condition word is not cosmetic',
+    'description',
+    'All fees apply except premium',
+    'All fees apply exempt premium',
+    'material',
+    'conditions',
+  ],
   // rule 2: numbers
   [
     'PAY-102 limit lowered',

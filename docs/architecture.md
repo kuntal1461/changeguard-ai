@@ -203,7 +203,7 @@ The engine is deterministic code, not an LLM: the same change always gives the s
 
 **Step 4: classify each changed field or AC item.**
 
-1. Equal after lower-casing and removing whitespace and punctuation → *cosmetic*.
+1. Equal after lower-casing and removing whitespace and punctuation (with the same numbers, so 1.5% → 15% is not cosmetic) → *cosmetic*. A spelling fix is also cosmetic: the same words in the same order except at most two words of five or more letters that are each one edit apart ("dialy" → "daily"), checked only when rules 2–4 find nothing.
 2. The set of numbers differs (handles ₹1,00,000 and 100,000, %, currency and units) → *material*.
 3. A condition word was added or removed (if, unless, except, exempt, only, not, at least, at most, maximum, minimum, within) → *material*.
 4. Obligation strength changed (may / should ↔ must / shall) → *material*.

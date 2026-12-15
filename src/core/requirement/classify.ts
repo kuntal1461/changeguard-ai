@@ -7,7 +7,7 @@
 import type { FieldDiff } from '../types';
 import type { TextDiff } from './diff';
 import { numberChange } from './numbers';
-import { wordSimilarity } from './similarity';
+import { words, wordSimilarity } from './similarity';
 
 export interface ClassifyConfig {
   conditionWords: readonly string[];
@@ -58,6 +58,43 @@ function obligationChange(before: string, after: string, cfg: ClassifyConfig): s
   return undefined;
 }
 
+/** Optimal string alignment distance, stopping early once it exceeds 1. */
+function withinOneEdit(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const restA = a.slice(i);
+  const restB = b.slice(i);
+  return (
+    restA.slice(1) === restB.slice(1) || // substitution
+    restA.slice(1) === restB || // deletion
+    restA === restB.slice(1) || // insertion
+    (restA.length >= 2 &&
+      restA[0] === restB[1] &&
+      restA[1] === restB[0] &&
+      restA.slice(2) === restB.slice(2)) // swap
+  );
+}
+
+/**
+ * Rule 1 refinement (typo fix): same words in the same order, except at most two words of
+ * five or more letters that are each one edit apart ("dialy" → "daily"). Only reached when
+ * no number, condition word or obligation word changed.
+ */
+function isTypoFix(before: string, after: string): boolean {
+  const a = words(before);
+  const b = words(after);
+  if (a.length !== b.length) return false;
+  let typos = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    const x = a[i]!;
+    const y = b[i]!;
+    if (x.length < 5 || y.length < 5 || !withinOneEdit(x, y) || ++typos > 2) return false;
+  }
+  return true;
+}
+
 export function classifyChange(diff: TextDiff, cfg: ClassifyConfig): FieldDiff {
   const head: FieldDiff = {
     field: diff.field,
@@ -82,6 +119,8 @@ export function classifyChange(diff: TextDiff, cfg: ClassifyConfig): FieldDiff {
   if (!numbers && squash(before) === squash(after)) return { ...head, class: 'cosmetic' };
   // 2–4. numbers, condition words, obligation strength
   if (numbers || conditions.length || obligation) return { ...detail, class: 'material' };
+  // 1b. a spelling fix of one or two longer words
+  if (diff.kind === 'changed' && isTypoFix(before, after)) return { ...head, class: 'cosmetic' };
   // 5. AC item added or removed; components or fix versions changed
   if ((diff.acId && diff.kind !== 'changed') || STRUCTURAL.has(diff.field))
     return { ...detail, class: 'material' };

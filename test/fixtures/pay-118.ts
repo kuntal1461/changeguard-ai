@@ -13,23 +13,38 @@ export const PAY_118 = {
 
   evidence: [
     {
-      id: 'e1', kind: 'qa', by: 'qa-account', at: '2026-12-14T11:00:00Z', version: 1,
+      id: 'e1',
+      kind: 'qa',
+      by: 'qa-account',
+      at: '2026-12-14T11:00:00Z',
+      version: 1,
       codeBaseline: { shas: ['d4e5f6'], prs: [{ id: 57, headSha: 'd4e5f6' }] },
-      source: 'status:QA Approved', state: 'valid',
+      source: 'status:QA Approved',
+      state: 'valid',
     },
   ] satisfies Evidence[],
 
   codeEventsAfterQa: [
     {
-      at: '2026-12-15T09:20:00Z', type: 'push', sha: '7a8b9c', author: 'dev-account',
-      message: 'Refactor limit rounding', branch: 'PAY-118-rounding',
+      at: '2026-12-15T09:20:00Z',
+      type: 'push',
+      sha: '7a8b9c',
+      author: 'dev-account',
+      message: 'Refactor limit rounding',
+      branch: 'PAY-118-rounding',
       files: ['src/payment/Rounding.java', 'src/payment/LimitValidator.java'],
-      class: 'material', highRisk: true,
+      class: 'material',
+      highRisk: true,
     },
     {
-      at: '2026-12-15T09:45:00Z', type: 'pr-merged', sha: '7a8b9c', author: 'dev-account', prId: 57,
+      at: '2026-12-15T09:45:00Z',
+      type: 'pr-merged',
+      sha: '7a8b9c',
+      author: 'dev-account',
+      prId: 57,
       files: ['src/payment/Rounding.java', 'src/payment/LimitValidator.java'],
-      class: 'material', highRisk: true,
+      class: 'material',
+      highRisk: true,
     },
   ] satisfies CodeEvent[],
 
@@ -39,7 +54,11 @@ export const PAY_118 = {
     score: 76,
     band: 'High' as const,
     rules: [
-      { id: 'R1', points: 25, reason: 'QA approval covers code d4e5f6; commit 7a8b9c landed after it' },
+      {
+        id: 'R1',
+        points: 25,
+        reason: 'QA approval covers code d4e5f6; commit 7a8b9c landed after it',
+      },
       { id: 'R13', points: 20, reason: 'Material code change after QA sign-off (2 files)' },
       { id: 'R14', points: 10, reason: 'Touches high-risk path src/payment/' },
       { id: 'R7', points: 6, reason: '2 linked tests (PAY-119, PAY-120)' },
