@@ -144,4 +144,4 @@ The PRD puts all 49 FRs in one release, and there are 6 days. The order above pu
 | --- | --- | --- | --- |
 | 2026-12-16 | M0 | Project structure created | — |
 | 2026-12-16 | M0 | Chose the lightweight architecture (feature folders on a pure core) | [ADR-0001](adr/0001-lightweight-feature-core-architecture.md); added T-0110 |
-| 2026-12-16 | M0 | Platform docs research: P1 (Bitbucket events in the Jira app) and P2 (reading dev info) look like **no**. Code drift needs a fallback. | **Open: choose a code-drift fallback** (requirements.md §7; webhooks → web trigger suggested) |
+| 2026-12-16 | M0 | Platform docs research: P1 (Bitbucket events in the Jira app) and P2 (reading dev info) look like **no**. Code drift needs a fallback. | Decided: webhooks → Forge web trigger ([ADR-0002](adr/0002-code-changes-via-webhooks.md)); T-0405/T-0407 rewritten, T-0406 dropped |

@@ -100,14 +100,12 @@ modules:
       events: [avi:jira:created:issue, avi:jira:updated:issue]
       filter:
         ignoreSelf: true                       # loop protection
-    - key: code-trigger                        # confirm: Bitbucket event names (T-0105)
-      function: codeTrigger
-      events: [avi:bitbucket:push:repository, avi:bitbucket:created:pullrequest,
-               avi:bitbucket:updated:pullrequest, avi:bitbucket:fulfilled:pullrequest]
-  scheduledTrigger:
-    - key: code-sync
-      function: codeSync
-      interval: fiveMinute
+  # Code activity arrives through repository webhooks (ADR-0002), not Bitbucket events or a dev-info sync.
+  webtrigger:
+    - key: code-webhook
+      function: codeWebhook
+      response:
+        type: dynamic
   consumer:
     - key: echo-consumer
       queue: echo-queue
@@ -176,8 +174,7 @@ modules:
   # Every handler is re-exported from src/index.ts; the comment shows the feature folder it lives in.
   function:
     - { key: issueTrigger, handler: index.issueTrigger }       # features/tracking
-    - { key: codeTrigger, handler: index.codeTrigger }         # features/tracking
-    - { key: codeSync, handler: index.codeSync }               # features/tracking
+    - { key: codeWebhook, handler: index.codeWebhook }         # features/tracking (ADR-0002)
     - { key: echoWorker, handler: index.echoWorker }           # features/tracking
     - { key: panelResolver, handler: index.panelResolver }     # features/issue-panel
     - { key: glanceResolver, handler: index.glanceResolver }   # features/glance
@@ -229,7 +226,7 @@ export async function recordRequirementChange(ctx, input) {
 }
 ```
 
-**Code event**: `features/tracking/code-trigger.ts` → `operations/record-code-event.ts` → `adapters/bitbucket` (diffstat) → `core/code/code-drift.ts` + `core/assess.ts` → `adapters/storage` → property.
+**Code event** ([ADR-0002](adr/0002-code-changes-via-webhooks.md)): Bitbucket/GitHub webhook → `features/tracking/code-webhook.ts` (verify signature) → `operations/record-code-event.ts` → `adapters/code-hosts/webhook-payloads.ts` (parse) → `core/code/code-drift.ts` + `core/assess.ts` → `adapters/storage` → property.
 
 **Panel open**: `features/issue-panel/resolver.ts` → `operations/get-change-impact.ts` (asUser context; recompute if behind; filter what the user cannot see) → `features/issue-panel/view-model.ts` → UI.
 

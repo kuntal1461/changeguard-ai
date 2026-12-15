@@ -18,6 +18,13 @@ Entry format:
 
 ---
 
+## 2026-12-16 — Claude — ADR-0002, T-0104, T-0105, T-0106
+
+**Done:** Code changes will arrive through repository webhooks to a Forge web trigger ([ADR-0002](adr/0002-code-changes-via-webhooks.md)), the user's choice over polling or a second Bitbucket app. Rewrote T-0405 and T-0407, dropped T-0406, updated T-1301, T-1304 and T-1206, plus folder-structure, implementation and architecture notes. Created the private GitHub repo and pushed.
+**Decisions:** ADR-0002. Bitbucket push events have no file lists → treated as material (PRD fallback).
+**Blocked / open:** confirm Bitbucket's webhook signature header in M2; Rovo check (P8); JQL number test (P10).
+**Next:** T-0108 timeline UI spike; P8/P10 live checks; T-0109; then M1 (engine), starting with T-0201.
+
 ## 2026-12-16 — Claude + Kuntal — T-0102 (done)
 
 **Done:** Forge CLI 14.2.0 installed (keytar built with `--allow-scripts`); logged in; developer space "ChangeGuard Team" created; app "ChangeGuard AI" registered; deployed to development; installed on `kuntal1461.atlassian.net` (Jira). Company-managed Scrum space **Payments (PAY)** created; teammate invited as admin. **Hello panel verified on PAY-1.** Confluence is present on the site.

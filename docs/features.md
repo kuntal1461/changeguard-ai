@@ -48,8 +48,8 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 - [x] **T-0102** `M0` Install the Forge CLI and `forge login` (you), then `forge register` on the hand-made scaffold (writes `app.id` into manifest.yml), `forge deploy` and `forge install` on the dev site. — *Done when:* a "Hello" ChangeGuard panel shows on an issue. · *Needs:* T-0101 *(Done Dec 16: panel shows on PAY-1 on kuntal1461.atlassian.net, development environment.)*
 - [x] **T-0103** `M0` Tooling: TypeScript strict, Vitest, ESLint with the import-boundary rule from [folder-structure.md](folder-structure.md#2-the-dependency-rule), Prettier, `npm run test`, `npm run typecheck`, `npm run lint`, and CI (`.github/workflows/ci.yml`). — *Done when:* all three commands pass, and an import of `@forge/api` inside `core/` fails lint. *(Done Dec 16: typecheck, lint and 10 tests pass; 6 deliberate violations caught.)*
 - [~] **T-0104** `M0` `git init`, `.gitignore` (node_modules, .env, forge tunnel files), private remote repo, first commit. — *Done when:* the remote shows the first commit. *(Local repo and first commit done; you add the remote and push.)*
-- [~] **T-0105** `M0` ⚑ platform: can one Forge app receive Bitbucket push and PR events and also run in Jira? Find the event names. — *Done when:* the answer and event names are written in requirements.md "Platform check results".
-- [~] **T-0106** `M0` ⚑ platform: can the app read Jira development information (commits, branches, PRs, file lists) and deployment information for an issue, and with which API and scope? — *Done when:* a test call from a resolver returns data for a linked issue, or the answer "no" is recorded with the fallback.
+- [x] **T-0105** `M0` ⚑ platform: can one Forge app receive Bitbucket push and PR events and also run in Jira? Find the event names. — *Done when:* the answer and event names are written in requirements.md "Platform check results". *(Done: no, per docs → [ADR-0002](adr/0002-code-changes-via-webhooks.md) webhooks.)*
+- [x] **T-0106** `M0` ⚑ platform: can the app read Jira development information (commits, branches, PRs, file lists) and deployment information for an issue, and with which API and scope? — *Done when:* a test call from a resolver returns data for a linked issue, or the answer "no" is recorded with the fallback. *(Done: no for integration data, per docs → ADR-0002 webhooks; deployment info likely no.)*
 - [~] **T-0107** `M0` ⚑ platform: check `rovo:agent` + `action`, `rovo:mcp`, the Teamwork Graph API, `jira:workflowValidator` calling a function, the Bitbucket merge check module, and `@forge/bridge` opening Rovo chat from the panel. — *Done when:* each has a yes/no and a link to the doc page in requirements.md.
 - [ ] **T-0108** `M0` Decide the timeline rendering: UI Kit (`Box`, `Inline`, `xcss`) vs Custom UI for the panel. — *Done when:* a spike renders two lanes with three markers and the decision is noted in [implementation.md](implementation.md#ui-decision).
 - [ ] **T-0109** `M0` Mark every FR that M0 showed is impossible as dropped in this file (`[-]` with reason), following the PRD's risks table. — *Needs:* T-0105, T-0106, T-0107
@@ -77,16 +77,16 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 - [ ] **T-0402** `M1` `core/code/paths.ts`: glob matching for minor-path and high-risk-path patterns, with the default minor paths from the PRD. — *Done when:* tests cover `test/`, `*.spec.ts`, `docs/`, `*.md`, CI files and `src/payment/**`.
 - [ ] **T-0403** `M1` `core/code/code-drift.ts`: classify code events after each piece of evidence (minor or material, high-risk flag). A merge whose head equals the approved baseline is not drift, and unknown file lists count as material. — *Done when:* tests reproduce worked example B and the "merge of the approved head" case. · *Needs:* T-0402
 - [ ] **T-0404** `M1` `core/code/baseline.ts`: code baseline model and capture: linked PRs with state and head SHA, plus the newest linked commit per branch. — *Done when:* evidence records hold a baseline in tests.
-- [ ] **T-0405** `M2` ⚑ platform `features/tracking/code-trigger.ts` → `operations/record-code-event.ts`: Bitbucket push and PR events → link to issue → append code events → recompute. — *Done when:* a push to `PAY-118-…` on the demo repo turns the code lane red in under 1 minute. · *Needs:* T-0105, T-0401, T-0403
-- [ ] **T-0406** `M2` ⚑ platform `features/tracking/code-sync.ts`: a scheduled trigger reads development information for tracked issues using `codesync:cursor`. — *Done when:* a GitHub commit linked to a tracked issue appears in the record within 15 minutes. · *Needs:* T-0106
-- [ ] **T-0407** `M2` `adapters/bitbucket/diffstat.ts`: file lists for commits and PRs, capped at 100 paths. — *Done when:* stored events carry file lists for the demo repo. · *Needs:* T-0405
+- [ ] **T-0405** `M2` `features/tracking/code-webhook.ts` (Forge `webtrigger`) → `operations/record-code-event.ts`: receive Bitbucket and GitHub push/PR webhooks, verify the HMAC signature with the project's shared secret, ignore repeated deliveries, link commits to issues by key, append code events, recompute ([ADR-0002](adr/0002-code-changes-via-webhooks.md)). — *Done when:* a push to `PAY-118-…` on the demo repo turns the code lane red in under 1 minute, and an unsigned call is rejected. · *Needs:* T-0401, T-0403
+- [-] **T-0406** `M2` ~~Scheduled sync of Jira development information~~ — dropped: dev info from integrations is not readable by Forge apps (P2). Replaced by webhooks in T-0405 ([ADR-0002](adr/0002-code-changes-via-webhooks.md)).
+- [ ] **T-0407** `M2` `adapters/code-hosts/webhook-payloads.ts`: parse Bitbucket and GitHub payloads into code events; take file lists from GitHub push payloads (capped at 100); Bitbucket push events have no file list → files unknown → material (PRD fallback). — *Done when:* tests with recorded sample payloads from both hosts pass. · *Needs:* T-0405
 
 ## F05 — Evidence and staleness (FR-6, FR-7, FR-8, FR-11, FR-16)
 
 - [ ] **T-0501** `M2` `core/evidence/status-map.ts` + `shared/config/defaults.ts`: default status-to-evidence mapping by name ("In Progress" → dev-start, "QA Approved" → qa, "PO Approved" → product, "UAT Passed" → uat), overridable in config. — *Done when:* the mapping resolves on the dev site's workflow.
 - [ ] **T-0502** `M2` Record evidence on a status transition (from the changelog in the update event) with version, code baseline, who, when and source. — *Done when:* moving PAY-102 to QA Approved stores QA evidence on the current version and baseline. · *Needs:* T-0206, T-0404, T-0501
 - [ ] **T-0503** `M3` "Sign off this version" button with a role picker. — *Done when:* clicking it stores evidence as the signed-in user. · *Needs:* T-0801
-- [ ] **T-0504** `M2` Evidence from PR opened and merged events. — *Needs:* T-0405 or T-0406
+- [ ] **T-0504** `M2` Evidence from PR opened and merged events (from the webhooks). — *Needs:* T-0405
 - [ ] **T-0505** `M1` `core/evidence/lifecycle.ts`: the lifecycle state machine (Valid → Stale → Valid/Superseded) with `staleCause` (requirement, code, design), dismiss with reason, supersede, undo. — *Done when:* tests cover every arrow in the PRD's lifecycle diagram.
 - [ ] **T-0506** `M4` Hierarchy propagation: a material change to an epic marks its children's evidence "possibly stale" (amber). — *Done when:* editing the demo epic turns its child stories amber. · *Needs:* T-0502
 
@@ -143,14 +143,14 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 - [ ] **T-1203** `M5` Suggest design docs with CQL (epic, component, summary keywords); the user confirms the link.
 - [ ] **T-1204** `M5` Release evidence pack per fix version as a Confluence page or CSV, after confirmation.
 - [ ] **T-1205** `M5` Release notes draft from versions and change reasons, editable before publishing.
-- [ ] **T-1206** `M5` ⚑ platform Deployment drift: compare deployed commits with approved baselines; rule R17. If deployment info is unavailable, the feature hides itself. · *Needs:* T-0106
+- [ ] **T-1206** `M5` ⚑ platform Deployment drift: compare deployed commits with approved baselines; rule R17. If deployment info is unavailable, the feature hides itself. · *Needs:* T-0106 *(P3: deployment info likely not readable; if confirmed, mark `[-]` and hide the feature.)*
 
 ## F13 — Code connection (FR-42 to FR-45)
 
-- [ ] **T-1301** `M5` Connection health card: connected hosts, the share of recent commits linked to issues, and setup steps.
+- [ ] **T-1301** `M5` Connection health card: connected repos (webhooks received recently), the share of recent commits linked to issues, and setup steps with the web trigger URL and shared secret to copy into Bitbucket/GitHub ([ADR-0002](adr/0002-code-changes-via-webhooks.md)).
 - [ ] **T-1302** `M5` Link inference for unlinked commits and PRs: the five signals, a confidence level, confirm/reject (reject is remembered), confirmed links added as remote links.
 - [ ] **T-1303** `M5` Component-to-code map from linked PR history → "likely code area" in the impact set.
-- [ ] **T-1304** `M5` ⚑ platform Bitbucket merge check: warn on a missing issue key (block if the team chooses), and warn when a merge will make QA's sign-off stale. · *Needs:* T-0107
+- [ ] **T-1304** `M5` ⚑ platform Bitbucket merge check: warn on a missing issue key (block if the team chooses), and warn when a merge will make QA's sign-off stale. · *Needs:* T-0107 *(Optional: needs a companion Bitbucket Forge app, see ADR-0002 option B. Build only if time allows.)*
 
 ## F14 — Rovo agent and MCP (FR-30, FR-31)
 

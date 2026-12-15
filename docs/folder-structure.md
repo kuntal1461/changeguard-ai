@@ -94,12 +94,12 @@ ChangeGuardAI /
 │   │   ├── jira/                    client.ts (asUser/asApp), issues.ts, search.ts, links.ts,
 │   │   │                            comments.ts, properties.ts, dev-info.ts, adf.ts
 │   │   ├── confluence/              cql.ts, pages.ts
-│   │   ├── bitbucket/               pull-requests.ts, commits.ts, diffstat.ts
+│   │   ├── code-hosts/              webhook-payloads.ts (Bitbucket + GitHub), signature.ts  (ADR-0002)
 │   │   ├── teamwork-graph/          graph.ts                            (added in M6)
 │   │   └── storage/                 kv.ts (Forge KVS), memory.ts (tests), records.ts, config.ts
 │   │
 │   ├── features/                    📦 One folder per feature
-│   │   ├── tracking/                issue-trigger.ts, code-trigger.ts, code-sync.ts, echo-worker.ts
+│   │   ├── tracking/                issue-trigger.ts, code-webhook.ts (ADR-0002), echo-worker.ts
 │   │   ├── issue-panel/
 │   │   │   ├── resolver.ts          backend for the panel
 │   │   │   ├── view-model.ts        record → what the screen shows (pure, tested)
@@ -143,7 +143,7 @@ Create folders when their milestone starts, not before. Empty folders confuse pe
 | --- | --- |
 | M0 | `core/types.ts`, `shared/config/`, `test/fixtures/`, tooling, CI |
 | M1 | `core/requirement`, `core/code`, `core/evidence`, `core/risk`, `core/impact`, `core/assess.ts`, `test/golden` |
-| M2 | `adapters/jira`, `adapters/bitbucket`, `adapters/storage`, `operations/record-*`, `features/tracking` |
+| M2 | `adapters/jira`, `adapters/code-hosts`, `adapters/storage`, `operations/record-*`, `features/tracking` |
 | M3 | `features/issue-panel`, `features/glance`, `shared/ui`, `shared/copy.ts`, `operations/get-*` |
 | M4 | `features/project-page`, `features/remediation`, `features/release-gate`, `adapters/confluence` |
 | M5 | `core/design`, `features/design-docs`, `features/code-connection` |

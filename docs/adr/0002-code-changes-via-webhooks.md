@@ -1,0 +1,65 @@
+# ADR-0002: Detect code changes with repository webhooks sent to a Forge web trigger
+
+- **Status:** Accepted
+- **Date:** 2026-12-16
+- **Deciders:** ChangeGuard team
+
+## Context
+
+Code drift (FR-9, FR-12, FR-33) is half of ChangeGuard's core idea: a sign-off goes stale when new commits land after it. The PRD planned two ways to see code activity, and the M0 platform research ([requirements.md §7](../requirements.md#7-platform-check-results-filled-in-by-m0)) found that neither works:
+
+- **P1:** a Jira Forge app cannot also take Bitbucket events. Forge rejects manifests that mix site scopes and Bitbucket workspace scopes.
+- **P2:** a Forge app cannot read the commits and PRs that GitHub/Bitbucket integrations show in Jira's development panel. That API is private; the public devinfo API only serves an app's own data.
+
+## Decision
+
+The Jira app exposes a Forge **`webtrigger`** (an HTTPS URL that belongs to our app). The team adds that URL as a **repository webhook** in Bitbucket Cloud and/or GitHub. On each push or pull-request event, the code host calls our URL, and we record the code event.
+
+```mermaid
+flowchart LR
+  BB[Bitbucket repo webhook] -->|push, PR created/updated/merged| WT
+  GH[GitHub repo webhook] -->|push, pull_request| WT
+  WT[features/tracking/code-webhook.ts<br/>Forge webtrigger] -->|verify signature, find issue keys| OP[operations/record-code-event.ts]
+  OP --> CORE[core: classify minor/material, high-risk, staleness]
+  OP --> ST[(adapters/storage)]
+```
+
+Details:
+
+| Concern | How |
+| --- | --- |
+| URL | `webTrigger.getUrl('code-webhook')` from `@forge/api`, shown with copy-paste setup steps in the connection health card (FR-42). One URL per installation. |
+| Authenticity | A shared secret per project, stored in Forge storage (secret store). Verify the HMAC-SHA256 signature header (GitHub `X-Hub-Signature-256`; Bitbucket's webhook secret signature, to confirm in M2). Reject unsigned or wrong calls. |
+| Linking | Issue keys from branch name, commit message and PR title (`core/code/link-matcher.ts`), as Jira's own integration does. |
+| File lists | GitHub push payloads list added/modified/removed files per commit. Bitbucket push payloads do not → files unknown → counts as **material** (the PRD's existing fallback). |
+| Duplicates and retries | Ignore repeated deliveries (delivery id / commit sha already stored). Respond quickly; heavy work goes to the async queue if needed. |
+| Events used | Bitbucket: push, PR created, updated, fulfilled (merged). GitHub: `push`, `pull_request` (opened, synchronize, closed with merged=true). |
+
+## Options considered
+
+| Option | Verdict | Reason |
+| --- | --- | --- |
+| **A. Webhooks → Forge web trigger** | **Chosen** | Real time; works for Bitbucket **and** GitHub; one app; inbound only (no egress, keeps "Runs on Atlassian"); no stored code-host tokens |
+| B. Companion Bitbucket Forge app | Deferred | Native events and the merge check (FR-45), but a second app to build, deploy, install and list. Revisit only for FR-45 if time allows. |
+| C. Polling the code-host REST API | Rejected | Delayed; repeated calls when nothing changed; needs a stored access token; outbound egress affects "Runs on Atlassian" |
+
+## Consequences
+
+**Positive**
+- Code drift works on both major hosts with one mechanism, and the demo can show it live in seconds.
+- No secrets from the code host; only our own shared webhook secret.
+
+**Negative, and how we handle them**
+
+| Cost | Mitigation |
+| --- | --- |
+| One manual setup step per repository | The health card (FR-42) shows the URL, the secret and exact steps; the seed script sets up the demo repo |
+| Bitbucket push events carry no file lists | Treated as material (PRD fallback). PR events can add files later if a cheap source is found. |
+| Events from before the webhook was added are not seen | Tracking starts when the webhook is added; documented in the empty state |
+| FR-45 (Bitbucket merge check) is not covered | Needs option B; marked optional in features.md |
+
+## Tasks affected
+
+- T-0405 becomes the webhook receiver. T-0406 (dev-info sync) is dropped. T-0407 becomes payload-based file lists.
+- T-1301 (health card) gains the webhook URL and setup steps. T-1304 (merge check) needs a companion app (optional).
+- The manifest gets a `webtrigger` module instead of Bitbucket `trigger` events and the dev-info `scheduledTrigger`.

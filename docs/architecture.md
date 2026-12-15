@@ -1,6 +1,6 @@
 # ChangeGuard AI — Architecture
 
-> Split from [the v3 master document](source/ChangeGuard-AI-PRD-and-architecture-v3.md). **One deliberate difference:** "Code layout" below replaces the master's layout with the lightweight architecture chosen in [ADR-0001](adr/0001-lightweight-feature-core-architecture.md) on Dec 16, 2026. Everything else is unchanged. See also: [PRD](prd.md), [folder structure](folder-structure.md), [implementation](implementation.md).
+> Split from [the v3 master document](source/ChangeGuard-AI-PRD-and-architecture-v3.md). **Two deliberate differences:** (1) "Code layout" below replaces the master's layout with the lightweight architecture chosen in [ADR-0001](adr/0001-lightweight-feature-core-architecture.md); (2) code activity arrives through repository **webhooks to a Forge web trigger**, not Bitbucket Forge events or a scheduled dev-info sync ([ADR-0002](adr/0002-code-changes-via-webhooks.md)), because the platform does not allow those (requirements.md §7). Where the diagram and tables below say "Bitbucket events" or "Scheduled code sync", read "code webhook". Everything else is unchanged. See also: [PRD](prd.md), [folder structure](folder-structure.md), [implementation](implementation.md).
 
 ## System architecture
 
