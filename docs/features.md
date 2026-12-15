@@ -73,7 +73,7 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 
 ## F04 — Code tracking and code drift (FR-9, FR-12, FR-33)
 
-- [ ] **T-0401** `M1` `core/code/link-matcher.ts`: find issue keys in branch names, commit messages and PR titles (case rules, several keys, no false match on `PAY-1` inside `PAY-10`). — *Done when:* tests pass for 15 or more patterns.
+- [x] **T-0401** `M1` `core/code/link-matcher.ts`: find issue keys in branch names, commit messages and PR titles (case rules, several keys, no false match on `PAY-1` inside `PAY-10`). — *Done when:* tests pass for 15 or more patterns. *(Done Dec 16: 16 patterns. Only known project keys match (so UTF-8/SHA-256 never do); upper-case in messages and PR titles, any case in branch names.)*
 - [ ] **T-0402** `M1` `core/code/paths.ts`: glob matching for minor-path and high-risk-path patterns, with the default minor paths from the PRD. — *Done when:* tests cover `test/`, `*.spec.ts`, `docs/`, `*.md`, CI files and `src/payment/**`.
 - [ ] **T-0403** `M1` `core/code/code-drift.ts`: classify code events after each piece of evidence (minor or material, high-risk flag). A merge whose head equals the approved baseline is not drift, and unknown file lists count as material. — *Done when:* tests reproduce worked example B and the "merge of the approved head" case. · *Needs:* T-0402
 - [ ] **T-0404** `M1` `core/code/baseline.ts`: code baseline model and capture: linked PRs with state and head SHA, plus the newest linked commit per branch. — *Done when:* evidence records hold a baseline in tests.
