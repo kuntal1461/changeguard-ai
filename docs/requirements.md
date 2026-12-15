@@ -19,7 +19,27 @@ Everything you need *outside* the code: the Codegeist rules, accounts, hosting, 
 
 **Bonus prizes ($1,500 each, 6 winners per bonus)**
 
-> ⚠️ **Prize limit (from the external review, Dec 16, to confirm by you on https://codegeist2026.devpost.com/rules, which blocks automated reading):** one submission can win **one main prize and at most one bonus prize**. Building for all four bonuses buys at most one. Pick a primary bonus (see milestones log). The Best Agents bonus needs `rovo:agent`, `rovo:agentConnector` or `rovo:skill` with actions; actions alone do not qualify. Judging runs until **Feb 3, 2027**.
+> ✅ **Verified from the official rules (pasted Dec 16, 2026):** *"The same Submission can win up to one Grand Prize and one Bonus Prize."* Building for all four bonuses buys **at most one**. Choose a primary bonus (see milestones log).
+
+**Official rules: key facts**
+
+| Topic | Rule |
+| --- | --- |
+| Submission deadline | Tue **Dec 22, 2026, 12:00 pm Pacific** (3:00 pm EST, **Wed Dec 23, 1:30 am IST**) |
+| Judging period | Jan 5, 2027 – Feb 3, 2027 (the app must keep working on judges' sites the whole time) |
+| Winners announced | Around Feb 15, 2027 |
+| Grand prizes (per category) | 1st $15,000 + 2 tickets to Team 2027 (AMER); 2nd $8,000; 3rd $5,000 |
+| Bonus prizes | $1,500 × 6 each: Best Agents, Best MCP, Best Teamwork Graph, Best Marketplace |
+| Prize limit | **One Grand Prize + one Bonus Prize** per submission |
+| Judging | Stage 1: pass/fail on fit with the theme and use of the required APIs. Stage 2: five equally weighted criteria. **Ties are broken by the first criterion: Technological Implementation.** |
+| Best Agents | `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` + `rovo:action` that other agents can invoke |
+| Best MCP | Tools exposed via the Atlassian MCP server with `rovo:mcp`; **can be combined with open-source skill.md files** for third-party agents |
+| Functionality | Must install in a judge's test environment via an installation link and **work as shown in the video** |
+| Judge instructions | **Detailed instructions for every configuration step and integration** are required → simulated pushes and "Use demo data" matter |
+| Video | Under 5 minutes, public on YouTube, shows the app working, no third-party trademarks or copyrighted music without permission |
+| Existing work | New, or rebuilt on Forge after Oct 27, 2026 |
+| Multiple submissions | Allowed if substantially different |
+| Participation prize | Swag for the first 300 eligible submissions (max 4 per submission) |
 
 | Bonus | Requirement | Our entry | Evidence to submit |
 | --- | --- | --- | --- |
