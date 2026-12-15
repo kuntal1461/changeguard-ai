@@ -43,7 +43,7 @@ gantt
 Tasks: T-0101, T-0102, T-0103, T-0104, T-0105, T-0106, T-0107, T-0108, T-0109, T-0110
 
 Exit check:
-- [ ] The hello panel renders on an issue on the dev site.
+- [x] The hello panel renders on an issue on the dev site.
 - [ ] `npm test`, `npm run typecheck` and `npm run lint` pass.
 - [ ] "Platform check results" in [requirements.md](requirements.md) has an answer for every row.
 - [ ] Dropped FRs are marked `[-]` in features.md.

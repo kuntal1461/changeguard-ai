@@ -18,6 +18,13 @@ Entry format:
 
 ---
 
+## 2026-12-16 — Claude + Kuntal — T-0102 (done)
+
+**Done:** Forge CLI 14.2.0 installed (keytar built with `--allow-scripts`); logged in; developer space "ChangeGuard Team" created; app "ChangeGuard AI" registered; deployed to development; installed on `kuntal1461.atlassian.net` (Jira). Company-managed Scrum space **Payments (PAY)** created; teammate invited as admin. **Hello panel verified on PAY-1.** Confluence is present on the site.
+**Decisions:** removed `noEmit` from tsconfig (Forge's bundler needs output).
+**Blocked / open:** code-drift fallback choice; Bitbucket workspace; Rovo on/off (P8); teammate to join the Forge developer space and GitHub repo; repo not yet on GitHub.
+**Next:** P8 Rovo check, P10 JQL number test, T-0108 timeline UI spike, then T-0109 and M1 (engine).
+
 ## 2026-12-16 — Claude — T-0101 (partial), CODEOWNERS
 
 **Done:** Recorded the dev site `kuntal1461.atlassian.net` in requirements.md §2. CODEOWNERS now names `@kuntal1461` as the owner of everything; the teammate is added when they join.
