@@ -77,6 +77,20 @@ describe('codeDriftFor', () => {
     expect(codeDriftFor({ ...qa, kind: 'uat' }, events, paths).stale).toBe(true);
   });
 
+  it('ignores code changes a dismissal already covered', () => {
+    const dismissed: Evidence = {
+      ...qa,
+      dismissal: {
+        by: 'qa',
+        at: '2026-12-15T10:00:00Z',
+        reason: 'Refactor only',
+        version: 1,
+        prior: { state: 'stale' },
+      },
+    };
+    expect(codeDriftFor(dismissed, events, paths).stale).toBe(false);
+  });
+
   it('lists drift in time order even if events arrive out of order', () => {
     const later: CodeEvent = { ...events[0]!, sha: 'zz9', at: '2026-12-16T09:00:00Z' };
     expect(codeDriftFor(qa, [later, events[0]!], paths).shas).toEqual(['7a8b9c', 'zz9']);

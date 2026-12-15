@@ -6,6 +6,7 @@
  */
 import type { CodeEvent, Evidence, EvidenceKind } from '../types';
 import { inBaseline } from './baseline';
+import { coveredSince } from '../evidence/lifecycle';
 import { classifyFiles } from './paths';
 
 /** Evidence kinds that code changes can make stale. */
@@ -47,7 +48,8 @@ export function codeDriftFor(
   };
   if (!CODE_SENSITIVE.has(evidence.kind)) return empty;
 
-  const signedAt = Date.parse(evidence.at);
+  // after the sign-off, or after a later "not material" dismissal
+  const signedAt = Date.parse(coveredSince(evidence));
   const after = events
     .filter((e) => Date.parse(e.at) > signedAt && !inBaseline(evidence.codeBaseline, e.sha))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));

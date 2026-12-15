@@ -165,7 +165,8 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
   "evidence": [
     { "id": "e1", "kind": "dev-start", "by": "accountId", "at": "2026-12-12T09:10:00Z",
       "version": 1, "codeBaseline": { "shas": [], "prs": [] },
-      "source": "status:In Progress", "state": "superseded" },
+      "source": "status:In Progress", "state": "superseded",
+      "supersededBy": { "id": "e3", "at": "…", "prior": "valid" } },
     { "id": "e2", "kind": "qa", "by": "accountId", "at": "2026-12-14T16:05:00Z",
       "version": 2, "codeBaseline": { "shas": ["a1b2c3"], "prs": [ { "id": 41, "headSha": "a1b2c3" } ] },
       "source": "status:QA Approved", "state": "stale",
@@ -180,6 +181,8 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
   "audit": [ { "at": "…", "type": "version", "detail": "v3 recorded (3 saves merged)" } ]
 }
 ```
+
+**Evidence lifecycle fields:** a dismissal is stored as `dismissal: { by, at, reason, version, prior }`. It covers changes up to `version` and `at`, so the same change does not make the evidence stale again, and `prior` (the stale state, cause and since) lets it be undone. Newer evidence in the same role sets `supersededBy: { id, at, prior }` on the older one, so a re-approval can be undone (`core/evidence/lifecycle.ts`).
 
 **Limits we hold ourselves to:** last 20 versions, last 50 code events, last 50 audit events and at most 10 echoes per issue. Field text is stored in full only for the latest version and each version with evidence, and file lists are capped at 100 paths per PR. Versions that have evidence are always kept, even beyond the last 20, because they are the diff baseline; the rest of the 20 are the most recent. This keeps every record well below the store's per-value size limit (240 KiB; check the current figure in the Forge storage docs). A record that is still too large after capping is refused with an error rather than silently cut (`adapters/storage/records.ts`).
 

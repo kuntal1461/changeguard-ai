@@ -88,7 +88,7 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 - [ ] **T-0502** `M2` Record evidence on a status transition (from the changelog in the update event) with version, code baseline, who, when and source. — *Done when:* moving PAY-102 to QA Approved stores QA evidence on the current version and baseline. · *Needs:* T-0206, T-0404, T-0501
 - [ ] **T-0503** `M3` "Sign off this version" button with a role picker. — *Done when:* clicking it stores evidence as the signed-in user. · *Needs:* T-0801
 - [ ] **T-0504** `M2` Evidence from PR opened and merged events (from the webhooks). — *Needs:* T-0405
-- [ ] **T-0505** `M1` `core/evidence/lifecycle.ts`: the lifecycle state machine (Valid → Stale → Valid/Superseded) with `staleCause` (requirement, code, design), dismiss with reason, supersede, undo. — *Done when:* tests cover every arrow in the PRD's lifecycle diagram.
+- [x] **T-0505** `M1` `core/evidence/lifecycle.ts`: the lifecycle state machine (Valid → Stale → Valid/Superseded) with `staleCause` (requirement, code, design), dismiss with reason, supersede, undo. — *Done when:* tests cover every arrow in the PRD's lifecycle diagram. *(Done Dec 16: all 7 arrows plus possibly-stale, undo dismissal, undo re-approval. **types.ts changed (draft):** `dismissal.version` + `dismissal.prior`, `supersededBy`, `StaleSince`; flag for the teammate review. Code drift now starts after a dismissal's time.)*
 - [ ] **T-0506** `M4` Hierarchy propagation: a material change to an epic marks its children's evidence "possibly stale" (amber). — *Done when:* editing the demo epic turns its child stories amber. · *Needs:* T-0502
 
 ## F06 — Risk engine and rule feedback (FR-15, FR-29)

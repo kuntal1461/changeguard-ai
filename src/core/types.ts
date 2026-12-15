@@ -141,8 +141,26 @@ export interface Evidence {
   source: string;
   state: EvidenceState;
   staleCause?: DriftType;
-  staleSince?: { version?: number; sha?: string; at?: IsoTime };
-  dismissal?: { by: AccountId; at: IsoTime; reason: string };
+  staleSince?: StaleSince;
+  /**
+   * "Not material" dismissal (FR-23). Covers changes up to `version` and up to `at`, so the
+   * same change does not make the evidence stale again. `prior` lets the dismissal be undone.
+   */
+  dismissal?: {
+    by: AccountId;
+    at: IsoTime;
+    reason: string;
+    version: number;
+    prior: { state: 'stale' | 'possibly-stale'; staleCause?: DriftType; staleSince?: StaleSince };
+  };
+  /** Set when newer evidence in the same role replaced this one; `prior` allows undo. */
+  supersededBy?: { id: string; at: IsoTime; prior: Exclude<EvidenceState, 'superseded'> };
+}
+
+export interface StaleSince {
+  version?: number;
+  sha?: string;
+  at?: IsoTime;
 }
 
 // ---------------------------------------------------------------- assessment
