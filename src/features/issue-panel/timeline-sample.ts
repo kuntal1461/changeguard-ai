@@ -33,7 +33,12 @@ export const SAMPLE_CODE_DRIFT: TimelineInput = {
   codeEvents: [
     { sha: 'd4e5f6a', at: '2026-12-13T12:00:00Z', label: 'push · PR #57', material: true },
     { sha: '9c0d1e2', at: '2026-12-14T17:00:00Z', label: 'tests only', material: false },
-    { sha: '7a8b9cd', at: '2026-12-15T09:20:00Z', label: 'push: Refactor limit rounding', material: true },
+    {
+      sha: '7a8b9cd',
+      at: '2026-12-15T09:20:00Z',
+      label: 'push: Refactor limit rounding',
+      material: true,
+    },
     { sha: '7a8b9cd', at: '2026-12-15T09:45:00Z', label: 'merged PR #57', material: true },
   ],
   signOffs: [

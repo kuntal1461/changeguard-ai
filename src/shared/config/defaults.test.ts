@@ -11,16 +11,26 @@ describe('default configuration matches the PRD', () => {
   it('reproduces worked example A (PAY-102) = 94 from the rule points', () => {
     // R1 + R4 + R5 + R7 (3 tests) + R8 + R9 + R11 (2 echoes) + R12
     const total =
-      points('R1')! + points('R4')! + points('R5')! + 3 * points('R7')! +
-      points('R8')! + points('R9')! + 2 * points('R11')! + points('R12')!;
+      points('R1')! +
+      points('R4')! +
+      points('R5')! +
+      3 * points('R7')! +
+      points('R8')! +
+      points('R9')! +
+      2 * points('R11')! +
+      points('R12')!;
     expect(total).toBe(94);
   });
 
   it('reproduces worked example B (PAY-118) = 76 from the rule points', () => {
     // R1 + R13 + R14 + R7 (2 tests) + R8 + R9
     const total =
-      points('R1')! + points('R13')! + points('R14')! + 2 * points('R7')! +
-      points('R8')! + points('R9')!;
+      points('R1')! +
+      points('R13')! +
+      points('R14')! +
+      2 * points('R7')! +
+      points('R8')! +
+      points('R9')!;
     expect(total).toBe(76);
   });
 
@@ -34,6 +44,12 @@ describe('default configuration matches the PRD', () => {
   });
 
   it('keeps the storage caps from the architecture doc', () => {
-    expect(CAPS).toEqual({ versions: 20, codeEvents: 50, auditEntries: 50, echoes: 10, filesPerPr: 100 });
+    expect(CAPS).toEqual({
+      versions: 20,
+      codeEvents: 50,
+      auditEntries: 50,
+      echoes: 10,
+      filesPerPr: 100,
+    });
   });
 });

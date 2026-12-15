@@ -78,11 +78,20 @@ export const RULES: readonly RuleDefinition[] = [
   { id: 'R8', points: 10, summary: 'Status is late-stage' },
   { id: 'R9', points: 5, summary: 'Fix version is unreleased' },
   { id: 'R10', points: 10, summary: 'Requirement text grew by more than 30%' },
-  { id: 'R11', points: 5, max: 10, summary: 'A removed value still appears elsewhere (5 each, max 10)' },
+  {
+    id: 'R11',
+    points: 5,
+    max: 10,
+    summary: 'A removed value still appears elsewhere (5 each, max 10)',
+  },
   { id: 'R12', points: 0, summary: 'Development started on an earlier requirement version' },
   { id: 'R13', points: 20, summary: 'Material code change after QA, product or UAT evidence' },
   { id: 'R14', points: 10, summary: 'That code change touches a high-risk path' },
-  { id: 'R15', points: 15, summary: 'Merged implementation was built against an older requirement' },
+  {
+    id: 'R15',
+    points: 15,
+    summary: 'Merged implementation was built against an older requirement',
+  },
   { id: 'R16', points: 10, summary: 'Design document drift' },
   { id: 'R17', points: 20, summary: 'Deployed code includes commits not covered by QA evidence' },
 ];

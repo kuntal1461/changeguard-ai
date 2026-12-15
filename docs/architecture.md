@@ -1,6 +1,6 @@
 # ChangeGuard AI — Architecture
 
-> Split from [the v3 master document](source/ChangeGuard-AI-PRD-and-architecture-v3.md). **Two deliberate differences:** (1) "Code layout" below replaces the master's layout with the lightweight architecture chosen in [ADR-0001](adr/0001-lightweight-feature-core-architecture.md); (2) code activity arrives through repository **webhooks to a Forge web trigger**, not Bitbucket Forge events or a scheduled dev-info sync ([ADR-0002](adr/0002-code-changes-via-webhooks.md)), because the platform does not allow those (requirements.md §7). Where the diagram and tables below say "Bitbucket events" or "Scheduled code sync", read "code webhook". Everything else is unchanged. See also: [PRD](prd.md), [folder structure](folder-structure.md), [implementation](implementation.md).
+> Split from [the v3 master document](source/ChangeGuard-AI-PRD-and-architecture-v3.md). **Deliberate differences** (plus small clarifications such as the storage-cap detail under "Limits"): (1) "Code layout" below replaces the master's layout with the lightweight architecture chosen in [ADR-0001](adr/0001-lightweight-feature-core-architecture.md); (2) code activity arrives through repository **webhooks to a Forge web trigger**, not Bitbucket Forge events or a scheduled dev-info sync ([ADR-0002](adr/0002-code-changes-via-webhooks.md)), because the platform does not allow those (requirements.md §7). Where the diagram and tables below say "Bitbucket events" or "Scheduled code sync", read "code webhook". Everything else is unchanged. See also: [PRD](prd.md), [folder structure](folder-structure.md), [implementation](implementation.md).
 
 ## System architecture
 
@@ -181,7 +181,7 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
 }
 ```
 
-**Limits we hold ourselves to:** last 20 versions, last 50 code events, last 50 audit events and at most 10 echoes per issue. Field text is stored in full only for the latest version and each version with evidence, and file lists are capped at 100 paths per PR. This keeps every record well below the store's per-value size limit (check the current figure in the Forge storage docs).
+**Limits we hold ourselves to:** last 20 versions, last 50 code events, last 50 audit events and at most 10 echoes per issue. Field text is stored in full only for the latest version and each version with evidence, and file lists are capped at 100 paths per PR. Versions that have evidence are always kept, even beyond the last 20, because they are the diff baseline; the rest of the 20 are the most recent. This keeps every record well below the store's per-value size limit (240 KiB; check the current figure in the Forge storage docs). A record that is still too large after capping is refused with an error rather than silently cut (`adapters/storage/records.ts`).
 
 **Issue property `changeguard`** holds `{ stale: true, risk: 94, band: "Critical", staleRoles: ["QA"], drift: ["requirement"] }`. A `jira:entityProperty` module indexes it, so JQL works without extra UI: `changeguardStale = "true" AND fixVersion = 2.4`, or `changeguardDrift = "code"`.
 

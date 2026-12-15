@@ -6,7 +6,8 @@
 export const copy = {
   appName: 'ChangeGuard',
   panel: {
-    hello: 'ChangeGuard is installed. It will tell you when an approval no longer matches the story or the code.',
+    hello:
+      'ChangeGuard is installed. It will tell you when an approval no longer matches the story or the code.',
     trackingFor: (issueKey: string) => `Watching ${issueKey} for changes after sign-off.`,
     loading: 'Checking this issue…',
   },
