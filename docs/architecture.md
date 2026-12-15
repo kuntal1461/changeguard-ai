@@ -1,0 +1,390 @@
+# ChangeGuard AI — Architecture
+
+> Split from [the v3 master document](source/ChangeGuard-AI-PRD-and-architecture-v3.md). **One deliberate difference:** "Code layout" below replaces the master's layout with the lightweight architecture chosen in [ADR-0001](adr/0001-lightweight-feature-core-architecture.md) on Dec 16, 2026. Everything else is unchanged. See also: [PRD](prd.md), [folder structure](folder-structure.md), [implementation](implementation.md).
+
+## System architecture
+
+ChangeGuard is a single Forge app with no external servers. Every entry point calls one shared change engine, so the triggers, the panel, the project page, the release gate, Rovo and MCP always give the same answer.
+
+```mermaid
+flowchart TB
+  subgraph S[Where people work]
+    P[Jira issue panel]
+    PP[Jira project page]
+    W[Jira workflow transition]
+    R[Rovo chat]
+    M[MCP clients]
+  end
+  subgraph A[ChangeGuard Forge app]
+    UI[UI resolvers]
+    V[Release gate validator]
+    RA[Rovo actions]
+    MT[MCP tools]
+    T[Issue trigger: created, updated]
+    CT[Code trigger: Bitbucket push and PR events]
+    SC[Scheduled code sync: Jira development information]
+    subgraph E[Change engine: deterministic rules, no LLM]
+      direction LR
+      E1[Coalesce edits] --> E2[Normalise, split AC items] --> E3[Diff and classify requirement and code] --> E4[Bind evidence and baselines] --> E5[Impact set and echoes] --> E6[Score risk rules]
+    end
+    REM[Remediation: tasks, comments]
+    ST[(Forge storage + JQL issue property)]
+  end
+  subgraph PL[Atlassian platform and code hosts]
+    JE[Jira events]
+    JR[Jira REST + JQL search]
+    DI[Jira development and deployment information]
+    BB[Bitbucket Cloud events and API]
+    CF[Confluence pages + CQL search]
+    TWG[Teamwork Graph]
+  end
+  P --> UI
+  PP --> UI
+  W --> V
+  R --> RA
+  M --> MT
+  UI --> E
+  RA --> E
+  MT --> E
+  V -->|reads stored state| ST
+  JE --> T --> E
+  BB --> CT --> E
+  DI --> SC --> E
+  JR -->|issues, links, echoes| E
+  CF -->|pages, echoes| E
+  TWG -->|owners, teams| E
+  E --> ST
+  E --> REM
+  REM -->|writes after user confirms| JR
+```
+
+There are three ways in for changes: the issue trigger for requirement edits, Bitbucket events for code on Bitbucket Cloud, and a scheduled sync of Jira's development information for GitHub and GitLab. The engine reads Jira, Confluence and Teamwork Graph and keeps its results in Forge storage. It changes Jira only through remediation actions a user has confirmed. The release gate reads stored state only, so it stays fast inside a transition.
+
+**Forge modules**
+
+| Module | Purpose |
+| --- | --- |
+| `trigger` on `avi:jira:created:issue` and `avi:jira:updated:issue` | Capture requirement versions and status-based evidence |
+| `trigger` on Bitbucket push and pull request events | Capture code activity for issues whose key appears in the branch, commit or PR (confirm event names, and whether one app can serve Jira and Bitbucket) |
+| `scheduledTrigger` | Sync code activity from Jira development information for GitHub and GitLab, and refresh panels when needed (confirm API access from Forge) |
+| `jira:issuePanel` (UI Kit) | The ChangeGuard panel, timeline and nudges in each issue |
+| `jira:issueContext` (UI Kit) | Status at a glance in the issue sidebar (FR-46) |
+| Bitbucket merge check module (name to confirm) | Issue-key and stale-approval warnings on PRs (FR-45) |
+| `jira:projectPage` (UI Kit) | Release readiness and stale evidence across a project |
+| `jira:workflowValidator` | Opt-in release gate (confirm that it can call a Forge function) |
+| `rovo:agent` | The ChangeGuard agent and its prompt |
+| Rovo `action` × 8 | The shared operations, callable by this agent and others |
+| MCP server module (name to confirm) | The same operations as MCP tools |
+| `jira:entityProperty` | Indexes the `changeguard` issue property for JQL |
+| `function` | Resolver, trigger, code sync, validator and action handlers |
+
+**Code architecture: lightweight, feature folders on top of a pure core**
+
+The "change engine" in the diagram above is `src/core/`. Everything else is arranged around it so that every entry point gives the same answer and two people can work in parallel. The full tree, the dependency rule and "where does my code go" are in [folder-structure.md](folder-structure.md); the reasoning and trade-offs are in [ADR-0001](adr/0001-lightweight-feature-core-architecture.md).
+
+```mermaid
+flowchart LR
+  subgraph EP[Entry points — src/features/]
+    T[tracking: issue + code triggers, code sync]
+    UI[issue-panel · glance · project-page]
+    V[release-gate validator]
+    RV[agents: Rovo actions = MCP tools]
+  end
+  OPS[src/operations/<br/>8 shared operations + record-* use cases]
+  CORE[src/core/<br/>pure change engine]
+  AD[src/adapters/<br/>Jira · Confluence · Bitbucket · TWG · storage]
+  T --> OPS
+  UI --> OPS
+  RV --> OPS
+  V -->|reads stored state only| AD
+  OPS --> CORE
+  OPS --> AD
+```
+
+| Diagram box above | Lives in |
+| --- | --- |
+| Change engine (coalesce → normalise → diff/classify → bind → impact → score) | `src/core/` (`requirement/`, `code/`, `evidence/`, `impact/`, `risk/`, `assess.ts`) |
+| UI resolvers, panel, sidebar, project page | `src/features/issue-panel/`, `glance/`, `project-page/` |
+| Issue trigger, code trigger, scheduled code sync | `src/features/tracking/` |
+| Release gate validator | `src/features/release-gate/` |
+| Rovo actions and MCP tools | `src/features/agents/` → `src/operations/` |
+| Remediation (tasks, comments) | `src/features/remediation/` → `src/operations/create-remediation-tasks.ts` |
+| Forge storage, JQL issue property, Jira/Confluence/Bitbucket/TWG calls | `src/adapters/` |
+
+```text
+src/
+  index.ts        handler exports named in manifest.yml
+  core/           pure: types.ts, requirement/, code/, evidence/, risk/rules/, impact/, assess.ts
+  operations/     use cases shared by every surface
+  adapters/       jira/, confluence/, bitbucket/, teamwork-graph/, storage/
+  features/       tracking/, issue-panel/, glance/, project-page/, remediation/, release-gate/, agents/, …
+  shared/         ui/, copy.ts, config/
+test/             fixtures/, golden/, fakes/   (unit tests sit next to their files)
+scripts/          seed-demo.ts
+```
+
+**Stack:** TypeScript on the Forge Node.js runtime, UI Kit (`@forge/react`) with Atlassian design components, Forge storage, and Vitest for the engine. No Spring Boot, database or external AI key.
+
+---
+
+## Data model and storage
+
+All state lives in Forge storage (key-value store) inside the customer's site, with one record per tracked issue. A small summary is copied to a Jira issue property for search.
+
+**Keys**
+
+| Key pattern | Holds | Written by |
+| --- | --- | --- |
+| `issue:{projectKey}:{issueId}` | The issue's ChangeGuard record (below) | Triggers, code sync, panel actions, agent actions |
+| `config:{projectKey}` | Status-to-evidence mapping, acceptance criteria field id, rule weights and feedback, minor and high-risk path patterns, release gate settings | First-run detection, settings, rule feedback |
+| `config:global` | Defaults used when a project has no config | Install |
+| `codesync:cursor` | Last sync time per project for development information | Scheduled code sync |
+
+**Issue record**
+
+```json
+{
+  "issueKey": "PAY-102",
+  "versions": [
+    { "v": 3, "hash": "9f2c…", "capturedAt": "2026-12-15T10:42:00Z",
+      "by": "accountId", "reason": "Compliance asked for a lower cap", "coalescedSaves": 3,
+      "fields": { "summary": "…", "description": "…" },
+      "acItems": [ { "id": "AC-1", "text": "…" }, { "id": "AC-2", "text": "…" } ],
+      "diffFromPrevious": [ { "field": "description", "class": "material",
+        "numbers": ["100000 → 50000"], "conditions": ["+exempt"] } ] }
+  ],
+  "code": {
+    "source": "bitbucket",
+    "prs": [ { "id": 41, "title": "PAY-102 transaction limit", "state": "OPEN",
+               "headSha": "a1b2c3", "files": ["src/payment/LimitValidator.java", "web/checkout/limit.ts"] } ],
+    "events": [ { "at": "2026-12-13T15:20:00Z", "type": "push", "sha": "a1b2c3",
+                  "author": "accountId", "files": ["src/payment/LimitValidator.java"],
+                  "class": "material", "highRisk": true } ],
+    "lastSyncedAt": "2026-12-15T10:43:10Z"
+  },
+  "evidence": [
+    { "id": "e1", "kind": "dev-start", "by": "accountId", "at": "2026-12-12T09:10:00Z",
+      "version": 1, "codeBaseline": { "shas": [], "prs": [] },
+      "source": "status:In Progress", "state": "superseded" },
+    { "id": "e2", "kind": "qa", "by": "accountId", "at": "2026-12-14T16:05:00Z",
+      "version": 2, "codeBaseline": { "shas": ["a1b2c3"], "prs": [ { "id": 41, "headSha": "a1b2c3" } ] },
+      "source": "status:QA Approved", "state": "stale",
+      "staleCause": "requirement", "staleSince": { "version": 3 } }
+  ],
+  "assessment": { "version": 3, "score": 94, "band": "Critical", "drift": ["requirement"],
+    "rules": [ { "id": "R1", "points": 25, "reason": "QA approval on v2 predates this change" } ],
+    "impact": [ { "kind": "test", "key": "PAY-110", "covers": ["AC-1"], "action": "Retest" },
+                { "kind": "file", "path": "src/payment/LimitValidator.java", "pr": 41, "action": "Review" } ],
+    "echoes": [ { "kind": "issue", "key": "PAY-130", "value": "1,00,000", "line": "…" },
+                { "kind": "page", "title": "Payment limits spec", "value": "1,00,000" } ] },
+  "audit": [ { "at": "…", "type": "version", "detail": "v3 recorded (3 saves merged)" } ]
+}
+```
+
+**Limits we hold ourselves to:** last 20 versions, last 50 code events, last 50 audit events and at most 10 echoes per issue. Field text is stored in full only for the latest version and each version with evidence, and file lists are capped at 100 paths per PR. This keeps every record well below the store's per-value size limit (check the current figure in the Forge storage docs).
+
+**Issue property `changeguard`** holds `{ stale: true, risk: 94, band: "Critical", staleRoles: ["QA"], drift: ["requirement"] }`. A `jira:entityProperty` module indexes it, so JQL works without extra UI: `changeguardStale = "true" AND fixVersion = 2.4`, or `changeguardDrift = "code"`.
+
+**Data residency:** nothing leaves Atlassian's platform. Code is read as metadata only (commit ids, messages, file paths, times). The app holds no personal data beyond Atlassian account ids and the change reasons users type.
+
+---
+
+## Change detection and risk engine
+
+The engine is deterministic code, not an LLM: the same change always gives the same class, score and reasons. That makes it free to run on every edit and push, testable with unit tests, and easy for an auditor to trust. Rovo adds natural-language explanation and test drafts on top, when asked.
+
+### Requirement side
+
+**Step 1: coalesce.** If the previous version was written by the same editor less than 10 minutes ago and has no evidence bound to it, the new snapshot replaces it instead of creating a new version. The diff is always computed against the last version that has evidence.
+
+**Step 2: normalise.** Description and acceptance criteria arrive as Atlassian Document Format and are flattened to plain text, one line per paragraph or list item. Acceptance criteria are split into items: one per list item, or one per Given/When/Then block. Each new item is matched to the most similar old item (60% similarity or more keeps the id), and unmatched items get new ids. Multi-value fields become sorted lists.
+
+**Step 3: diff.** A line-level diff per field and per AC item, then a word-level diff inside changed lines.
+
+**Step 4: classify each changed field or AC item.**
+
+1. Equal after lower-casing and removing whitespace and punctuation → *cosmetic*.
+2. The set of numbers differs (handles ₹1,00,000 and 100,000, %, currency and units) → *material*.
+3. A condition word was added or removed (if, unless, except, exempt, only, not, at least, at most, maximum, minimum, within) → *material*.
+4. Obligation strength changed (may / should ↔ must / shall) → *material*.
+5. An AC item was added or removed, or components / fix versions changed → *material*.
+6. Otherwise, word similarity of 90% or more → *editorial*; below 90% → *material*.
+
+Priority and label changes are recorded but never make evidence stale.
+
+**Step 5: find echoes.** For each removed number or condition phrase, search issues in the same project (JQL `text ~`, in both grouped and ungrouped number forms) and linked or same-space Confluence pages (CQL). Matches on the issue itself are excluded, and the list is capped at 10.
+
+### Code side
+
+**Step 6: link.** A commit, branch or PR belongs to the issue when the issue key appears in the branch name, commit message or PR title. This is the convention Jira's development integration already uses.
+
+**Step 7: classify each code event after a piece of evidence.**
+
+1. All files touched match the minor-path patterns (defaults: `test/`, `tests/`, `__tests__/`, `*.test.*`, `*.spec.*`, `docs/`, `*.md`, CI configuration files) → *minor*. It is recorded, but evidence stays valid.
+2. Otherwise → *material*, which makes QA, product and UAT evidence taken before it stale.
+3. Any touched file matching the high-risk patterns (none by default; for example `src/payment/**` or `db/migrations/**`) is flagged for R14.
+
+A merge of a PR whose head commit equals the code baseline that QA approved is *not* drift: QA tested exactly that code.
+
+**Step 8: implementation built against an older requirement.** If a PR linked to the issue was merged while the requirement was at version N, and the requirement is now material-changed beyond N, the files of that PR join the impact set as "Review", and R15 fires.
+
+### Scoring
+
+**Step 9: score.** The score is the sum of the points of every rule that fired, multiplied by each rule's project weight (default 1.0, lowered in steps of 0.25 by "Not relevant here" feedback) and capped at 100. If the only requirement change is editorial and there is no material code change, the score is capped at 20.
+
+| Rule | Fires when | Points |
+| --- | --- | --- |
+| R1 | A QA approval is now stale (either cause) | 25 |
+| R2 | A Product approval is now stale | 20 |
+| R3 | A Tech or UAT approval is now stale | 15 |
+| R4 | A number in the requirement changed | 20 |
+| R5 | A condition or exception was added or removed | 15 |
+| R6 | Acceptance criteria changed | 15 |
+| R7 | Linked test issues exist (only tests covering changed AC items, when tests reference AC ids) | 3 each, max 12 |
+| R8 | Status is late-stage (In QA, QA Approved, Ready for Release, Done) | 10 |
+| R9 | Fix version is an unreleased version | 5 |
+| R10 | Requirement text grew by more than 30% (scope growth) | 10 |
+| R11 | A removed value still appears elsewhere (echoes) | 5 each, max 10 |
+| R12 | Development had started on an earlier requirement version | 0 (informs the developer; does not change the score) |
+| R13 | Material code change after QA, product or UAT evidence | 20 |
+| R14 | That code change touches a high-risk path | 10 |
+| R15 | Merged implementation was built against an older requirement version | 15 |
+| R16 | A linked design document changed after development or QA evidence, or the requirement changed after design review | 10 |
+| R17 | Deployed code includes commits not covered by QA evidence (deployment drift) | 20 |
+
+These are starting weights for the pilot, and each project can tune them.
+
+**Worked example A: requirement drift on PAY-102, "Implement payment transaction limit"**
+
+- Version 1: development started ("In Progress").
+- Version 2: QA approved through the "QA Approved" transition, at code baseline PR #41 (open) with head commit a1b2c3. Text: "Maximum transaction amount is ₹1,00,000."
+- Version 3: the product owner edited it the next day in three quick saves (merged into one version), with the reason "Compliance asked for a lower cap". Text: "Maximum transaction amount is ₹50,000. Premium customers are exempt."
+- The description is classed *material*: a number changed and a condition was added. There has been no code activity since QA, so there is no implementation drift. PR #41 is still open, so R15 does not fire, but its files join the impact set for review.
+
+| Rule fired | Reason shown to the user | Points |
+| --- | --- | --- |
+| R1 | QA approval by the QA lead covers v2; v3 changed the requirement | 25 |
+| R4 | Transaction limit changed from 1,00,000 to 50,000 | 20 |
+| R5 | New exception added: premium customers are exempt | 15 |
+| R7 | 3 linked tests (PAY-110, PAY-111, PAY-112) | 9 |
+| R8 | Issue is in QA Approved | 10 |
+| R9 | Fix version 2.4 is unreleased | 5 |
+| R11 | "1,00,000" still appears in PAY-130 and the Payment limits spec | 10 |
+| R12 | Development started on v1; the developer is notified | 0 |
+| **Total** | **Critical** | **94** |
+
+Impact set:
+- 3 tests to retest
+- 1 sub-task (backend validation) to review
+- 1 dependent story (checkout UI limit message) to check
+- 1 Confluence page (Payment limits spec) to update
+- 2 code files from PR #41 to review: `src/payment/LimitValidator.java` and `web/checkout/limit.ts`
+
+Echoes: PAY-130 and the Payment limits spec.
+
+**Worked example B: implementation drift on PAY-118, "Round limit checks to two decimals"**
+
+- QA approved v1 at code baseline PR #57, head commit d4e5f6. The requirement has not changed since.
+- Afterwards a developer pushed commit 7a8b9c ("Refactor limit rounding"), touching `src/payment/Rounding.java` and `src/payment/LimitValidator.java`, and merged PR #57.
+- This is a material code change (non-test files), and `src/payment/**` is a high-risk path in this project.
+
+| Rule fired | Reason shown to the user | Points |
+| --- | --- | --- |
+| R1 | QA approval covers code d4e5f6; commit 7a8b9c landed after it | 25 |
+| R13 | Material code change after QA sign-off (2 files) | 20 |
+| R14 | Touches high-risk path `src/payment/` | 10 |
+| R7 | 2 linked tests (PAY-119, PAY-120) | 6 |
+| R8 | Issue is in QA Approved | 10 |
+| R9 | Fix version 2.4 is unreleased | 5 |
+| **Total** | **High** | **76** |
+
+Recommended actions: retest PAY-119 and PAY-120 on the build that contains 7a8b9c, then re-approve on the new code baseline.
+
+---
+
+## Integrations
+
+Every integration is a thin adapter over the same eight operations, so each surface costs an adapter, not a new feature.
+
+**The eight shared operations**
+
+| Operation | Input | Returns | Writes? |
+| --- | --- | --- | --- |
+| `getChangeImpact` | issue key | Stale evidence with cause, diff summary, code activity, impact set, score and rules | No |
+| `listStaleApprovals` | project key, optional fix version, band and drift type | Issues with stale evidence, sorted by score, plus release readiness | No |
+| `getRequirementHistory` | issue key | Versions with diffs, reasons and the evidence bound to each | No |
+| `getCodeActivity` | issue key | Linked PRs and commits, each code baseline, and which events were material or minor | No |
+| `getRetestPlan` | issue key | Ordered list of tests and checks, narrowed to changed AC items, with reasons | No |
+| `findEchoes` | issue key | Issues and pages that still contain removed values | No |
+| `draftTestUpdates` | issue key | Given/When/Then drafts for changed AC items (the Rovo agent writes the text from the diff) | No |
+| `createRemediationTasks` | issue key | Keys of the created retest tasks and the re-approval comment | Yes |
+
+**Rovo agent (bonus: Best Agents)**
+
+- One `rovo:agent` module, "ChangeGuard", with a prompt that explains version-bound evidence and both kinds of drift, and tells the agent to cite issue keys, commit ids and rule ids.
+- Each operation is a Rovo action backed by a Forge function. Read operations use the GET verb. `createRemediationTasks` uses CREATE, so Rovo asks the user to confirm.
+- Because the actions are reusable modules, other Rovo agents can call them as tools.
+
+**MCP server (bonus: Best app with Atlassian MCP)**
+
+- Exposes the eight operations as MCP tools (`analyze_change_impact`, `list_stale_approvals`, `get_requirement_history`, `get_code_activity`, `get_retest_plan`, `find_echoes`, `draft_test_updates`, `create_remediation_tasks`).
+- An IDE agent can then check a ticket before a developer starts coding, or warn before they push to an approved story.
+- Depends on confirming the Forge module for exposing an MCP server.
+
+**Teamwork Graph (bonus: Best TWG integration)**
+
+- Consume: owners, teams and related work for impact items and echoes, so the panel can say "notify the Checkout team (owner of PAY-130)".
+- Write: publish ChangeGuard findings into the graph, so other tools can see that an approval is stale.
+- Depends on the app being able to call the Teamwork Graph API on the site.
+
+**Code hosts**
+
+- *Bitbucket Cloud*: Forge events for pushes and pull requests give near-real-time code drift detection, and the Bitbucket API supplies file lists.
+- *GitHub and GitLab*: commits, branches and PRs reach Jira through Jira's development integration. A scheduled trigger reads that information for tracked issues. File lists depend on what that data includes; where files are missing, every code event counts as material.
+
+**Marketplace (bonus: Best Marketplace published app)**
+
+- A free listing submitted for review. The review ticket link is enough for the bonus.
+- Needs: a Marketplace vendor account, listing copy and screenshots (the two-lane timeline makes the hero image), a privacy policy, a support contact, and the data-security answers. The app runs only on Forge and reads code as metadata only, so those answers are short.
+
+---
+
+## Security, permissions and platform constraints
+
+The app asks for the smallest set of scopes that covers reading issues and development information, searching, reading code metadata, and writing tasks, comments and issue properties. It never shows a user data they cannot already see.
+
+**Scopes (to confirm with `forge lint`)**
+
+| Scope | Why |
+| --- | --- |
+| `read:jira-work` | Read issues, links, remote links, changelogs and development information; JQL echo search |
+| `write:jira-work` | Create retest tasks, issue links, comments, issue properties |
+| `read:jira-user` | Show approver and committer names |
+| `read:confluence-content.summary` or the current equivalent | CQL echo search and linked page titles |
+| Bitbucket repository and pull request read scopes | Code events and file lists (Bitbucket Cloud only) |
+| `storage:app` | Store versions, code baselines, evidence and assessments |
+| Rovo, Teamwork Graph, MCP and workflow validator scopes | As those modules require |
+
+**Who the app acts as**
+
+- *Background triggers and scheduled code sync*: act as the app, because no user is present. They store snapshots and compute assessments, but never show data to anyone.
+- *Release gate validator*: runs during the transition and reads only stored state for that issue.
+- *Issue panel, project page, Rovo actions, MCP tools*: read, search and write as the signed-in user. A user who cannot see PAY-110, a Confluence page or a repository will not see it in an impact set, echo list or code tab, and tasks they create are created in their name.
+- *Evidence, reasons and dismissals* record the acting user's Atlassian account id, so the audit trail cannot be faked through the UI.
+
+**Loop and abuse protection**
+
+- Triggers ignore events caused by the app itself.
+- Writes to the issue property do not change tracked fields, so they never create a new version.
+- Remediation actions are idempotent per version and code baseline: clicking "Create retest tasks" twice does not create duplicates.
+- Echo search runs once per version, and code sync uses a cursor, so neither repeats work on every panel open.
+
+**Forge platform constraints that shape the design**
+
+- Functions have a run-time limit, so each trigger handles one issue or one code event and stays short. Echo search and code sync run as separate, cached steps, and the project page and validator read stored records instead of recomputing.
+- Storage values have a size limit, which is why history, code events and echoes are capped.
+- Forge LLM is not used, because Rovo covers the language tasks.
+- "Runs on Atlassian" eligibility: no external egress keeps the Marketplace security review simple.
+
+---
+

@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm test:*)",
+      "Bash(npm run test:*)",
+      "Bash(npm run typecheck:*)",
+      "Bash(npm run lint:*)",
+      "Bash(npx vitest:*)",
+      "Bash(npx tsc:*)",
+      "Bash(forge lint:*)",
+      "Bash(forge logs:*)",
+      "Bash(forge deploy -e development:*)",
+      "Bash(forge deploy --environment development:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "ask": [
+      "Bash(forge install:*)",
+      "Bash(forge deploy -e production:*)",
+      "Bash(forge deploy --environment production:*)",
+      "Bash(forge deploy -e staging:*)",
+      "Bash(git push:*)",
+      "Bash(npx tsx scripts/seed-demo.ts:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(~/.forge/**)"
+    ]
+  }
+}

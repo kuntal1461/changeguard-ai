@@ -1,0 +1,24 @@
+# Who reviews what (docs/folder-structure.md §8).
+# Replace the two placeholders with your real GitHub usernames, e.g. @your-name.
+#   PERSON_A = backend and brain    PERSON_B = UI and product
+
+# Shared hot files: both people review
+/manifest.yml            PERSON_A PERSON_B
+/src/core/types.ts       PERSON_A PERSON_B
+/test/fixtures/          PERSON_A PERSON_B
+
+# Person A: backend and brain
+/src/core/               PERSON_A
+/src/operations/         PERSON_A
+/src/adapters/           PERSON_A
+/src/features/tracking/  PERSON_A
+/src/features/agents/    PERSON_A
+/src/features/release-gate/ PERSON_A
+
+# Person B: UI and product
+/src/features/issue-panel/  PERSON_B
+/src/features/glance/       PERSON_B
+/src/features/project-page/ PERSON_B
+/src/features/remediation/  PERSON_B
+/src/shared/                PERSON_B
+/scripts/                   PERSON_B

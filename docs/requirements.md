@@ -1,0 +1,218 @@
+# ChangeGuard AI — Hackathon and build requirements
+
+Everything you need *outside* the code: the Codegeist rules, accounts, hosting, APIs, scopes, demo data and the platform questions to answer in M0.
+
+## 1. Codegeist 2026 rules and how we meet them
+
+**Deadline:** Tue Dec 22, 2026, 12:00 pm PT / 3:00 pm EST = **Wed Dec 23, 1:30 am IST**. Submit on Devpost.
+
+| Rule | What it means for us | Where it is covered |
+| --- | --- | --- |
+| Build on Forge | The whole app is one Forge app with no external servers | [implementation.md](implementation.md#1-where-it-runs-hosting) |
+| Integrate at least one Atlassian product | Jira (core), plus Confluence, Bitbucket, Rovo, Teamwork Graph | [architecture.md](architecture.md) |
+| Category | **Apps for Software Teams** (the regulated-industry angle is pitch colour only; enter one category) | PRD summary |
+| Access: installation link plus instructions | Forge distribution link from the production environment, plus judge instructions | T-1701, T-1705 |
+| Demo video under 5 minutes, public on YouTube | Follow the script in section 8 | T-1704 |
+| Name the category and bonus prizes, with materials | See the bonus table below | T-1705 |
+| Explanation of how it meets the technology requirement | A short text: Forge modules used, products integrated | T-1705 |
+| Forge LLM is optional | Not used: Rovo does the language work, so there is no usage cost | PRD security section |
+
+**Bonus prizes ($1,500 each, 6 winners per bonus)**
+
+| Bonus | Requirement | Our entry | Evidence to submit |
+| --- | --- | --- | --- |
+| Best Agents | `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` / `action` modules | `rovo:agent` "ChangeGuard" + 8 `action` modules other agents can call | Manifest excerpt, video segment |
+| Best app with Atlassian MCP | A Forge app that exposes an MCP server | `rovo:mcp` module exposing the 8 actions as tools | Tool list screenshot, MCP client recording |
+| Best Teamwork Graph integration | Writes data into the graph and/or reads from the TWG API | Read owners and teams; write findings if allowed | Query and result |
+| Best Marketplace published app | Listed, or submitted for listing | Free listing | Listing URL or review ticket link |
+
+**Judging (20% each):** technological implementation, design, potential impact, innovation, presentation. See section 8 for how each maps to the app.
+
+## 2. Accounts and environments
+
+| Need | Where | Cost | Record here |
+| --- | --- | --- | --- |
+| Atlassian account + API token (for `forge login`) | id.atlassian.com → Security → API tokens | Free | — (never commit the token) |
+| Developer site with Jira + Confluence | developer.atlassian.com → "Create a developer site" | Free | Site URL: `__________.atlassian.net` |
+| Rovo enabled on that site | Admin → Rovo (check that the dev site allows it) | Free on dev sites (to confirm) | Enabled: ☐ |
+| Second clean site for the judge-install test | Same as above | Free | Site URL: `__________` |
+| Bitbucket Cloud workspace + repo `payment-service` | bitbucket.org | Free | Workspace: `__________` |
+| GitHub repo (optional, for the dev-info path) | github.com + "GitHub for Jira" app on the site | Free | — |
+| Marketplace vendor account | marketplace.atlassian.com → "Become a partner" | Free | Vendor name: `__________` |
+| Devpost account, registered for Codegeist 2026 | devpost.com | Free | — |
+| YouTube channel for the video | youtube.com | Free | — |
+| Privacy policy and support pages | A public page (for example a GitHub Pages site or a Confluence public page) | Free | URLs: `__________` |
+
+Hosting: **none needed.** Forge runs the code, stores the data and serves the UI inside Atlassian Cloud. The only public pages you need are the privacy policy and the support contact for the Marketplace.
+
+## 3. Tools on your machine
+
+| Tool | Version | Why |
+| --- | --- | --- |
+| Node.js | 22 LTS or newer (24.x is installed) | Forge CLI and the runtime |
+| Forge CLI (`@forge/cli`) | latest | Create, deploy, install, tunnel, logs |
+| Git | any | Version control |
+| VS Code + Claude Code | — | Development with the `.claude/` workflow |
+| An MCP client (Claude Code or MCP Inspector) | — | Testing and recording the MCP bonus |
+| Screen recorder | — | Demo video |
+
+## 4. APIs we call
+
+All calls go through `@forge/api` (`requestJira`, `requestConfluence`, `requestBitbucket`, with `asUser()` or `asApp()`).
+
+**Jira Cloud REST v3**
+
+| Purpose | Endpoint | Used by |
+| --- | --- | --- |
+| Read issue fields, links, sub-tasks, changelog | `GET /rest/api/3/issue/{key}?expand=changelog` | Trigger, panel |
+| Find the acceptance criteria field by name | `GET /rest/api/3/field` | First-run (T-1601) |
+| Statuses for evidence mapping | `GET /rest/api/3/project/{key}/statuses` | First-run |
+| Remote links (Confluence pages, PRs) | `GET/POST /rest/api/3/issue/{key}/remotelink` | Impact, link inference |
+| JQL search (echoes, children, stale lists) | `POST /rest/api/3/search/jql` | Echoes, project page |
+| Create retest tasks | `POST /rest/api/3/issue` | Remediation |
+| Link issues | `POST /rest/api/3/issueLink` | Remediation |
+| Comment with mentions | `POST /rest/api/3/issue/{key}/comment` | Notifications, re-approval |
+| Issue property for JQL | `PUT /rest/api/3/issue/{key}/properties/changeguard` | After every assessment |
+| Fix versions | `GET /rest/api/3/project/{key}/versions` | Readiness, export |
+| Saved filters | `POST /rest/api/3/filter` | FR-49 |
+| Development and deployment information | ⚑ to confirm in T-0106 (dev-status or GraphQL DevOps API) | Code sync, deployment drift |
+
+**Confluence Cloud REST**
+
+| Purpose | Endpoint |
+| --- | --- |
+| CQL search for echoes and design suggestions | `GET /wiki/rest/api/search?cql=…` |
+| Page and version info for design drift | `GET /wiki/api/v2/pages/{id}` and `/versions` |
+| Create the release evidence pack page | `POST /wiki/api/v2/pages` |
+
+**Bitbucket Cloud REST 2.0**
+
+| Purpose | Endpoint |
+| --- | --- |
+| PR details and state | `GET /2.0/repositories/{ws}/{repo}/pullrequests/{id}` |
+| PR files | `GET /2.0/repositories/{ws}/{repo}/pullrequests/{id}/diffstat` |
+| Commit files | `GET /2.0/repositories/{ws}/{repo}/diffstat/{sha}` |
+| Commits on a branch | `GET /2.0/repositories/{ws}/{repo}/commits/{branch}` |
+
+**Forge platform APIs**
+
+| Package | Use |
+| --- | --- |
+| `@forge/api` | Product REST calls, `asUser` / `asApp` |
+| `@forge/kvs` | Forge storage (issue records, config) |
+| `@forge/events` | Async queue for echo search and other long work |
+| `@forge/resolver` | Backend for the UI |
+| `@forge/react` | UI Kit components |
+| `@forge/bridge` | `invoke`, `router`, `view`, opening Rovo chat (confirm) |
+| Rovo `action` / `rovo:agent` / `rovo:mcp` | Agent and MCP surfaces |
+| Teamwork Graph API | ⚑ to confirm in T-0107 |
+
+## 5. Scopes
+
+Start with these, then let `forge lint` add what is missing. Keep the list short, because the Marketplace security review reads it.
+
+`read:jira-work`, `write:jira-work`, `read:jira-user`, `storage:app`, the Confluence read/search scope (current granular name), the Confluence page write scope (for the evidence pack), Bitbucket repository and pull request read scopes, and the Rovo, MCP, Teamwork Graph and workflow validator scopes that those modules require.
+
+## 6. Demo data
+
+The seed script (T-1603) and the "Use demo data" button (T-1602) build exactly this. Every test and the video use it.
+
+**Jira project `PAY` (Scrum, company-managed)**
+
+- Workflow statuses: To Do → In Progress → In QA → QA Approved → PO Approved → UAT Passed → Ready for Release → Done
+- Custom field: "Acceptance Criteria" (paragraph)
+- Issue types: Epic, Story, Sub-task, Test, Task
+- Link type: "Tests" (*tests* / *is tested by*)
+- Fix version: **2.4** (unreleased)
+
+| Key | Type | Content | Role in the demo |
+| --- | --- | --- | --- |
+| PAY-100 | Epic | Payment limits | Hierarchy propagation |
+| PAY-102 | Story | "Implement payment transaction limit". v2 AC: "Maximum transaction amount is ₹1,00,000." | Worked example A (requirement drift, 94 Critical) |
+| PAY-103 | Sub-task of 102 | Backend validation | Impact: review |
+| PAY-104 | Story, *blocks* 102 | Checkout UI limit message | Impact: check |
+| PAY-110, 111, 112 | Test, *tests* 102 | Each names AC-1 or AC-2 | Retest plan |
+| PAY-118 | Story | "Round limit checks to two decimals" | Worked example B (code drift, 76 High) |
+| PAY-119, 120 | Test, *tests* 118 | — | Retest plan |
+| PAY-130 | Story | Still says "1,00,000" | Echo |
+| PAY-140 | Story | Typo-fix only | Contrast: stays green |
+
+**Confluence space `PAY`**: page "Payment limits spec" (contains "1,00,000"; linked to PAY-102) and page "Limit service design" (with a diagram macro; linked as the design doc).
+
+**Bitbucket repo `payment-service`**
+
+| Branch / PR | Commits | Files |
+| --- | --- | --- |
+| `PAY-102-transaction-limit`, PR #41 (open), head `a1b2c3` | 2 | `src/payment/LimitValidator.java`, `web/checkout/limit.ts` |
+| `PAY-118-rounding`, PR #57, head `d4e5f6` at QA time; later `7a8b9c` "Refactor limit rounding", merged | 3 | `src/payment/Rounding.java`, `src/payment/LimitValidator.java` |
+| `PAY-140-typo` | 1 test-only commit | `test/payment/LimitValidatorTest.java` |
+
+Real SHAs differ from the PRD's; the seed script records them, and the video uses the real ones.
+
+**Project config:** high-risk path `src/payment/**`; default minor paths.
+
+## 7. Platform check results (filled in by M0)
+
+Status key: **Docs** = answered from documentation, not yet tested on our site. **Live** = tested on the dev site. Researched Dec 16, 2026.
+
+| # | Question | Answer | Source / doc link | Effect if "no" |
+| --- | --- | --- | --- | --- |
+| P1 | One Forge app gets Jira and Bitbucket events? Event names? | **Docs: very likely NO.** Forge multi-product apps cover Jira + Confluence on one site; Bitbucket is installed per *workspace*. A known issue says deploying a manifest that mixes site scopes and Bitbucket workspace scopes fails: "Workspace scopes can not be used with site scopes". Calling Jira from a Bitbucket app is also reported as not allowed. Event names exist: `avi:bitbucket:push:repository` (scope `read:repository:bitbucket`), `avi:bitbucket:created:pullrequest`, `avi:bitbucket:updated:pullrequest` (scope `read:pullrequest:bitbucket`). | [Bitbucket events](https://developer.atlassian.com/platform/forge/events-reference/bitbucket), [app compatibility](https://developer.atlassian.com/platform/forge/app-compatibility/), [ECO-329](https://jira.atlassian.com/browse/ECO-329), [requestJira from Bitbucket](https://community.developer.atlassian.com/t/error-when-calling-requestjira-from-bitbucket-app/78832) | **Decision needed, see "Code-drift fallback" below** |
+| P2 | Dev information (commits, PRs, files) readable from Forge? Which API/scope? | **Docs: NO for data from GitHub/Bitbucket integrations.** The documented devinfo REST API is for *providers* (`devops:developmentInfoProvider` module, `read:dev-info:jira`), which read and write their own data. The endpoint behind the development panel (`/rest/dev-status/...`) is private and returns 401 to Forge apps. No GraphQL alternative was found. | [Dev info REST](https://developer.atlassian.com/cloud/jira/software/rest/api-group-development-information/), [JSW scopes](https://developer.atlassian.com/platform/forge/manifest-reference/scopes-product-jsw), [community: dev panel from Forge](https://community.developer.atlassian.com/t/how-to-access-linked-repositories-shown-in-developer-panel-via-forge-app/93296), [JRACLOUD-96045](https://jira.atlassian.com/browse/JRACLOUD-96045) | Same fallback as P1 |
+| P3 | Deployment information readable? | **Docs: likely NO**, for the same reason as P2 (provider-only APIs). Confirm live. | as P2 | FR-41 hides itself (T-1206 `[-]`), unless the webhook fallback also carries deploy events |
+| P4 | `rovo:mcp` module available and enabled for the install? | **Docs: YES (Preview).** `rovo:mcp` lists action keys as tools at `https://mcp.atlassian.com/forge/<appId>`. A site admin must switch it on per install (Connected apps). One community report of a "not allowed to expose its tools" error. | [rovo:mcp](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/), [RFC-134](https://community.developer.atlassian.com/t/rfc-134-forge-rovo-tools-and-mcp/100683), [error report](https://community.developer.atlassian.com/t/rovo-mcp-external-endpoint-returns-not-allowed-to-expose-its-tools-when-enable-tools-is-turned-on-while-the-app-is-connected-to-jira-confluence/103670) | FR-31 dropped |
+| P5 | Teamwork Graph API callable from the app on the site? Read / write? | **Docs: READ yes (Preview/EAP), WRITE no.** `api.asUser().requestTeamworkGraph()` (or `requestTeamworkGraph` in the bridge); **as the user only**, not as the app. Scopes `read:graph:<object>:<product>`, all read-only. Missing scopes can return empty results without an error. | [Call the TWG API](https://developer.atlassian.com/platform/forge/call-the-teamwork-graph-api/), [TWG scopes](https://developer.atlassian.com/platform/teamwork-graph/scopes/), [asApp thread](https://community.developer.atlassian.com/t/teamwork-graph-calling-the-api-asapp/103402) | T-1501 OK (in resolvers, asUser). **T-1502 (publish findings) likely `[-]`.** Teams/owners only in the panel, not in triggers. |
+| P6 | `jira:workflowValidator` can call a Forge function and read storage in time? | **Docs: YES.** A validator takes either a `function` (returns pass/fail, Jira shows `errorMessage`) or a Jira `expression`. Config is saved through the `workflowRules` bridge API. | [jira:workflowValidator](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-workflow-validator/), [tutorial](https://developer.atlassian.com/platform/forge/check-jira-issues-assigned-using-workflow-validator) | Expression on the issue property as a fallback |
+| P7 | Bitbucket merge check module; can it warn without blocking? | **Docs: YES, but in a Bitbucket app.** `bitbucket:mergeCheck` with triggers such as `on-merge` and `on-code-pushed`; a check set to "Not required" is informational only (a warning). Because of P1 it must live in a separate Bitbucket app. | [bitbucket:mergeCheck](https://developer.atlassian.com/platform/forge/manifest-reference/modules/bitbucket-merge-check), [custom merge checks](https://support.atlassian.com/bitbucket-cloud/docs/set-up-and-use-custom-merge-checks/) | FR-45 needs a companion Bitbucket app, or is dropped |
+| P8 | Rovo enabled on the dev site and on the judges' sites? | **Pending: live check** (T-0101). In the UI, `rovo.isEnabled()` can detect it and hide Rovo buttons. | [bridge rovo API](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/rovo/) | Rovo bonus at risk; ask on the Codegeist forum |
+| P9 | Panel can open Rovo chat with the agent and a prompt? | **Docs: YES.** `rovo.open({ type: 'forge', agentKey, agentName, prompt })` from `@forge/bridge` (UI only). | [bridge rovo API](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/rovo/) | — |
+| P10 | Does JQL `text ~` match "1,00,000"? | **Pending: live check** on the dev site. | — | Search only the ungrouped form plus CQL |
+| P11 | Action names: `action` vs `rovo:action`; is `rovo:skill` needed? | **Docs: YES.** The reference lists `action`, `rovo:agent`, `rovo:skill`, `rovo:mcp`. `rovo:skill` is optional. | [action](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/), [rovo:skill](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-skill/) | — |
+
+### Code-drift fallback (decision needed: P1 + P2)
+
+Code drift (FR-9, FR-12, FR-33) is half of the core story, and neither planned path (Bitbucket events in the Jira app, or reading Jira dev info) looks possible. Options, best first:
+
+| Option | How | Pros | Cons |
+| --- | --- | --- | --- |
+| **A. Webhooks → Forge web trigger (recommended to try first)** | The Jira app exposes a `webtrigger` URL. The team adds it as a repository webhook in Bitbucket (push, PR events) and/or GitHub. The app checks a shared secret, links the commit to an issue by key, and records the code event. | Works for Bitbucket **and** GitHub; near real time; one app; **no outbound calls** (inbound only, so it stays "Runs on Atlassian" friendly); GitHub push payloads include changed file lists | One manual setup step per repo (shown in the connection health card, FR-42); Bitbucket push payloads have no file lists → those events count as material (the PRD fallback) unless option C adds them |
+| B. Companion Bitbucket Forge app | A second small Forge app in the Bitbucket workspace receives events (and runs the merge check, FR-45) and forwards them to the Jira app's web trigger | Native Bitbucket events and file lists; enables FR-45 | Two apps to build, deploy, install and list; more demo setup for judges |
+| C. Jira app polls the Bitbucket/GitHub REST API | Scheduled trigger with an admin-provided access token | File lists for Bitbucket | Outbound egress (affects "Runs on Atlassian"); token handling; not real time |
+
+**Suggested:** A for the core (and the demo), plus B only if time allows for the merge check. Record the decision in the milestone log and, if accepted, as ADR-0002.
+
+## 8. Submission pack (from the PRD)
+
+
+Each of the five judging criteria (20% each) maps to something a judge can see in the installed app or the video.
+
+| Criterion | What the judges are told to look for | What ChangeGuard shows |
+| --- | --- | --- |
+| Technological implementation | Real, non-trivial, not one hardcoded path | Issue and code triggers, coalescing, AC-item diffing, requirement and code classifiers, echo search and a rules engine with unit tests; works on any issue the judge edits, with no setup |
+| Design | A complete product, not a proof of concept | Two-lane timeline, nudges, panel tabs, release readiness, release gate, agent and remediation built with Atlassian components, plus a closed loop from change to re-approval |
+| Potential impact | A specific problem for a real audience | Requirement and code changes that slip past sign-off, shown with the payments examples; audit export for regulated teams |
+| Innovation | Novel and different from existing tools | Sign-offs bound to requirement and code, echo detection, and per-criterion and per-path classification, rather than generic link flags |
+| Presentation | Clear end-to-end video and pitch | The 5-minute script below |
+
+**Demo video script (under 5 minutes)**
+
+1. 0:00–0:25 — The problem: QA approved on Friday. On Monday the limit changed in the story and a "small refactor" landed in the code. Jira still says approved.
+2. 0:25–0:45 — Install on a clean site with no setup. PAY-102's two-lane timeline shows Dev on v1 and QA on v2 at PR #41, all green.
+3. 0:45–1:25 — Requirement drift: the product owner changes the limit and adds the premium exemption. The nudge appears, they record "Compliance asked for a lower cap" and notify QA.
+4. 1:25–2:15 — QA's view: the red requirement lane, the diff with the number called out, impact including the two code files, two echoes, and a score of 94 with each rule.
+5. 2:15–2:50 — Implementation drift: on PAY-118 a developer pushes "Refactor limit rounding" to payment code. Within a minute the code lane turns red, the panel names the commit, and the score is 76.
+6. 2:50–3:05 — Contrast: a typo fix and a test-only commit; both stay green.
+7. 3:05–3:45 — Remediation: Rovo drafts the premium-customer test, retest tasks are created, QA re-approves, and the timeline turns green with the reason in the history.
+8. 3:45–4:25 — Release manager: release 2.4 readiness by drift type; the release gate blocks a stale story; Rovo answers "Is release 2.4 ready?"; an MCP client asks the same question; Teamwork Graph names the owning team.
+9. 4:25–4:50 — Audit export and the Marketplace listing.
+10. 4:50–5:00 — Close: "Never let an outdated approval become a production defect."
+
+**Submission checklist**
+
+- [ ] Installation link (Forge distribution) tested on a second, clean site, with no setup needed
+- [ ] Judge instructions: install, click "Use demo data" or run the seed script, which issue to edit and which branch to push to
+- [ ] Demo video uploaded to YouTube, public, under 5 minutes
+- [ ] Category: Apps for Software Teams
+- [ ] Bonus entries with evidence: Rovo agent (manifest excerpt), MCP (tool list and client demo), Teamwork Graph (query and result), Marketplace (listing or review ticket link)
+- [ ] Explanation of how the app uses Forge, Jira, Confluence, Bitbucket or Jira development information, Rovo, MCP and Teamwork Graph
+- [ ] Devpost form complete before Dec 22, 2026, 3:00pm EST

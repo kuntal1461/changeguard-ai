@@ -1,0 +1,46 @@
+# Agent log
+
+A running work journal: what was done in each session (by Claude or a teammate), decisions, blockers and what's next. **Newest entry first.** Read the top entry when you start a session.
+
+- Architecture decisions go in [adr/](adr/), not here. This log only links to them.
+- Task status lives in [features.md](features.md); this log explains the *why* and the *what's next*.
+- `/finish-task` adds an entry here.
+
+Entry format:
+
+```
+## YYYY-MM-DD — <who> — <tasks>
+**Done:** …
+**Decisions:** …
+**Blocked / open:** …
+**Next:** …
+```
+
+---
+
+## 2026-12-16 — Claude — T-0103, T-0104, T-0105–T-0107, T-0110 (M0)
+
+**Done:**
+- Git repo on `main` with `.gitignore` (secrets, node_modules, Forge local files), `.nvmrc` (Node 22), Prettier.
+- Tooling: TypeScript 6.0 (strict), Vitest 5, ESLint 10 + typescript-eslint, `npm run check`. CI workflow in `.github/workflows/ci.yml`.
+- Layer rules enforced by ESLint (`eslint-plugin-boundaries` + core purity rules). Verified: 6 deliberate violations were caught (Forge import in core, `Date.now`, `new Date()`, `Math.random`, core → shared, feature → feature).
+- Scaffold: `src/core/types.ts` (**DRAFT** contract), `src/shared/config/defaults.ts` (rules R1–R17, statuses, paths, caps), `src/shared/copy.ts`, hello issue panel (`src/features/issue-panel/`), `src/index.ts`, `manifest.yml` (no `app.id` yet), fixtures for worked examples A and B, CODEOWNERS (placeholders), PR template.
+- Tests: 10 passing, including checks that the rule points reproduce 94 (example A) and 76 (example B).
+- Platform research from the Forge docs → [requirements.md §7](requirements.md#7-platform-check-results-filled-in-by-m0).
+
+**Decisions:**
+- Built the scaffold by hand instead of `forge create`; `forge register` adds the app id later.
+- TypeScript pinned to 6.0 (typescript-eslint does not support 7 yet); React 18 (required by `@forge/react`).
+
+**Blocked / open:**
+- **P1/P2 look like "no":** a Jira Forge app cannot take Bitbucket events, and cannot read GitHub/Bitbucket dev info. Code drift needs a fallback; **the user must choose** (requirements.md §7, "Code-drift fallback"; webhooks → web trigger suggested).
+- P5: Teamwork Graph is read-only and as-the-user only → T-1502 (write findings) is probably impossible.
+- `core/types.ts` needs the teammate's review before it is locked.
+- CODEOWNERS has placeholders (`PERSON_A`, `PERSON_B`); replace them with real GitHub usernames.
+- Waiting on the user: developer site URL, Bitbucket workspace, Rovo on/off, `forge login`.
+
+**Next:**
+1. User: create the accounts, run `forge login`, send the site URL.
+2. Claude: `forge register` → `forge deploy` → user runs `forge install` → check the hello panel (T-0102).
+3. Live checks: P8 (Rovo), P10 (JQL numbers), and a spike of the webhook fallback if chosen.
+4. T-0108 UI spike, then T-0109, then M1 (engine).

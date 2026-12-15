@@ -1,0 +1,147 @@
+# ChangeGuard AI — Milestones
+
+There is one release (see the [PRD](prd.md)). The milestones are the order we build it in, not separate releases. Each milestone ends with something you can demo on the dev site, so if time runs short the work done so far is still usable.
+
+Task status lives in [features.md](features.md). This file lists only which tasks belong to which milestone, and the check that closes the milestone.
+
+**Deadline:** Devpost submission by **Tue Dec 22, 2026, 3:00 pm EST = Wed Dec 23, 1:30 am IST**. Plan to submit by **Dec 22, 6:00 pm IST**, which leaves 7.5 hours of buffer.
+
+## Timeline
+
+| Milestone | Dates (2026) | Theme | Exit check (must pass to close) |
+| --- | --- | --- | --- |
+| M0 | Wed Dec 16 | Setup and platform checks | Hello panel deployed; every ⚑ platform question answered |
+| M1 | Dec 16–17 | Change engine (pure TypeScript, unit-tested) | Golden tests: example A = 94 Critical, example B = 76 High |
+| M2 | Thu Dec 17 – Fri Dec 18 | Capture in Jira and code | Edits, transitions and pushes on the dev site create versions, evidence and code events; JQL flag works |
+| M3 | Fri Dec 18 | Issue panel and glance | PAY-102 and PAY-118 panels look like the demo script frames |
+| M4 | Sat Dec 19 | Actions, project page, gate, audit | Full requirement-drift loop: edit → nudge → red → retest tasks → re-approve → green |
+| M5 | Sun Dec 20 | Design docs, release, code connection | Design drift, release evidence pack and health card work on demo data |
+| M6 | Sun Dec 20 – Mon Dec 21 | Rovo, MCP, Teamwork Graph | Rovo answers "Is release 2.4 ready?"; an MCP client lists the tools |
+| M7 | Mon Dec 21 – Tue Dec 22 | Ship | Install link works on a clean site; video public; Marketplace ticket; Devpost submitted |
+
+```mermaid
+gantt
+  dateFormat  YYYY-MM-DD
+  title ChangeGuard AI build plan (single release)
+  section Core
+  M0 Setup & checks        :m0, 2026-12-16, 1d
+  M1 Engine                :m1, 2026-12-16, 2d
+  M2 Capture               :m2, 2026-12-17, 2d
+  M3 Panel                 :m3, 2026-12-18, 1d
+  M4 Actions & gate        :m4, 2026-12-19, 1d
+  section Extended
+  M5 Design & code conn.   :m5, 2026-12-20, 1d
+  M6 Agents & graph        :m6, 2026-12-20, 2d
+  section Ship
+  M7 Ship                  :m7, 2026-12-21, 2d
+```
+
+## M0 — Setup and platform checks (Dec 16)
+
+**Goal:** know what the platform allows before building on it.
+
+Tasks: T-0101, T-0102, T-0103, T-0104, T-0105, T-0106, T-0107, T-0108, T-0109, T-0110
+
+Exit check:
+- [ ] The hello panel renders on an issue on the dev site.
+- [ ] `npm test`, `npm run typecheck` and `npm run lint` pass.
+- [ ] "Platform check results" in [requirements.md](requirements.md) has an answer for every row.
+- [ ] Dropped FRs are marked `[-]` in features.md.
+- [ ] `core/types.ts` is agreed by both people and locked; the folder structure and import-boundary lint are in place.
+
+## M1 — Change engine (Dec 16–17)
+
+**Goal:** all decision logic as pure, tested functions in `src/core/`, with no Forge imports (enforced by lint).
+
+Tasks: T-0201, T-0202, T-0203, T-0204, T-0205, T-0301, T-0302, T-0303, T-0401, T-0402, T-0403, T-0404, T-0505, T-0601, T-0602, T-0701
+
+Exit check:
+- [ ] Golden tests: example A = 94 / Critical with rules R1, R4, R5, R7, R8, R9, R11, R12; example B = 76 / High with R1, R13, R14, R7, R8, R9.
+- [ ] A typo fix is cosmetic and a test-only commit is minor; neither makes evidence stale.
+- [ ] Engine test coverage is at least 90% (lines).
+
+## M2 — Capture in Jira and code (Dec 17–18)
+
+**Goal:** real events on the dev site flow into storage.
+
+Tasks: T-0206, T-0207, T-0405, T-0406, T-0407, T-0501, T-0502, T-0504, T-0901, T-1601, T-1603
+
+Exit check:
+- [ ] The seed script builds PAY on an empty site.
+- [ ] Editing PAY-102 three times in 2 minutes gives one version (coalesced).
+- [ ] Moving PAY-102 to QA Approved records QA evidence with its version and code baseline.
+- [ ] A push to the PAY-118 branch shows as a material, high-risk code event.
+- [ ] `changeguardStale = "true"` finds the stale issues.
+
+## M3 — Issue panel and glance (Dec 18)
+
+**Goal:** the hero screen of the video.
+
+Tasks: T-0503, T-0801, T-0802, T-0803, T-0804, T-0805, T-0806, T-0807, T-0902
+
+Exit check:
+- [ ] PAY-102 shows a red requirement lane after QA's marker, the diff with "1,00,000 → 50,000", and a score of 94 with every rule.
+- [ ] PAY-118 shows a red code lane naming commit 7a8b9c and two payment files.
+- [ ] The glance lozenge shows in the issue sidebar.
+- [ ] Keyboard-only and dark-mode checks pass.
+
+## M4 — Actions, project page, gate and audit (Dec 19)
+
+**Goal:** close the loop from finding to fix, for one issue and for a release.
+
+Tasks: T-0506, T-0603, T-0702, T-0703, T-0704, T-0903, T-0904, T-1001, T-1002, T-1003, T-1101, T-1102, T-1103, T-1104, T-1105, T-1106
+
+Exit check:
+- [ ] Demo script steps 3, 4, 7 and the release manager part of step 8 work end to end.
+- [ ] Echoes find PAY-130 and the Payment limits spec.
+- [ ] The release gate blocks a stale story and logs an override.
+- [ ] The CSV export opens cleanly.
+
+## M5 — Design docs, release and code connection (Dec 20)
+
+Tasks: T-1201, T-1202, T-1203, T-1204, T-1205, T-1206, T-1301, T-1302, T-1303, T-1304
+
+Exit check:
+- [ ] Editing the linked design page turns developer and QA evidence amber, with a page-diff link.
+- [ ] The release evidence pack for 2.4 is created as a Confluence page.
+- [ ] The health card shows the share of linked commits; one inferred link is confirmed.
+- [ ] Platform-dependent tasks are either working or marked `[-]` with the fallback in place.
+
+## M6 — Rovo, MCP and Teamwork Graph (Dec 20–21)
+
+Tasks: T-1004, T-1401, T-1402, T-1403, T-1404, T-1501, T-1502
+
+Exit check:
+- [ ] Every Rovo conversation starter in the PRD gets a correct answer with links.
+- [ ] Creating retest tasks through Rovo asks for confirmation first.
+- [ ] An MCP client lists and calls the ChangeGuard tools (screen-recorded for the video).
+- [ ] The panel names the owning team of an echo (if Teamwork Graph access was confirmed).
+
+## M7 — Ship (Dec 21–22)
+
+Tasks: T-1602, T-1604, T-1701, T-1702, T-1703, T-1704, T-1705, T-1706
+
+Exit check:
+- [ ] Install link tested on a second, clean site with "Use demo data".
+- [ ] Usability test: 5 of 5 people complete re-approval without help.
+- [ ] Video is public on YouTube and under 5:00.
+- [ ] Marketplace listing or review ticket link saved.
+- [ ] Devpost submitted, with a confirmation screenshot saved in `docs/submission/`.
+
+## Daily routine
+
+1. Morning: run `/status` in Claude Code to see the milestone, open tasks and blockers.
+2. Work task by task with `/next-task`, `/start-task T-xxxx` and `/finish-task T-xxxx`.
+3. Evening: deploy to the dev site, walk through the demo script steps covered so far, and write blockers in the "Log" below.
+
+## Schedule risk
+
+The PRD puts all 49 FRs in one release, and there are 6 days. The order above puts everything the demo video needs (M1–M4) first. If a milestone slips by more than half a day, look at the log and decide openly what to do. Do not drop work silently: per the PRD, only platform-blocked FRs are dropped automatically.
+
+## Log
+
+| Date | Milestone | Note / blocker | Decision |
+| --- | --- | --- | --- |
+| 2026-12-16 | M0 | Project structure created | — |
+| 2026-12-16 | M0 | Chose the lightweight architecture (feature folders on a pure core) | [ADR-0001](adr/0001-lightweight-feature-core-architecture.md); added T-0110 |
+| 2026-12-16 | M0 | Platform docs research: P1 (Bitbucket events in the Jira app) and P2 (reading dev info) look like **no**. Code drift needs a fallback. | **Open: choose a code-drift fallback** (requirements.md §7; webhooks → web trigger suggested) |

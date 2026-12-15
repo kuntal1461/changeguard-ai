@@ -1,0 +1,22 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+
+# Forge local files
+.forge/
+.forge-tunnel/
+
+# OS and editor
+.DS_Store
+.idea/
+*.log
+
+# unrelated local folder that was already here
+.dist/
