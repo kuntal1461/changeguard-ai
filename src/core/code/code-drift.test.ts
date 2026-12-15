@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { codeDriftFor } from './code-drift';
+import { PAY_118 } from '../../../test/fixtures/pay-118';
+import { TEST_ONLY_COMMIT } from '../../../test/fixtures/small-changes';
+import type { CodeEvent, Evidence } from '../types';
+import { DEFAULT_MINOR_PATHS } from '../../shared/config/defaults';
+
+const paths = { minorPaths: DEFAULT_MINOR_PATHS, highRiskPaths: [...PAY_118.highRiskPaths] };
+const qa = PAY_118.evidence[0] as Evidence;
+const events = PAY_118.codeEventsAfterQa as unknown as CodeEvent[];
+
+describe('codeDriftFor', () => {
+  it('reproduces worked example B: commit 7a8b9c after QA, 2 files, high-risk', () => {
+    const drift = codeDriftFor(qa, events, paths);
+    expect(drift).toMatchObject({
+      stale: true,
+      first: { sha: '7a8b9c', at: '2026-12-15T09:20:00Z' },
+      shas: ['7a8b9c'],
+      files: ['src/payment/Rounding.java', 'src/payment/LimitValidator.java'],
+      unknownFiles: false,
+      highRiskFiles: ['src/payment/Rounding.java', 'src/payment/LimitValidator.java'],
+    });
+    expect(drift.material).toHaveLength(1); // the push and the merge of the same commit count once
+  });
+
+  it('does not count a merge of the approved head as drift', () => {
+    const merge: CodeEvent = {
+      at: '2026-12-15T08:00:00Z',
+      type: 'pr-merged',
+      sha: 'd4e5f6',
+      prId: 57,
+      files: ['src/payment/Rounding.java'],
+      class: 'material',
+      highRisk: true,
+    };
+    expect(codeDriftFor(qa, [merge], paths)).toMatchObject({
+      stale: false,
+      material: [],
+      shas: [],
+    });
+  });
+
+  it('keeps evidence valid after a test-only commit', () => {
+    const drift = codeDriftFor(qa, [TEST_ONLY_COMMIT.event], paths);
+    expect(drift.stale).toBe(false);
+    expect(drift.minor.map((e) => e.sha)).toEqual(['9c0d1e']);
+  });
+
+  it('ignores events before or at the sign-off time', () => {
+    const before = { ...events[0]!, at: qa.at };
+    expect(codeDriftFor(qa, [before], paths).stale).toBe(false);
+  });
+
+  it('treats an unknown file list as material', () => {
+    const push: CodeEvent = {
+      at: '2026-12-15T10:00:00Z',
+      type: 'push',
+      sha: 'bb1',
+      class: 'minor',
+      highRisk: false,
+    };
+    expect(codeDriftFor(qa, [push], paths)).toMatchObject({
+      stale: true,
+      unknownFiles: true,
+      files: [],
+    });
+  });
+
+  it('re-classifies with the current path settings instead of the stored class', () => {
+    const push: CodeEvent = { ...events[0]!, files: ['docs/x.md'], class: 'material' };
+    expect(codeDriftFor(qa, [push], paths).stale).toBe(false);
+  });
+
+  it('only applies to QA, product and UAT evidence', () => {
+    expect(codeDriftFor({ ...qa, kind: 'dev-start' }, events, paths).stale).toBe(false);
+    expect(codeDriftFor({ ...qa, kind: 'product' }, events, paths).stale).toBe(true);
+    expect(codeDriftFor({ ...qa, kind: 'uat' }, events, paths).stale).toBe(true);
+  });
+
+  it('lists drift in time order even if events arrive out of order', () => {
+    const later: CodeEvent = { ...events[0]!, sha: 'zz9', at: '2026-12-16T09:00:00Z' };
+    expect(codeDriftFor(qa, [later, events[0]!], paths).shas).toEqual(['7a8b9c', 'zz9']);
+  });
+});

@@ -1,0 +1,88 @@
+/**
+ * Step 7 of the change engine (FR-9, FR-12, architecture.md "Step 7"): code events after a
+ * piece of evidence. Material events make QA, product and UAT evidence stale; minor ones
+ * (tests, docs, CI only) do not. A commit already in the evidence's baseline (e.g. the merge
+ * of the approved PR head) is not drift. Unknown file lists count as material. Pure.
+ */
+import type { CodeEvent, Evidence, EvidenceKind } from '../types';
+import { inBaseline } from './baseline';
+import { classifyFiles } from './paths';
+
+/** Evidence kinds that code changes can make stale. */
+export const CODE_SENSITIVE: ReadonlySet<EvidenceKind> = new Set(['qa', 'product', 'uat']);
+
+export interface PathSettings {
+  minorPaths: readonly string[];
+  highRiskPaths: readonly string[];
+}
+
+export interface CodeDrift {
+  stale: boolean;
+  /** The first material change after the evidence. */
+  first?: { sha: string; at: string };
+  /** Material events, one per commit, in time order. */
+  material: CodeEvent[];
+  minor: CodeEvent[];
+  shas: string[];
+  /** Known files touched by the material events, de-duplicated. */
+  files: string[];
+  /** True when at least one material event had no file list. */
+  unknownFiles: boolean;
+  highRiskFiles: string[];
+}
+
+export function codeDriftFor(
+  evidence: Evidence,
+  events: readonly CodeEvent[],
+  paths: PathSettings,
+): CodeDrift {
+  const empty: CodeDrift = {
+    stale: false,
+    material: [],
+    minor: [],
+    shas: [],
+    files: [],
+    unknownFiles: false,
+    highRiskFiles: [],
+  };
+  if (!CODE_SENSITIVE.has(evidence.kind)) return empty;
+
+  const signedAt = Date.parse(evidence.at);
+  const after = events
+    .filter((e) => Date.parse(e.at) > signedAt && !inBaseline(evidence.codeBaseline, e.sha))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+
+  const seen = new Set<string>();
+  const material: CodeEvent[] = [];
+  const minor: CodeEvent[] = [];
+  const files = new Set<string>();
+  const highRisk = new Set<string>();
+  let unknownFiles = false;
+
+  for (const e of after) {
+    if (seen.has(e.sha)) continue;
+    seen.add(e.sha);
+    const c = classifyFiles(e.files, paths.minorPaths, paths.highRiskPaths);
+    const classified: CodeEvent = { ...e, class: c.class, highRisk: c.highRisk };
+    if (c.class === 'minor') {
+      minor.push(classified);
+      continue;
+    }
+    material.push(classified);
+    if (e.files === undefined) unknownFiles = true;
+    e.files?.forEach((f) => files.add(f));
+    c.highRiskFiles.forEach((f) => highRisk.add(f));
+  }
+
+  const first = material[0];
+  return {
+    stale: material.length > 0,
+    ...(first ? { first: { sha: first.sha, at: first.at } } : {}),
+    material,
+    minor,
+    shas: material.map((e) => e.sha),
+    files: [...files],
+    unknownFiles,
+    highRiskFiles: [...highRisk],
+  };
+}
