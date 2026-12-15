@@ -62,7 +62,11 @@ describe('assignAcIds', () => {
 
   it('keeps "AC-2" when AC-2 is reworded', () => {
     const next = assignAcIds(
-      [previous[0]!.text, 'The daily limit is clearly shown on the transfer review screen', previous[2]!.text],
+      [
+        previous[0]!.text,
+        'The daily limit is clearly shown on the transfer review screen',
+        previous[2]!.text,
+      ],
       previous,
       T,
     );
@@ -71,7 +75,12 @@ describe('assignAcIds', () => {
 
   it('gives an inserted item a new id and keeps the others', () => {
     const next = assignAcIds(
-      [previous[0]!.text, 'Premium customers are exempt from the limit', previous[1]!.text, previous[2]!.text],
+      [
+        previous[0]!.text,
+        'Premium customers are exempt from the limit',
+        previous[1]!.text,
+        previous[2]!.text,
+      ],
       previous,
       T,
     );
@@ -90,7 +99,10 @@ describe('assignAcIds', () => {
 
   it('gives each old id to at most one new item, preferring the closest match', () => {
     const next = assignAcIds(
-      ['Transfers above the daily limit are blocked', 'Transfers above the daily limit are blocked today'],
+      [
+        'Transfers above the daily limit are blocked',
+        'Transfers above the daily limit are blocked today',
+      ],
       [previous[0]!],
       T,
     );

@@ -3,7 +3,14 @@ import { words, wordSimilarity } from './similarity';
 
 describe('words', () => {
   it('lower-cases and splits on anything that is not a letter or digit', () => {
-    expect(words('Transfers ABOVE ₹1,00,000 — blocked!')).toEqual(['transfers', 'above', '1', '00', '000', 'blocked']);
+    expect(words('Transfers ABOVE ₹1,00,000 — blocked!')).toEqual([
+      'transfers',
+      'above',
+      '1',
+      '00',
+      '000',
+      'blocked',
+    ]);
   });
   it('keeps non-Latin letters', () => {
     expect(words('सीमा लागू')).toEqual(['सीमा', 'लागू']);

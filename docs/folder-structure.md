@@ -72,7 +72,8 @@ ChangeGuardAI /
 │   │   ├── types.ts                 IssueRecord, Version, AcItem, CodeEvent, CodeBaseline,
 │   │   │                            Evidence, Assessment, ProjectConfig  ← the team contract
 │   │   ├── requirement/             normalise.ts, ac-items.ts, snapshot.ts, coalesce.ts,
-│   │   │                            diff.ts, classify.ts, numbers.ts
+│   │   │                            diff.ts, classify.ts, numbers.ts, similarity.ts
+│   │   ├── util/                    sha256.ts (pure, portable; no node:crypto in core)
 │   │   ├── code/                    link-matcher.ts, paths.ts, code-drift.ts, baseline.ts
 │   │   ├── evidence/                lifecycle.ts (valid → stale → superseded), status-map.ts
 │   │   ├── risk/

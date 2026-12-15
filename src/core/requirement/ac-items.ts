@@ -54,7 +54,11 @@ const idNumber = (id: string) => Number(/^AC-(\d+)$/.exec(id)?.[1] ?? 0);
  * Match new item texts to the previous items: the most similar pairs first (≥ threshold),
  * each old id used once; unmatched items get the next free number (removed ids are never reused).
  */
-export function assignAcIds(texts: string[], previous: AcItem[] | undefined, threshold: number): AcItem[] {
+export function assignAcIds(
+  texts: string[],
+  previous: AcItem[] | undefined,
+  threshold: number,
+): AcItem[] {
   const old = previous ?? [];
   const pairs: { n: number; o: number; score: number }[] = [];
   texts.forEach((text, n) =>
@@ -79,7 +83,11 @@ export function assignAcIds(texts: string[], previous: AcItem[] | undefined, thr
 }
 
 /** Normalised AC text → items with ids, or undefined for prose (whole-field diff). */
-export function buildAcItems(text: string, previous: AcItem[] | undefined, threshold: number): AcItem[] | undefined {
+export function buildAcItems(
+  text: string,
+  previous: AcItem[] | undefined,
+  threshold: number,
+): AcItem[] | undefined {
   const texts = splitAcItems(text);
   return texts === null ? undefined : assignAcIds(texts, previous, threshold);
 }

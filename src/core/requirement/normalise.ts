@@ -73,7 +73,11 @@ function blockLines(nodes: AdfNode[] | undefined, indent: string): string[] {
       case 'paragraph':
       case 'heading':
       case 'codeBlock':
-        lines.push(...inlineText(n.content).split('\n').map((l) => indent + cleanLine(l)));
+        lines.push(
+          ...inlineText(n.content)
+            .split('\n')
+            .map((l) => indent + cleanLine(l)),
+        );
         break;
       case 'bulletList':
       case 'orderedList': {
@@ -111,7 +115,8 @@ function tidy(lines: string[]): string {
 /** ADF document (or plain string) → plain text, one line per paragraph or list item. */
 export function adfToText(value: unknown): string {
   if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return tidy(value.replace(/\r\n?/g, '\n').split('\n').map(cleanLine));
+  if (typeof value === 'string')
+    return tidy(value.replace(/\r\n?/g, '\n').split('\n').map(cleanLine));
   if (!isNode(value)) return '';
   return tidy(blockLines(value.type === 'doc' ? value.content : [value], ''));
 }

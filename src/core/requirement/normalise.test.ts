@@ -3,12 +3,19 @@ import { adfToText, normaliseFields, normaliseList } from './normalise';
 
 const doc = (...content: unknown[]) => ({ type: 'doc', version: 1, content });
 const p = (...content: unknown[]) => ({ type: 'paragraph', content });
-const t = (text: string, marks?: unknown[]) => ({ type: 'text', text, ...(marks ? { marks } : {}) });
+const t = (text: string, marks?: unknown[]) => ({
+  type: 'text',
+  text,
+  ...(marks ? { marks } : {}),
+});
 const li = (...content: unknown[]) => ({ type: 'listItem', content });
 
 describe('adfToText', () => {
   it('puts each paragraph on its own line and joins text runs', () => {
-    const input = doc(p(t('Daily limit is '), t('₹1,00,000', [{ type: 'strong' }]), t('.')), p(t('Second line')));
+    const input = doc(
+      p(t('Daily limit is '), t('₹1,00,000', [{ type: 'strong' }]), t('.')),
+      p(t('Second line')),
+    );
     expect(adfToText(input)).toBe('Daily limit is ₹1,00,000.\nSecond line');
   });
 
@@ -37,7 +44,13 @@ describe('adfToText', () => {
     const input = doc({
       type: 'table',
       content: [
-        { type: 'tableRow', content: [{ type: 'tableHeader', content: [p(t('Tier'))] }, { type: 'tableHeader', content: [p(t('Limit'))] }] },
+        {
+          type: 'tableRow',
+          content: [
+            { type: 'tableHeader', content: [p(t('Tier'))] },
+            { type: 'tableHeader', content: [p(t('Limit'))] },
+          ],
+        },
         { type: 'tableRow', content: [cell('Standard'), cell('50000')] },
       ],
     });
@@ -87,14 +100,21 @@ describe('adfToText', () => {
   });
 
   it('keeps code block lines and ignores unknown nodes without text', () => {
-    const input = doc({ type: 'codeBlock', content: [t('a = 1\nb = 2')] }, { type: 'rule' }, { type: 'mediaSingle', content: [{ type: 'media' }] });
+    const input = doc(
+      { type: 'codeBlock', content: [t('a = 1\nb = 2')] },
+      { type: 'rule' },
+      { type: 'mediaSingle', content: [{ type: 'media' }] },
+    );
     expect(adfToText(input)).toBe('a = 1\nb = 2');
   });
 });
 
 describe('normaliseList', () => {
   it('sorts, trims and de-duplicates names from strings or objects', () => {
-    expect(normaliseList([{ name: 'Payments ' }, 'API', { value: 'API' }, { name: '' }])).toEqual(['API', 'Payments']);
+    expect(normaliseList([{ name: 'Payments ' }, 'API', { value: 'API' }, { name: '' }])).toEqual([
+      'API',
+      'Payments',
+    ]);
   });
 
   it('returns an empty list for missing values', () => {
