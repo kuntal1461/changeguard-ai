@@ -3,6 +3,7 @@
  * Values come from docs/architecture.md "Change detection and risk engine" and the PRD.
  */
 import type { Band, EvidenceKind, ProjectConfig } from '../../core/types';
+import type { ClassifyConfig } from '../../core/requirement/classify';
 
 /** Status name (lower-case) → evidence kind (FR-6). Matched by name, so teams need no setup. */
 export const DEFAULT_STATUS_MAP: Record<string, EvidenceKind> = {
@@ -114,6 +115,14 @@ export const BAND_THRESHOLDS: ReadonlyArray<{ band: Band; min: number }> = [
 export const COALESCE_WINDOW_MINUTES = 10;
 export const AC_MATCH_SIMILARITY = 0.6;
 export const EDITORIAL_SIMILARITY = 0.9;
+
+/** Classifier settings (rules 3, 4, 6) in the shape core/requirement/classify.ts expects. */
+export const CLASSIFY_CONFIG: ClassifyConfig = {
+  conditionWords: CONDITION_WORDS,
+  weakObligation: WEAK_OBLIGATION,
+  strongObligation: STRONG_OBLIGATION,
+  editorialSimilarity: EDITORIAL_SIMILARITY,
+};
 export const SCOPE_GROWTH_RATIO = 0.3;
 
 /** Storage caps (docs/architecture.md "Limits we hold ourselves to"). */
