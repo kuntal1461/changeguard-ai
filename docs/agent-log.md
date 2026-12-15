@@ -18,6 +18,11 @@ Entry format:
 
 ---
 
+## 2026-12-16 — Claude + Kuntal — P8 Rovo, T-0107
+
+**Done:** Rovo confirmed enabled on the org (Rovo access: no blocked apps; beta AI/Rovo features on). P8 recorded; T-0107 closed (all module questions answered).
+**Next:** T-0108 timeline UI spike; P10 JQL number test (needs an issue with "1,00,000"); T-0109; then M1.
+
 ## 2026-12-16 — Claude — ADR-0002, T-0104, T-0105, T-0106
 
 **Done:** Code changes will arrive through repository webhooks to a Forge web trigger ([ADR-0002](adr/0002-code-changes-via-webhooks.md)), the user's choice over polling or a second Bitbucket app. Rewrote T-0405 and T-0407, dropped T-0406, updated T-1301, T-1304 and T-1206, plus folder-structure, implementation and architecture notes. Created the private GitHub repo and pushed.
