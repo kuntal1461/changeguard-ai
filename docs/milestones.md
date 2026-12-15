@@ -44,10 +44,10 @@ Tasks: T-0101, T-0102, T-0103, T-0104, T-0105, T-0106, T-0107, T-0108, T-0109, T
 
 Exit check:
 - [x] The hello panel renders on an issue on the dev site.
-- [ ] `npm test`, `npm run typecheck` and `npm run lint` pass.
-- [ ] "Platform check results" in [requirements.md](requirements.md) has an answer for every row.
-- [ ] Dropped FRs are marked `[-]` in features.md.
-- [ ] `core/types.ts` is agreed by both people and locked; the folder structure and import-boundary lint are in place.
+- [x] `npm test`, `npm run typecheck` and `npm run lint` pass.
+- [~] "Platform check results" in [requirements.md](requirements.md) has an answer for every row. *(P1–P9, P11 answered; P10 and P12 need live checks in M2/M3.)*
+- [x] Dropped FRs are marked `[-]` in features.md.
+- [~] `core/types.ts` is agreed by both people and locked *(pending: teammate review, the user arranges it with teammate access)*; the folder structure and import-boundary lint are in place.
 
 ## M1 — Change engine (Dec 16–17)
 
@@ -148,3 +148,4 @@ The PRD puts all 49 FRs in one release, and there are 6 days. The order above pu
 | 2026-12-16 | M0 | External review of the platform research: web trigger must be `static`; Bitbucket signature/truncation details; TWG curated query can read dev artifacts as the user (new T-0408, P12); validator should read KVS; `app.rovo` needed for MCP; **prize rule: one main + at most one bonus** | **Open: choose the primary bonus prize and what to cut** |
 | 2026-12-16 | M0 | Official rules verified (pasted by the user): one Grand Prize + one Bonus Prize per submission; ties broken by Technological Implementation; judges need detailed setup instructions; judging Jan 5 – Feb 3, 2027 | Recorded in requirements.md §1 |
 | 2026-12-16 | M0 | User decision on prizes | **Primary bonus: Best Agents (Rovo agent).** Full scope stays: MCP, Teamwork Graph and the Marketplace listing are still built, in milestone order, after the core. |
+| 2026-12-16 | M0 | M0 mostly closed: accounts, deploy, tooling, platform checks, T-0109 done; timeline spike deployed | **Pending (user, later):** teammate access (Forge space, Bitbucket, GitHub) and teammate review of `core/types.ts`; T-0108 visual check on PAY-1; P10/P12 live checks. M1 starts in parallel. |

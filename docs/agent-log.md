@@ -22,7 +22,7 @@ Entry format:
 
 **Done:** T-0101 closed: Bitbucket workspace `changeguard-demo` (private repo `payment-service`), Marketplace partner "ChangeGuard" and Devpost registration recorded in requirements §2. T-0108 spike: pure `timeline-model.ts` (stale run per lane, plain-language summary, 4 tests), sample data for both drift kinds, UI Kit `ui/Timeline.tsx` (Box/Inline/Stack/Lozenge/Tooltip + xcss, fixed-width columns, stale cells red **and** labelled), preview shown in the panel. `npm run check` and `forge lint` pass; deployed to development.
 **Decisions:** primary bonus is Best Agents (Rovo); full scope stays. Teammate access is the user's job.
-**Blocked / open:** user to view PAY-1 and confirm the timeline reads well → then record the UI Kit vs Custom UI decision in implementation.md and close T-0108.
+**Blocked / open:** **Pending (user, later): teammate access** (Forge developer space, Bitbucket workspace, GitHub repo). User to view PAY-1 and confirm the timeline reads well → then record the UI Kit vs Custom UI decision in implementation.md and close T-0108.
 **Next:** T-0109 (close M0), then M1 (T-0201…, change engine, test-first).
 
 ---
