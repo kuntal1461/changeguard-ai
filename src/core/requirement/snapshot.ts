@@ -16,7 +16,7 @@ import { sha256Hex } from '../util/sha256';
 import { buildAcItems } from './ac-items';
 
 /** Fixed order so the hash never depends on object key order. */
-const FIELD_ORDER: readonly TrackedField[] = [
+export const FIELD_ORDER: readonly TrackedField[] = [
   'summary',
   'description',
   'acceptanceCriteria',

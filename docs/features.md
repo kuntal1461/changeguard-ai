@@ -67,7 +67,7 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 
 ## F03 — Diff and materiality classifier (FR-10)
 
-- [ ] **T-0301** `M1` `core/requirement/diff.ts`: a line diff per field and per AC item, then a word diff inside changed lines. — *Done when:* tests produce struck/added spans for the PAY-102 v2→v3 text.
+- [x] **T-0301** `M1` `core/requirement/diff.ts`: a line diff per field and per AC item, then a word diff inside changed lines. — *Done when:* tests produce struck/added spans for the PAY-102 v2→v3 text. *(Done Dec 16: LCS line diff → paired "changed" lines with word spans; numbers like 1,00,000 are single tokens; AC diffed per item id, prose falls back to the whole field.)*
 - [ ] **T-0302** `M1` `core/requirement/classify.ts` (+ `numbers.ts`): rules 1–6 (cosmetic, number set, condition words, obligation strength, AC added/removed or components/fix versions, similarity ≥ 90% editorial). Number parsing handles ₹1,00,000, 100,000, 100000, %, currency and units. Priority and labels never make evidence stale. — *Done when:* a table-driven test of at least 25 cases passes, including the typo fix (cosmetic) and PAY-102 (material: `100000 → 50000`, `+exempt`). · *Needs:* T-0301
 - [ ] **T-0303** `M1` Fixture set in `test/fixtures/` (shared contract: change existing values only together) for PAY-102, PAY-118, a typo fix, a reword and a test-only commit, reused by every later engine test. — *Done when:* fixtures load in tests and are documented in their README.
 
