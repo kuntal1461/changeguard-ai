@@ -19,7 +19,7 @@ Everything you need *outside* the code: the Codegeist rules, accounts, hosting, 
 
 **Bonus prizes ($1,500 each, 6 winners per bonus)**
 
-> ✅ **Verified from the official rules (pasted Dec 16, 2026):** *"The same Submission can win up to one Grand Prize and one Bonus Prize."* Building for all four bonuses buys **at most one**. Choose a primary bonus (see milestones log).
+> ✅ **Verified from the official rules (pasted Dec 16, 2026):** *"The same Submission can win up to one Grand Prize and one Bonus Prize."* Building for all four bonuses buys **at most one**. **Decided Dec 16: primary bonus = Best Agents (Rovo agent)**; MCP, Teamwork Graph and the Marketplace listing are still built (full scope).
 
 **Official rules: key facts**
 
