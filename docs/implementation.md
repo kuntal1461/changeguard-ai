@@ -105,7 +105,16 @@ modules:
     - key: code-webhook
       function: codeWebhook
       response:
-        type: dynamic
+        type: static      # required for Runs on Atlassian; return an outputKey (ADR-0002). Confirm schema with forge lint.
+        outputs:
+          - key: accepted
+            statusCode: 202
+            contentType: application/json
+            body: '{"ok":true}'
+          - key: rejected
+            statusCode: 401
+            contentType: application/json
+            body: '{"ok":false}'
   consumer:
     - key: echo-consumer
       queue: echo-queue

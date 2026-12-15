@@ -18,6 +18,13 @@ Entry format:
 
 ---
 
+## 2026-12-16 — Claude — external review applied
+
+**Done:** Applied an independent review (Claude web, with sources) of the platform research: ADR-0002 amended (static web trigger, signature headers, truncated and new-branch pushes, limits, retries, TWG cross-check, simulated pushes for judges); requirements §7 P2–P6 and P8 corrected, P12 added; tasks T-0405 and T-0407 tightened, T-0408 added (TWG cross-check), notes on T-1104, T-1206, T-1404, T-1501, T-1502, T-1602.
+**Decisions:** none new; ADR-0002 still holds.
+**Blocked / open:** confirm the prize rule (one main + one bonus) on the Devpost rules page (it blocks automated reading); **choose the primary bonus and the scope cuts**; P12 live check.
+**Next:** T-0108 timeline spike, then M1.
+
 ## 2026-12-16 — Claude + Kuntal — P8 Rovo, T-0107
 
 **Done:** Rovo confirmed enabled on the org (Rovo access: no blocked apps; beta AI/Rovo features on). P8 recorded; T-0107 closed (all module questions answered).

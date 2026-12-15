@@ -1,6 +1,6 @@
 # ADR-0002: Detect code changes with repository webhooks sent to a Forge web trigger
 
-- **Status:** Accepted
+- **Status:** Accepted (amended Dec 16 after an external review of the platform docs)
 - **Date:** 2026-12-16
 - **Deciders:** ChangeGuard team
 
@@ -28,11 +28,16 @@ Details:
 
 | Concern | How |
 | --- | --- |
+| Trigger type | **`response.type: static`** with fixed outputs (accepted / rejected). The default `dynamic` type **breaks "Runs on Atlassian"**. The function still receives headers and the raw body. Check with `forge eligibility`. |
 | URL | `webTrigger.getUrl('code-webhook')` from `@forge/api`, shown with copy-paste setup steps in the connection health card (FR-42). One URL per installation. |
-| Authenticity | A shared secret per project, stored in Forge storage (secret store). Verify the HMAC-SHA256 signature header (GitHub `X-Hub-Signature-256`; Bitbucket's webhook secret signature, to confirm in M2). Reject unsigned or wrong calls. |
+| Authenticity | A shared secret per project, stored in Forge storage (secret store). Verify the HMAC-SHA256 hex digest of the **raw body**: Bitbucket sends `X-Hub-Signature: sha256=<hex>`, GitHub sends `X-Hub-Signature-256: sha256=<hex>`. Reject unsigned or wrong calls. The body arrives as a string: test with non-ASCII commit messages. |
 | Linking | Issue keys from branch name, commit message and PR title (`core/code/link-matcher.ts`), as Jira's own integration does. |
-| File lists | GitHub push payloads list added/modified/removed files per commit. Bitbucket push payloads do not → files unknown → counts as **material** (the PRD's existing fallback). |
-| Duplicates and retries | Ignore repeated deliveries (delivery id / commit sha already stored). Respond quickly; heavy work goes to the async queue if needed. |
+| File lists | GitHub push payloads list `added`/`modified`/`removed` files per commit (check in a real delivery). Bitbucket push payloads do not → files unknown → counts as **material** (the PRD's existing fallback). |
+| Truncation and new branches | A Bitbucket push lists **at most 5 commits** and sets `truncated`. A push that **creates a branch** can include older commits from the parent branch, which could raise false flags. Count only commits that are newer than the evidence and not already known; flag truncated pushes for the Teamwork Graph cross-check. GitHub lists up to 2048 commits. |
+| Limits | Forge web triggers: 55 s runtime, 5 MB request. GitHub waits **10 s** for a reply and allows 25 MB payloads → reply quickly, and reject oversized deliveries cleanly. |
+| Duplicates and retries | Ignore repeated deliveries (delivery id / commit sha already stored); Bitbucket retries failed deliveries. Respond quickly; heavy work goes to the async queue if needed. |
+| Missed events | Cross-check with the Teamwork Graph curated query `jiraWorkItemDevelopmentArtifacts` when the panel opens or a Rovo action runs (as the user only, so not from the web trigger). Pending live check P12; task T-0408. |
+| Judges | Judges should not need to configure a repo webhook: the demo data includes **simulated signed pushes** to the web trigger (T-1602), and the health card shows the URL, secret and steps for real repos. |
 | Events used | Bitbucket: push, PR created, updated, fulfilled (merged). GitHub: `push`, `pull_request` (opened, synchronize, closed with merged=true). |
 
 ## Options considered

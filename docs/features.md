@@ -77,9 +77,10 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 - [ ] **T-0402** `M1` `core/code/paths.ts`: glob matching for minor-path and high-risk-path patterns, with the default minor paths from the PRD. — *Done when:* tests cover `test/`, `*.spec.ts`, `docs/`, `*.md`, CI files and `src/payment/**`.
 - [ ] **T-0403** `M1` `core/code/code-drift.ts`: classify code events after each piece of evidence (minor or material, high-risk flag). A merge whose head equals the approved baseline is not drift, and unknown file lists count as material. — *Done when:* tests reproduce worked example B and the "merge of the approved head" case. · *Needs:* T-0402
 - [ ] **T-0404** `M1` `core/code/baseline.ts`: code baseline model and capture: linked PRs with state and head SHA, plus the newest linked commit per branch. — *Done when:* evidence records hold a baseline in tests.
-- [ ] **T-0405** `M2` `features/tracking/code-webhook.ts` (Forge `webtrigger`) → `operations/record-code-event.ts`: receive Bitbucket and GitHub push/PR webhooks, verify the HMAC signature with the project's shared secret, ignore repeated deliveries, link commits to issues by key, append code events, recompute ([ADR-0002](adr/0002-code-changes-via-webhooks.md)). — *Done when:* a push to `PAY-118-…` on the demo repo turns the code lane red in under 1 minute, and an unsigned call is rejected. · *Needs:* T-0401, T-0403
+- [ ] **T-0405** `M2` `features/tracking/code-webhook.ts` (Forge `webtrigger`, **`response.type: static`** to stay "Runs on Atlassian") → `operations/record-code-event.ts`: receive Bitbucket and GitHub push/PR webhooks; verify the HMAC-SHA256 signature of the raw body with the project's shared secret (Bitbucket `X-Hub-Signature: sha256=…`, GitHub `X-Hub-Signature-256`); deduplicate by commit sha / delivery id; reply fast (GitHub waits 10 s); link commits to issues by key; append code events; recompute ([ADR-0002](adr/0002-code-changes-via-webhooks.md)). — *Done when:* a push to `PAY-118-…` turns the code lane red in under 1 minute, an unsigned or wrongly signed call is rejected, a commit message with non-ASCII text still verifies, and `forge eligibility` still reports Runs on Atlassian. · *Needs:* T-0401, T-0403
 - [-] **T-0406** `M2` ~~Scheduled sync of Jira development information~~ — dropped: dev info from integrations is not readable by Forge apps (P2). Replaced by webhooks in T-0405 ([ADR-0002](adr/0002-code-changes-via-webhooks.md)).
-- [ ] **T-0407** `M2` `adapters/code-hosts/webhook-payloads.ts`: parse Bitbucket and GitHub payloads into code events; take file lists from GitHub push payloads (capped at 100); Bitbucket push events have no file list → files unknown → material (PRD fallback). — *Done when:* tests with recorded sample payloads from both hosts pass. · *Needs:* T-0405
+- [ ] **T-0407** `M2` `adapters/code-hosts/webhook-payloads.ts`: parse Bitbucket and GitHub payloads into code events. GitHub: file lists from `added`/`modified`/`removed` per commit (check in a real delivery; cap 100). Bitbucket: no file lists → files unknown → material (PRD fallback); a push lists at most 5 commits and sets `truncated`; a push that **creates a branch** can include older parent-branch commits → count only commits newer than the evidence and not already known, and flag truncated pushes for the cross-check (T-0408). — *Done when:* tests with recorded sample payloads from both hosts pass, including truncated and new-branch pushes. · *Needs:* T-0405
+- [ ] **T-0408** `M3` ⚑ platform Teamwork Graph cross-check: when the panel opens or a Rovo action runs (as the user), call the curated query `jiraWorkItemDevelopmentArtifacts` (linked PRs, commits, branches, builds, deployments) and merge anything the webhooks missed. — *Done when:* P12 is confirmed live, and a commit pushed while the webhook was off appears after opening the panel. If P12 fails, mark `[-]`. · *Needs:* T-0405, P12
 
 ## F05 — Evidence and staleness (FR-6, FR-7, FR-8, FR-11, FR-16)
 
@@ -132,7 +133,7 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 - [ ] **T-1101** `M4` `jira:projectPage` release readiness: one card per unreleased fix version with counts by band, drift type and role. — *Done when:* "Release 2.4: 3 stale approvals (2 requirement, 1 code), 2 Critical" shows on demo data.
 - [ ] **T-1102** `M4` Stale evidence table with filters (version, band, role, drift type); each row opens the issue.
 - [ ] **T-1103** `M4` Settings (project admins only): status mapping, AC field, rule weights, minor/high-risk paths, release gate on/off and target status. Stored in `config:{projectKey}`.
-- [ ] **T-1104** `M4` ⚑ platform `jira:workflowValidator` release gate: reads stored state only, blocks the chosen transition while High/Critical evidence is stale, and logs overrides with a reason. — *Done when:* moving PAY-102 to "Ready for Release" is blocked with the PRD's message. · *Needs:* T-0107
+- [ ] **T-1104** `M4` ⚑ platform `jira:workflowValidator` release gate: reads stored state only, blocks the chosen transition while High/Critical evidence is stale, and logs overrides with a reason. — *Done when:* moving PAY-102 to "Ready for Release" is blocked with the PRD's message. · *Needs:* T-0107 *(Use a **function that reads KVS**, not a Jira expression on the issue property: users who can edit the issue could overwrite the property through REST. Validator is Preview; test in a company-managed project.)*
 - [ ] **T-1105** `M4` Audit history per issue (versions, baselines, evidence, reasons, dismissals, remediations).
 - [ ] **T-1106** `M4` CSV audit export per fix version. — *Done when:* the CSV opens in a spreadsheet with one row per evidence item.
 
@@ -143,7 +144,7 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 - [ ] **T-1203** `M5` Suggest design docs with CQL (epic, component, summary keywords); the user confirms the link.
 - [ ] **T-1204** `M5` Release evidence pack per fix version as a Confluence page or CSV, after confirmation.
 - [ ] **T-1205** `M5` Release notes draft from versions and change reasons, editable before publishing.
-- [ ] **T-1206** `M5` ⚑ platform Deployment drift: compare deployed commits with approved baselines; rule R17. If deployment info is unavailable, the feature hides itself. · *Needs:* T-0106 *(P3: deployment info likely not readable; if confirmed, mark `[-]` and hide the feature.)*
+- [ ] **T-1206** `M5` ⚑ platform Deployment drift: compare deployed commits with approved baselines; rule R17. If deployment info is unavailable, the feature hides itself. · *Needs:* T-0106 *(P3: deployment info likely not readable; if confirmed, mark `[-]` and hide the feature.)* *(Update from the external review, Dec 16: the Teamwork Graph curated query returns deployments, so this may be possible after all; depends on P12.)*
 
 ## F13 — Code connection (FR-42 to FR-45)
 
@@ -157,17 +158,17 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 - [ ] **T-1401** `M6` `operations/`: the eight shared operations (one file each) as plain functions over the engine and store, used by the panel, Rovo and MCP. — *Done when:* unit tests call all eight on fixtures.
 - [ ] **T-1402** `M6` Eight `action` modules (GET for reads, CREATE for `createRemediationTasks`) with clear descriptions and inputs. — *Done when:* Rovo asks for confirmation before creating tasks.
 - [ ] **T-1403** `M6` `rovo:agent` "ChangeGuard": a prompt covering version-bound evidence and both drift types, conversation starters from the PRD, and citation of issue keys, commit ids and rule ids. — *Done when:* "Is release 2.4 ready?" gets a correct answer with links.
-- [ ] **T-1404** `M6` ⚑ platform `rovo:mcp` exposing the eight actions as tools; enable it for the installation in admin; call the tools from an MCP client at `https://mcp.atlassian.com/forge/<appId>`. — *Done when:* an MCP client lists the tools and `list_stale_approvals` returns PAY data. Record the result for the video.
+- [ ] **T-1404** `M6` ⚑ platform `rovo:mcp` exposing the eight actions as tools; enable it for the installation in admin; call the tools from an MCP client at `https://mcp.atlassian.com/forge/<appId>`. — *Done when:* an MCP client lists the tools and `list_stale_approvals` returns PAY data. Record the result for the video. *(Add `app.rovo` to the manifest together with `rovo:mcp`: apps without it cannot deploy from Jan 5, 2027, which falls inside the judging period.)*
 
 ## F15 — Teamwork Graph (FR-32)
 
-- [ ] **T-1501** `M6` ⚑ platform Consume owners and teams for impact items and echoes ("notify the Checkout team"). · *Needs:* T-0107
-- [ ] **T-1502** `M6` ⚑ platform Publish ChangeGuard findings into the graph, if the API allows writes.
+- [ ] **T-1501** `M6` ⚑ platform Consume owners and teams for impact items and echoes ("notify the Checkout team"). · *Needs:* T-0107 *(Teamwork Graph scopes need an org admin to install the app; asUser only.)*
+- [ ] **T-1502** `M6` ⚑ platform Publish ChangeGuard findings into the graph. *(The TWG API itself is read-only; writing needs a separate `graph:connector` module. Lowest priority: do only if time allows.)*
 
 ## F16 — Zero-config start and demo data (FR-5, FR-35)
 
 - [ ] **T-1601** `M2` First-run detection: find the AC field by name, map statuses by name, and write `config:global` defaults on install. — *Done when:* a fresh project needs no settings for the first tracked change.
-- [ ] **T-1602** `M7` "Use demo data" button in the panel/project page that builds the PAY content on the judge's site (after confirmation).
+- [ ] **T-1602** `M7` "Use demo data" button in the panel/project page that builds the PAY content on the judge's site (after confirmation). *(Include **simulated signed code pushes** (a "Simulate a push" demo action or a script that posts signed sample payloads to the web trigger), so judges can see code drift without configuring a repo webhook.)*
 - [ ] **T-1603** `M2` `scripts/seed-demo.ts`: build the PAY project, issues, links, fix version 2.4, the Confluence page, and the Bitbucket `payment-service` repo with branches, commits and PRs #41 and #57 (see [requirements.md](requirements.md#demo-data)). — *Done when:* a run on an empty site reproduces both worked examples. Build it early: every later milestone is tested on this data.
 - [ ] **T-1604** `M7` Fresh-site install test: from install to the first tracked change in under 2 minutes, with no setup.
 
