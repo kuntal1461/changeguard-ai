@@ -1,0 +1,13 @@
+/** R17: deployed code includes commits not covered by QA evidence. */
+import { plural } from '../text';
+import type { Rule } from './rule';
+
+export const r17: Rule = {
+  id: 'R17',
+  category: 'drift',
+  evaluate(ctx) {
+    const shas = ctx.deploymentDrift?.shas ?? [];
+    if (shas.length === 0) return null;
+    return { reason: `Deployed code includes ${plural(shas.length, 'commit')} not covered by QA evidence (${shas.join(', ')})` };
+  },
+};

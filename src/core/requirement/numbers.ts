@@ -113,6 +113,8 @@ export interface NumberChange {
   pairs: string[];
   /** Removed numbers as written, for echo search. */
   removedRaw: string[];
+  /** The same pairs as written in the text ("1,00,000" → "50,000"), for reasons shown to people. */
+  rawPairs: Array<{ before?: string; after?: string }>;
 }
 
 /** Multiset difference of the numbers; null when both sides hold the same numbers. */
@@ -129,11 +131,13 @@ export function numberChange(before: string, after: string): NumberChange | null
   const added = remaining;
   if (removed.length === 0 && added.length === 0) return null;
   const pairs: string[] = [];
+  const rawPairs: NumberChange['rawPairs'] = [];
   const count = Math.max(removed.length, added.length);
   for (let i = 0; i < count; i++) {
     const r = removed[i];
     const ad = added[i];
     pairs.push(r && ad ? `${r.display} → ${ad.display}` : r ? `-${r.display}` : `+${ad!.display}`);
+    rawPairs.push({ ...(r ? { before: r.raw } : {}), ...(ad ? { after: ad.raw } : {}) });
   }
-  return { pairs, removedRaw: removed.map((r) => r.raw) };
+  return { pairs, removedRaw: removed.map((r) => r.raw), rawPairs };
 }

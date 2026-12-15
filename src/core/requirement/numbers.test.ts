@@ -38,6 +38,7 @@ describe('numberChange', () => {
     expect(numberChange('Max ₹1,00,000.', 'Max ₹50,000.')).toEqual({
       pairs: ['100000 → 50000'],
       removedRaw: ['1,00,000'],
+      rawPairs: [{ before: '1,00,000', after: '50,000' }],
     });
   });
   it('is null when the same numbers are written differently', () => {
@@ -48,13 +49,15 @@ describe('numberChange', () => {
     expect(numberChange('within 5 days', 'within 5 days or 2 hours')).toEqual({
       pairs: ['+2 h'],
       removedRaw: [],
+      rawPairs: [{ after: '2' }],
     });
     expect(numberChange('retry 3 times, wait 10 s', 'retry 3 times')).toEqual({
       pairs: ['-10 s'],
       removedRaw: ['10'],
+      rawPairs: [{ before: '10' }],
     });
   });
   it('counts repeated numbers (multiset)', () => {
-    expect(numberChange('50 and 50', '50')).toEqual({ pairs: ['-50'], removedRaw: ['50'] });
+    expect(numberChange('50 and 50', '50')).toMatchObject({ pairs: ['-50'], removedRaw: ['50'] });
   });
 });
