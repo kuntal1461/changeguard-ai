@@ -58,10 +58,10 @@ Everything you need *outside* the code: the Codegeist rules, accounts, hosting, 
 | Developer site with Jira + Confluence | developer.atlassian.com → "Create a developer site" | Free | Site URL: **`kuntal1461.atlassian.net`** ✅ |
 | Rovo enabled on that site | Admin → AI and Rovo | Included | Enabled: ✅ (Dec 16) |
 | Second clean site for the judge-install test | Same as above | Free | Site URL: `__________` |
-| Bitbucket Cloud workspace + repo `payment-service` | bitbucket.org | Free | Workspace: `__________` |
+| Bitbucket Cloud workspace + repo `payment-service` | bitbucket.org | Free | Workspace: **`changeguard-demo`**, repo https://bitbucket.org/changeguard-demo/payment-service (private) ✅ |
 | GitHub repo (optional, for the dev-info path) | github.com + "GitHub for Jira" app on the site | Free | — |
-| Marketplace vendor account | marketplace.atlassian.com → "Become a partner" | Free | Vendor name: `__________` |
-| Devpost account, registered for Codegeist 2026 | devpost.com | Free | — |
+| Marketplace vendor account | marketplace.atlassian.com → "Become a partner" | Free | Partner name: **ChangeGuard** ✅ |
+| Devpost account, registered for Codegeist 2026 | devpost.com | Free | Registered ✅ (project entry created) |
 | YouTube channel for the video | youtube.com | Free | — |
 | Privacy policy and support pages | A public page (for example a GitHub Pages site or a Confluence public page) | Free | URLs: `__________` |
 

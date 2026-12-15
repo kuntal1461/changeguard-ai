@@ -10,4 +10,16 @@ export const copy = {
     trackingFor: (issueKey: string) => `Watching ${issueKey} for changes after sign-off.`,
     loading: 'Checking this issue…',
   },
+  timeline: {
+    storyLane: 'Story',
+    signOffLane: 'Sign-offs',
+    codeLane: 'Code',
+    allCurrent: 'All sign-offs match the current story and code.',
+    staleMarker: 'stale',
+    minorChange: 'minor',
+    changedAfterSignOff: 'changed after sign-off',
+    previewHeading: 'Timeline preview (test data)',
+    previewStoryChanged: 'Example: the story changed after QA approved it',
+    previewCodeChanged: 'Example: the code changed after QA tested it',
+  },
 } as const;

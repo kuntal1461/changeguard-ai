@@ -18,6 +18,15 @@ Entry format:
 
 ---
 
+## 2026-12-16 — Claude — T-0101, T-0108
+
+**Done:** T-0101 closed: Bitbucket workspace `changeguard-demo` (private repo `payment-service`), Marketplace partner "ChangeGuard" and Devpost registration recorded in requirements §2. T-0108 spike: pure `timeline-model.ts` (stale run per lane, plain-language summary, 4 tests), sample data for both drift kinds, UI Kit `ui/Timeline.tsx` (Box/Inline/Stack/Lozenge/Tooltip + xcss, fixed-width columns, stale cells red **and** labelled), preview shown in the panel. `npm run check` and `forge lint` pass; deployed to development.
+**Decisions:** primary bonus is Best Agents (Rovo); full scope stays. Teammate access is the user's job.
+**Blocked / open:** user to view PAY-1 and confirm the timeline reads well → then record the UI Kit vs Custom UI decision in implementation.md and close T-0108.
+**Next:** T-0109 (close M0), then M1 (T-0201…, change engine, test-first).
+
+---
+
 ## 2026-12-16 — Claude — external review applied
 
 **Done:** Applied an independent review (Claude web, with sources) of the platform research: ADR-0002 amended (static web trigger, signature headers, truncated and new-branch pushes, limits, retries, TWG cross-check, simulated pushes for judges); requirements §7 P2–P6 and P8 corrected, P12 added; tasks T-0405 and T-0407 tightened, T-0408 added (TWG cross-check), notes on T-1104, T-1206, T-1404, T-1501, T-1502, T-1602.
