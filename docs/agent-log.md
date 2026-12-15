@@ -18,6 +18,12 @@ Entry format:
 
 ---
 
+## 2026-12-16 — Claude — T-0101 (partial), CODEOWNERS
+
+**Done:** Recorded the dev site `kuntal1461.atlassian.net` in requirements.md §2. CODEOWNERS now names `@kuntal1461` as the owner of everything; the teammate is added when they join.
+**Blocked / open:** Bitbucket workspace, Rovo on/off, `forge login`, code-drift fallback choice.
+**Next:** After `forge login`: `forge register` → `forge deploy` → `forge install --site kuntal1461.atlassian.net`.
+
 ## 2026-12-16 — Claude — T-0103, T-0104, T-0105–T-0107, T-0110 (M0)
 
 **Done:**

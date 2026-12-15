@@ -33,7 +33,7 @@ Everything you need *outside* the code: the Codegeist rules, accounts, hosting, 
 | Need | Where | Cost | Record here |
 | --- | --- | --- | --- |
 | Atlassian account + API token (for `forge login`) | id.atlassian.com → Security → API tokens | Free | — (never commit the token) |
-| Developer site with Jira + Confluence | developer.atlassian.com → "Create a developer site" | Free | Site URL: `__________.atlassian.net` |
+| Developer site with Jira + Confluence | developer.atlassian.com → "Create a developer site" | Free | Site URL: **`kuntal1461.atlassian.net`** ✅ |
 | Rovo enabled on that site | Admin → Rovo (check that the dev site allows it) | Free on dev sites (to confirm) | Enabled: ☐ |
 | Second clean site for the judge-install test | Same as above | Free | Site URL: `__________` |
 | Bitbucket Cloud workspace + repo `payment-service` | bitbucket.org | Free | Workspace: `__________` |
