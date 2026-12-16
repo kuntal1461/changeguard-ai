@@ -84,7 +84,7 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 
 ## F05 — Evidence and staleness (FR-6, FR-7, FR-8, FR-11, FR-16)
 
-- [ ] **T-0501** `M2` `core/evidence/status-map.ts` + `shared/config/defaults.ts`: default status-to-evidence mapping by name ("In Progress" → dev-start, "QA Approved" → qa, "PO Approved" → product, "UAT Passed" → uat), overridable in config. — *Done when:* the mapping resolves on the dev site's workflow.
+- [~] **T-0501** `M2` `core/evidence/status-map.ts` + `shared/config/defaults.ts`: default status-to-evidence mapping by name ("In Progress" → dev-start, "QA Approved" → qa, "PO Approved" → product, "UAT Passed" → uat), overridable in config. — *Done when:* the mapping resolves on the dev site's workflow. *(Code done Dec 16: `core/evidence/status-map.ts` + changelog status parsing, tests pass. Live check waits for the PAY workflow to have the QA Approved / PO Approved / UAT Passed statuses.)*
 - [ ] **T-0502** `M2` Record evidence on a status transition (from the changelog in the update event) with version, code baseline, who, when and source. — *Done when:* moving PAY-102 to QA Approved stores QA evidence on the current version and baseline. · *Needs:* T-0206, T-0404, T-0501
 - [ ] **T-0503** `M3` "Sign off this version" button with a role picker. — *Done when:* clicking it stores evidence as the signed-in user. · *Needs:* T-0801
 - [ ] **T-0504** `M2` Evidence from PR opened and merged events (from the webhooks). — *Needs:* T-0405
