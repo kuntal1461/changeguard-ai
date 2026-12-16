@@ -7,7 +7,11 @@ import { createRecordStore } from '../adapters/storage/records';
 import type { TrackingDeps } from './deps';
 import { recordRequirementChange } from './record-requirement-change';
 
-const adf = (text: string) => ({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+const adf = (text: string) => ({
+  type: 'doc',
+  version: 1,
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
 
 function payIssue(description: string, status = 'In Progress'): IssueData {
   return {
@@ -34,13 +38,16 @@ function payIssue(description: string, status = 'In Progress'): IssueData {
   };
 }
 
-const statusChange = (from: string, to: string) => ({ items: [{ field: 'status', fieldId: 'status', fromString: from, toString: to }] });
+const statusChange = (from: string, to: string) => ({
+  items: [{ field: 'status', fieldId: 'status', fromString: from, toString: to }],
+});
 
 let clock: number;
 let kv: MemoryStore;
 let jira: FakeJira;
 let deps: TrackingDeps;
-const at = (minutes: number) => new Date(Date.parse('2026-12-15T10:00:00Z') + minutes * 60_000).toISOString();
+const at = (minutes: number) =>
+  new Date(Date.parse('2026-12-15T10:00:00Z') + minutes * 60_000).toISOString();
 
 beforeEach(() => {
   clock = 0;
@@ -59,7 +66,10 @@ beforeEach(() => {
 describe('recordRequirementChange', () => {
   it('records v1 on first sight, finds the AC field and writes the issue property', async () => {
     jira.put(payIssue('Maximum transaction amount is ₹1,00,000.'));
-    const { record, outcome } = await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+    const { record, outcome } = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'po',
+    });
     expect(outcome).toBe('first-version');
     expect(record.versions.map((v) => v.v)).toEqual([1]);
     expect(await deps.config.getGlobal()).toMatchObject({ acFieldId: 'customfield_10050' });
@@ -71,13 +81,20 @@ describe('recordRequirementChange', () => {
     jira.put(payIssue('v1 text'));
     await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
     clock = 30;
-    for (const [i, text] of ['Limit is 50,000', 'Limit is 50,000.', 'Limit is 50,000. Premium exempt.'].entries()) {
+    for (const [i, text] of [
+      'Limit is 50,000',
+      'Limit is 50,000.',
+      'Limit is 50,000. Premium exempt.',
+    ].entries()) {
       clock = 30 + i;
       jira.put(payIssue(text));
       await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
     }
     const record = (await deps.records.load('PAY', '10102'))!;
-    expect(record.versions.map((v) => [v.v, v.coalescedSaves])).toEqual([[1, 1], [2, 3]]);
+    expect(record.versions.map((v) => [v.v, v.coalescedSaves])).toEqual([
+      [1, 1],
+      [2, 3],
+    ]);
     expect(record.audit.at(-1)?.detail).toBe('v2 updated (3 saves merged)');
   });
 
@@ -86,7 +103,11 @@ describe('recordRequirementChange', () => {
     await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
     clock = 60;
     jira.put(payIssue('Same text', 'In QA'));
-    const { record, outcome } = await recordRequirementChange(deps, { issueId: '10102', actor: 'qa', changelog: statusChange('In Progress', 'In QA') });
+    const { record, outcome } = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'qa',
+      changelog: statusChange('In Progress', 'In QA'),
+    });
     expect(outcome).toBe('reassessed');
     expect(record.versions).toHaveLength(1);
   });
@@ -95,17 +116,32 @@ describe('recordRequirementChange', () => {
     jira.put(payIssue('Maximum transaction amount is ₹1,00,000.'));
     await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
     const stored = (await deps.records.load('PAY', '10102'))!;
-    await deps.records.save({ ...stored, code: { ...stored.code, prs: [{ id: 41, title: 'PAY-102 limit', state: 'OPEN', headSha: 'a1b2c3' }] } });
+    await deps.records.save({
+      ...stored,
+      code: {
+        ...stored.code,
+        prs: [{ id: 41, title: 'PAY-102 limit', state: 'OPEN', headSha: 'a1b2c3' }],
+      },
+    });
 
     clock = 60;
     jira.put(payIssue('Maximum transaction amount is ₹1,00,000.', 'QA Approved'));
-    const { record, outcome } = await recordRequirementChange(deps, { issueId: '10102', actor: 'qa', changelog: statusChange('In QA', 'QA Approved') });
+    const { record, outcome } = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'qa',
+      changelog: statusChange('In QA', 'QA Approved'),
+    });
     expect(outcome).toBe('evidence-only');
     expect(record.evidence).toEqual([
       {
-        id: 'ev-1', kind: 'qa', by: 'qa', at: at(60), version: 1,
+        id: 'ev-1',
+        kind: 'qa',
+        by: 'qa',
+        at: at(60),
+        version: 1,
         codeBaseline: { shas: [], prs: [{ id: 41, headSha: 'a1b2c3' }] },
-        source: 'status:QA Approved', state: 'valid',
+        source: 'status:QA Approved',
+        state: 'valid',
       },
     ]);
     expect(record.audit.at(-1)?.detail).toBe('QA sign-off recorded on v1 (status: QA Approved)');
@@ -113,23 +149,51 @@ describe('recordRequirementChange', () => {
 
   it('marks QA evidence stale after a material edit and indexes the issue as stale', async () => {
     jira.put(payIssue('Maximum transaction amount is ₹1,00,000.', 'QA Approved'));
-    await recordRequirementChange(deps, { issueId: '10102', actor: 'qa', changelog: statusChange('In QA', 'QA Approved') });
+    await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'qa',
+      changelog: statusChange('In QA', 'QA Approved'),
+    });
     clock = 24 * 60;
-    jira.put(payIssue('Maximum transaction amount is ₹50,000. Premium customers are exempt.', 'QA Approved'));
-    const { record, outcome } = await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+    jira.put(
+      payIssue(
+        'Maximum transaction amount is ₹50,000. Premium customers are exempt.',
+        'QA Approved',
+      ),
+    );
+    const { record, outcome } = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'po',
+    });
 
     expect(outcome).toBe('new-version');
-    expect(record.versions.at(-1)!.diffFromPrevious[0]).toMatchObject({ field: 'description', class: 'material', conditions: ['+exempt'] });
+    expect(record.versions.at(-1)!.diffFromPrevious[0]).toMatchObject({
+      field: 'description',
+      class: 'material',
+      conditions: ['+exempt'],
+    });
     expect(record.evidence[0]).toMatchObject({ state: 'stale', staleCause: 'requirement' });
     expect(record.assessment!.rules.map((r) => r.id)).toEqual(['R1', 'R4', 'R5', 'R7', 'R8', 'R9']);
-    expect(record.assessment!.impact.map((i) => i.key ?? i.path)).toEqual(['PAY-110', 'PAY-103', 'PAY-104']);
-    expect(jira.properties.get('10102')).toMatchObject({ stale: 'true', staleRoles: ['QA'], drift: ['requirement'] });
+    expect(record.assessment!.impact.map((i) => i.key ?? i.path)).toEqual([
+      'PAY-110',
+      'PAY-103',
+      'PAY-104',
+    ]);
+    expect(jira.properties.get('10102')).toMatchObject({
+      stale: 'true',
+      staleRoles: ['QA'],
+      drift: ['requirement'],
+    });
     expect(record.audit.map((a) => a.type)).toContain('stale');
   });
 
   it('keeps evidence valid after a typo fix and does not rewrite an unchanged property', async () => {
     jira.put(payIssue('Show the dialy limit on the transfer screen.', 'QA Approved'));
-    await recordRequirementChange(deps, { issueId: '10102', actor: 'qa', changelog: statusChange('In QA', 'QA Approved') });
+    await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'qa',
+      changelog: statusChange('In QA', 'QA Approved'),
+    });
     const writes = jira.propertyWrites;
     clock = 60;
     jira.put(payIssue('Show the daily limit on the transfer screen.', 'QA Approved'));
@@ -141,7 +205,11 @@ describe('recordRequirementChange', () => {
 
   it('does not coalesce into a version that has evidence', async () => {
     jira.put(payIssue('A', 'QA Approved'));
-    await recordRequirementChange(deps, { issueId: '10102', actor: 'po', changelog: statusChange('In QA', 'QA Approved') });
+    await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'po',
+      changelog: statusChange('In QA', 'QA Approved'),
+    });
     clock = 2;
     jira.put(payIssue('A and B', 'QA Approved'));
     const { record } = await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });

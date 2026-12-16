@@ -8,15 +8,17 @@ vi.mock('@forge/resolver', () => ({
     }
   },
 }));
+vi.mock('../../operations/production-deps', () => ({ productionDeps: () => ({}) }));
 
-const { helloFor } = await import('./resolver');
+const { issueIdFrom } = await import('./resolver');
 
-describe('issue panel hello resolver', () => {
-  it('names the issue when Jira passes one', () => {
-    expect(helloFor('PAY-102').detail).toBe('Watching PAY-102 for changes after sign-off.');
+describe('issue panel resolver', () => {
+  it('reads the issue id Jira passes to the panel', () => {
+    expect(issueIdFrom({ extension: { issue: { id: 10102, key: 'PAY-102' } } })).toBe('10102');
   });
 
-  it('still answers without an issue key', () => {
-    expect(helloFor(undefined).detail).toBeNull();
+  it('is undefined outside an issue', () => {
+    expect(issueIdFrom({ extension: {} })).toBeUndefined();
+    expect(issueIdFrom(undefined)).toBeUndefined();
   });
 });

@@ -19,7 +19,9 @@ export async function issueTrigger(event: JiraIssueEvent): Promise<void> {
   try {
     await recordRequirementChange(productionDeps('app'), {
       issueId,
-      ...((event.atlassianId ?? event.user?.accountId) ? { actor: (event.atlassianId ?? event.user?.accountId)! } : {}),
+      ...((event.atlassianId ?? event.user?.accountId)
+        ? { actor: (event.atlassianId ?? event.user?.accountId)! }
+        : {}),
       ...(event.changelog ? { changelog: event.changelog } : {}),
     });
   } catch (err) {

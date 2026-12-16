@@ -1,0 +1,64 @@
+/**
+ * Panel open (T-0207, FR-1 for old issues): record an issue seen for the first time, catch up
+ * when the stored version is behind the issue (a missed event), then return what the panel shows.
+ */
+import { snapshot } from '../core/requirement/snapshot';
+import { normaliseFields } from '../core/requirement/normalise';
+import { roleLabel } from '../core/summary/property-summary';
+import type { Band, IsoTime, IssueRecord, RuleHit } from '../core/types';
+import { AC_MATCH_SIMILARITY } from '../shared/config/defaults';
+import type { TrackingDeps } from './deps';
+import { recordRequirementChange } from './record-requirement-change';
+import { refreshIssue } from './refresh-issue';
+import { ensureSetup } from './setup';
+
+export interface PanelStatus {
+  issueKey: string;
+  version: number;
+  firstSeenAt: IsoTime;
+  versionAt: IsoTime;
+  savesMerged: number;
+  score: number;
+  band: Band;
+  staleRoles: string[];
+  rules: RuleHit[];
+  signOffs: Array<{ role: string; version: number; state: string }>;
+}
+
+export function panelStatus(record: IssueRecord): PanelStatus {
+  const first = record.versions[0];
+  const latest = record.versions[record.versions.length - 1];
+  const live = record.evidence.filter((e) => e.state !== 'superseded');
+  return {
+    issueKey: record.issueKey,
+    version: latest?.v ?? 0,
+    firstSeenAt: first?.capturedAt ?? '',
+    versionAt: latest?.capturedAt ?? '',
+    savesMerged: latest?.coalescedSaves ?? 0,
+    score: record.assessment?.score ?? 0,
+    band: record.assessment?.band ?? 'Low',
+    staleRoles: [...new Set(live.filter((e) => e.state === 'stale').map((e) => roleLabel(e.kind)))],
+    rules: record.assessment?.rules ?? [],
+    signOffs: live.map((e) => ({ role: roleLabel(e.kind), version: e.version, state: e.state })),
+  };
+}
+
+export async function openIssue(deps: TrackingDeps, issueId: string): Promise<PanelStatus> {
+  const global = await ensureSetup(deps);
+  const issue = await deps.jira.getIssue(issueId, global.acFieldId);
+  let record = await deps.records.load(issue.projectKey, issue.id);
+  const latest = record?.versions[record.versions.length - 1];
+  const current = snapshot(normaliseFields(issue.tracked), latest?.acItems, AC_MATCH_SIMILARITY);
+
+  if (!record || !latest || latest.hash !== current.hash) {
+    record = (await recordRequirementChange(deps, { issueId })).record;
+  } else if (!record.assessment) {
+    record = await refreshIssue(
+      deps,
+      record,
+      issue,
+      await deps.config.getProject(issue.projectKey),
+    );
+  }
+  return panelStatus(record);
+}

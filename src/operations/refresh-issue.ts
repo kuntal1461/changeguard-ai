@@ -49,7 +49,15 @@ export async function refreshIssue(
   const previous = record.assessment
     ? propertySummary(record.evidence, record.assessment)
     : undefined;
-  if (JSON.stringify(next) !== JSON.stringify(previous))
-    await deps.jira.setProperty(issue.id, next);
+  if (JSON.stringify(next) !== JSON.stringify(previous)) {
+    try {
+      await deps.jira.setProperty(issue.id, next);
+    } catch (err) {
+      // A viewer without edit rights cannot write the property; the next trigger (as the app) will.
+      deps.log?.(
+        `ChangeGuard ${issue.key}: issue property not written (${err instanceof Error ? err.message : String(err)})`,
+      );
+    }
+  }
   return saved;
 }
