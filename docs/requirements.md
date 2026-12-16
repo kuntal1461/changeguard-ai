@@ -65,6 +65,8 @@ Everything you need *outside* the code: the Codegeist rules, accounts, hosting, 
 | YouTube channel for the video | youtube.com | Free | — |
 | Privacy policy and support pages | A public page (for example a GitHub Pages site or a Confluence public page) | Free | URLs: `__________` |
 
+**PAY workflow (Dec 16):** To Do, In Progress, In QA, QA Approved, PO Approved, UAT Passed, Done; the four added statuses allow transitions from any status.
+
 Hosting: **none needed.** Forge runs the code, stores the data and serves the UI inside Atlassian Cloud. The only public pages you need are the privacy policy and the support contact for the Marketplace.
 
 ## 3. Tools on your machine
