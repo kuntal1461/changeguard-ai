@@ -101,11 +101,9 @@ beforeEach(async () => {
   await recordCodeDelivery(deps, prDelivery('opened', HEAD_APPROVED.slice(0, 12)));
   clock = '2026-12-14T11:00:00Z';
   jira.put(issue('QA Approved'));
-  await recordRequirementChange(deps, {
-    issueId: '10118',
-    actor: 'qa',
-    changelog: { items: [{ field: 'status', fromString: 'In QA', toString: 'QA Approved' }] },
-  });
+  const changelog = { items: [{ field: 'status', fromString: 'In QA', toString: 'QA Approved' }] };
+  jira.addHistory('10118', { created: clock, author: 'qa', ...changelog });
+  await recordRequirementChange(deps, { issueId: '10118', actor: 'qa', changelog });
   clock = '2026-12-15T10:00:00Z';
 });
 

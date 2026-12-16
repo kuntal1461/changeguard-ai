@@ -178,7 +178,8 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
                 { "kind": "file", "path": "src/payment/LimitValidator.java", "pr": 41, "action": "Review" } ],
     "echoes": [ { "kind": "issue", "key": "PAY-130", "value": "1,00,000", "line": "…" },
                 { "kind": "page", "title": "Payment limits spec", "value": "1,00,000" } ] },
-  "audit": [ { "at": "…", "type": "version", "detail": "v3 recorded (3 saves merged)" } ]
+  "audit": [ { "at": "…", "type": "version", "detail": "v3 recorded (3 saves merged)" } ],
+  "lastHistoryId": "10235"
 }
 ```
 
@@ -199,6 +200,8 @@ The engine is deterministic code, not an LLM: the same change always gives the s
 ### Requirement side
 
 **Step 1: coalesce.** If the previous version was written by the same editor less than 10 minutes ago and has no evidence bound to it, the new snapshot replaces it instead of creating a new version. The diff is always computed against the last version that has evidence.
+
+**Step 0: read the history in Jira's order.** Triggers can run late, after later edits have already landed. So each run reads the issue's changelog *before* its fields and handles only the entries after `lastHistoryId`. The editor of a version is the author of the latest tracked-field edit in that history. A sign-off that a tracked-field edit followed in the same batch is bound to the version stored before the run, then the current text becomes a new version. Any edits between that version and the sign-off are therefore counted as after it: it errs towards "stale", never towards a missed change. Any status change in the batch ends the merge window, and a save by an unknown editor (the panel noticed the change first) is never merged. With no history yet (first sight, or a record from before this rule), the event's own changelog is used.
 
 **Step 2: normalise.** Description and acceptance criteria arrive as Atlassian Document Format and are flattened to plain text, one line per paragraph or list item. Acceptance criteria are split into items: one per list item, or one per Given/When/Then block. Each new item is matched to the most similar old item (60% similarity or more keeps the id), and unmatched items get new ids. Multi-value fields become sorted lists.
 

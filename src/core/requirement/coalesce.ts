@@ -6,6 +6,9 @@
  */
 import type { AccountId, Evidence, IsoTime, Version } from '../types';
 
+/** Actor used when the editor is not known (e.g. the panel noticed the change first). Never merged. */
+export const UNKNOWN_ACTOR = 'unknown';
+
 const minutesBetween = (from: IsoTime, to: IsoTime) => (Date.parse(to) - Date.parse(from)) / 60_000;
 
 export function shouldCoalesce(
@@ -14,7 +17,7 @@ export function shouldCoalesce(
   evidence: readonly Evidence[],
   windowMinutes: number,
 ): boolean {
-  if (!previous || previous.by !== save.by) return false;
+  if (!previous || previous.by !== save.by || save.by === UNKNOWN_ACTOR) return false;
   const gap = minutesBetween(previous.capturedAt, save.at);
   if (!(gap >= 0 && gap < windowMinutes)) return false;
   return !evidence.some((e) => e.version === previous.v);
@@ -30,9 +33,11 @@ export function addVersion(
   candidate: Version,
   evidence: readonly Evidence[],
   windowMinutes: number,
+  allowMerge = true,
 ): Version[] {
   const previous = versions[versions.length - 1];
   if (
+    !allowMerge ||
     !shouldCoalesce(
       previous,
       { by: candidate.by, at: candidate.capturedAt },

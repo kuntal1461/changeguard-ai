@@ -243,6 +243,8 @@ export interface IssueRecord {
   assessment?: Assessment;
   /** Capped at the last 50 entries. */
   audit: AuditEntry[];
+  /** Newest Jira changelog (history) id already handled; edits and sign-offs are read in Jira's order from here. */
+  lastHistoryId?: string;
 }
 
 /** Summary written to the `changeguard` issue property for JQL (FR-22). */

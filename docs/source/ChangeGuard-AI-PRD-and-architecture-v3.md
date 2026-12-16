@@ -588,6 +588,8 @@ The engine is deterministic code, not an LLM: the same change always gives the s
 
 **Step 1: coalesce.** If the previous version was written by the same editor less than 10 minutes ago and has no evidence bound to it, the new snapshot replaces it instead of creating a new version. The diff is always computed against the last version that has evidence.
 
+> **Difference (2026-12-16):** the build adds a "Step 0" that reads the Jira changelog in order before coalescing, so late triggers cannot merge an after-approval edit into the approved version. See docs/architecture.md, Step 0.
+
 **Step 2: normalise.** Description and acceptance criteria arrive as Atlassian Document Format and are flattened to plain text, one line per paragraph or list item. Acceptance criteria are split into items: one per list item, or one per Given/When/Then block. Each new item is matched to the most similar old item (60% similarity or more keeps the id), and unmatched items get new ids. Multi-value fields become sorted lists.
 
 **Step 3: diff.** A line-level diff per field and per AC item, then a word-level diff inside changed lines.

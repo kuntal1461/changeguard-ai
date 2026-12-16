@@ -1,4 +1,5 @@
 /** In-memory JiraIssuesPort for operation tests. */
+import type { IssueHistory } from '../../core/evidence/history';
 import type { IssuePropertySummary } from '../../core/types';
 import type { FieldInfo, IssueData, JiraIssuesPort } from './issues';
 
@@ -7,6 +8,21 @@ export class FakeJira implements JiraIssuesPort {
   readonly properties = new Map<string, IssuePropertySummary>();
   fields: FieldInfo[] = [{ id: 'customfield_10050', name: 'Acceptance Criteria' }];
   propertyWrites = 0;
+  /** Change history per issue id, oldest first. */
+  readonly histories = new Map<string, IssueHistory[]>();
+  private historyId = 0;
+
+  /** Append a history entry (as Jira would) and return its id. */
+  addHistory(issueId: string, entry: Omit<IssueHistory, 'id'>): string {
+    const id = String(++this.historyId);
+    this.histories.set(issueId, [...(this.histories.get(issueId) ?? []), { id, ...entry }]);
+    return id;
+  }
+
+  async getChangelog(idOrKey: string): Promise<IssueHistory[]> {
+    const id = this.issues.get(idOrKey)?.id ?? idOrKey;
+    return structuredClone(this.histories.get(id) ?? []);
+  }
 
   put(issue: IssueData): void {
     this.issues.set(issue.id, issue);

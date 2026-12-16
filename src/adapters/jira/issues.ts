@@ -1,5 +1,7 @@
 /** Issue reads and the `changeguard` issue property, behind a port so operations can be tested with a fake. */
 import { route } from '@forge/api';
+import type { IssueHistory } from '../../core/evidence/history';
+import type { ChangelogItem } from '../../core/evidence/status-map';
 import type { RawTrackedFields } from '../../core/requirement/normalise';
 import type { IssuePropertySummary } from '../../core/types';
 import type { JiraRequester } from './client';
@@ -31,6 +33,8 @@ export interface FieldInfo {
 
 export interface JiraIssuesPort {
   getIssue(idOrKey: string, acFieldId?: string): Promise<IssueData>;
+  /** The issue's most recent change history (up to 100 entries), oldest first. */
+  getChangelog(idOrKey: string): Promise<IssueHistory[]>;
   getFields(): Promise<FieldInfo[]>;
   setProperty(idOrKey: string, value: IssuePropertySummary): Promise<void>;
 }
@@ -115,12 +119,50 @@ export function toIssueData(raw: RawIssue, acFieldId?: string): IssueData {
   };
 }
 
+interface RawChangelogPage {
+  total?: number;
+  values?: Array<{
+    id: string;
+    created?: string;
+    author?: { accountId?: string };
+    items?: ChangelogItem[];
+  }>;
+}
+
+const HISTORY_PAGE = 100;
+
+/** Raw changelog page → IssueHistory[]. Exported for tests. */
+export function toHistories(page: RawChangelogPage): IssueHistory[] {
+  return (page.values ?? []).map((h) => {
+    const time = h.created ? Date.parse(h.created) : Number.NaN;
+    return {
+      id: String(h.id),
+      created: Number.isNaN(time) ? (h.created ?? '') : new Date(time).toISOString(),
+      ...(h.author?.accountId ? { author: h.author.accountId } : {}),
+      items: h.items ?? [],
+    };
+  });
+}
+
 export function createJiraIssues(jira: JiraRequester): JiraIssuesPort {
   return {
     async getIssue(idOrKey, acFieldId) {
       const fields = [...BASE_FIELDS, ...(acFieldId ? [acFieldId] : [])].join(',');
       const raw = await jira.json<RawIssue>(route`/rest/api/3/issue/${idOrKey}?fields=${fields}`);
       return toIssueData(raw, acFieldId);
+    },
+    async getChangelog(idOrKey) {
+      const first = await jira.json<RawChangelogPage>(
+        route`/rest/api/3/issue/${idOrKey}/changelog?startAt=0&maxResults=${HISTORY_PAGE}`,
+      );
+      const total = first.total ?? 0;
+      if (total <= HISTORY_PAGE) return toHistories(first);
+      const startAt = total - HISTORY_PAGE;
+      return toHistories(
+        await jira.json<RawChangelogPage>(
+          route`/rest/api/3/issue/${idOrKey}/changelog?startAt=${startAt}&maxResults=${HISTORY_PAGE}`,
+        ),
+      );
     },
     getFields: () => jira.json<FieldInfo[]>(route`/rest/api/3/field`),
     setProperty: (idOrKey, value) =>

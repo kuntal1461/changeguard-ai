@@ -95,4 +95,12 @@ describe('addVersion', () => {
     expect(list).toHaveLength(2);
     expect(list[1]).toBe(prev);
   });
+
+  it('never merges saves by an unknown editor, or when merging is turned off', () => {
+    const anon = { ...prev, by: 'unknown' };
+    expect(
+      addVersion([v1, anon], { ...v(3, '2026-12-15T10:05:00Z'), by: 'unknown' }, [], W),
+    ).toHaveLength(3);
+    expect(addVersion([v1, prev], v(3, '2026-12-15T10:05:00Z'), [], W, false)).toHaveLength(3);
+  });
 });

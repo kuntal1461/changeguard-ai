@@ -18,6 +18,12 @@ Entry format:
 
 ---
 
+
+## 2026-12-16 — Claude — M2 bug fix (T-0502, T-0901)
+**Done:** fixed the live PAY-1 failure (QA sign-off not marked stale). Edits and sign-offs are now read from the Jira changelog in order, so a late trigger can no longer fold an after-approval edit into the approved version. A status change ends the quick-save merge window, and saves with an unknown editor are never merged. Added `getChangelog` to the Jira adapter, `lastHistoryId` to the record (types.ts, optional field: the teammate needs to review it), and regression tests for late and on-time triggers. 382 tests pass.
+**Decisions:** when edits came between the stored version and the sign-off in one late batch, they count as after the sign-off, so the tool errs towards "stale".
+**Blocked / open:** re-run the live test on a fresh issue (PAY-1 is already QA Approved with the ₹50,000 text and its record holds the wrong binding). Steps 3–4 (webhook secret, Bitbucket webhook) still to do.
+
 ## 2026-12-16 — Claude — M2 code (capture in Jira and code)
 
 **Done:** Committed the user's CODEOWNERS change (went into 3513d93). M2 code built test-first, deployed to development and the dev install upgraded (user approved): T-0501 status map; T-0206 issue trigger → versions + coalescing; T-0502 evidence on status change; T-0901 `changeguard` property + JQL index (`drift` is now an array); T-1601 AC field detection; T-0207 panel bootstrap and catch-up; T-0405/T-0407/T-0504 webhooks (static web trigger, HMAC, Bitbucket short hashes, merge/squash skip, PR evidence). 371 tests. App 3.2.0, Runs on Atlassian eligible.

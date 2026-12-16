@@ -38,9 +38,12 @@ function payIssue(description: string, status = 'In Progress'): IssueData {
   };
 }
 
-const statusChange = (from: string, to: string) => ({
-  items: [{ field: 'status', fieldId: 'status', fromString: from, toString: to }],
-});
+/** A status change as the event carries it; Jira also adds it to the issue's history. */
+const statusChange = (from: string, to: string) => {
+  const items = [{ field: 'status', fieldId: 'status', fromString: from, toString: to }];
+  jira.addHistory('10102', { created: at(clock), items });
+  return { items };
+};
 
 let clock: number;
 let kv: MemoryStore;
@@ -214,5 +217,100 @@ describe('recordRequirementChange', () => {
     jira.put(payIssue('A and B', 'QA Approved'));
     const { record } = await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
     expect(record.versions.map((v) => v.v)).toEqual([1, 2]);
+  });
+
+  describe('reads edits and sign-offs in Jira order (live PAY-1 bug)', () => {
+    const description = (id: string, author = 'po') =>
+      jira.addHistory('10102', {
+        created: at(clock),
+        author,
+        items: [{ field: 'description', fieldId: 'description' }],
+      });
+    const approve = (author = 'qa') =>
+      jira.addHistory('10102', {
+        created: at(clock),
+        author,
+        items: [
+          { field: 'status', fieldId: 'status', fromString: 'In QA', toString: 'QA Approved' },
+        ],
+      });
+
+    beforeEach(async () => {
+      // The panel sees the issue first: no editor known, no history yet.
+      jira.put(payIssue('Maximum transaction amount is ₹1,00,000.'));
+      await recordRequirementChange(deps, { issueId: '10102' });
+    });
+
+    it('marks the sign-off stale when the trigger for the first edit runs after everything', async () => {
+      clock = 1;
+      description('1');
+      jira.put(payIssue('Maximum transaction amount is ₹1,00,000. Applies to UPI.'));
+      clock = 2;
+      approve();
+      clock = 3;
+      description('3');
+      jira.put(payIssue('Maximum transaction amount is ₹50,000. Applies to UPI.', 'QA Approved'));
+
+      // One late trigger sees all three changes at once.
+      clock = 4;
+      const { record } = await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+      expect(record.versions.map((v) => v.v)).toEqual([1, 2]);
+      expect(record.evidence[0]).toMatchObject({
+        kind: 'qa',
+        by: 'qa',
+        at: at(2),
+        version: 1,
+        state: 'stale',
+      });
+      expect(jira.properties.get('10102')).toMatchObject({ stale: 'true', staleRoles: ['QA'] });
+
+      // The later triggers for the same changes find nothing new and add nothing.
+      for (let i = 0; i < 2; i++) {
+        const again = await recordRequirementChange(deps, { issueId: '10102', actor: 'qa' });
+        expect(again.outcome).toBe('reassessed');
+        expect(again.record.evidence).toHaveLength(1);
+      }
+    });
+
+    it('marks the sign-off stale when each trigger runs on time', async () => {
+      clock = 1;
+      description('1');
+      jira.put(payIssue('Maximum transaction amount is ₹1,00,000. Applies to UPI.'));
+      expect((await recordRequirementChange(deps, { issueId: '10102', actor: 'po' })).outcome).toBe(
+        'new-version',
+      );
+      clock = 2;
+      jira.put(payIssue('Maximum transaction amount is ₹1,00,000. Applies to UPI.', 'QA Approved'));
+      expect(
+        (
+          await recordRequirementChange(deps, {
+            issueId: '10102',
+            actor: 'qa',
+            changelog: statusChange('In QA', 'QA Approved'),
+          })
+        ).outcome,
+      ).toBe('evidence-only');
+      clock = 3;
+      description('3');
+      jira.put(payIssue('Maximum transaction amount is ₹50,000. Applies to UPI.', 'QA Approved'));
+      const { record, outcome } = await recordRequirementChange(deps, {
+        issueId: '10102',
+        actor: 'po',
+      });
+      expect(outcome).toBe('new-version');
+      expect(record.versions.map((v) => v.v)).toEqual([1, 2, 3]);
+      expect(record.evidence[0]).toMatchObject({ version: 2, state: 'stale' });
+    });
+
+    it('does not merge an edit into the version the panel recorded without an editor', async () => {
+      clock = 1;
+      description('1');
+      jira.put(payIssue('Maximum transaction amount is ₹2,00,000.'));
+      const { record } = await recordRequirementChange(deps, { issueId: '10102' });
+      expect(record.versions.map((v) => [v.v, v.by])).toEqual([
+        [1, 'unknown'],
+        [2, 'po'],
+      ]);
+    });
   });
 });
