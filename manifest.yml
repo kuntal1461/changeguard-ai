@@ -1,5 +1,5 @@
 # ChangeGuard AI — Forge manifest.
-# M0: only the hello issue panel. Modules are added feature by feature (see docs/implementation.md §5).
+# M2: issue panel, issue trigger and the changeguard issue property index. Modules are added feature by feature (see docs/implementation.md §5).
 # `app.id` is written by `forge register` (run it once after `forge login`).
 modules:
   jira:issuePanel:
@@ -11,9 +11,38 @@ modules:
       title: ChangeGuard
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
 
+  trigger:
+    - key: issue-trigger
+      function: issueTrigger
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true # loop protection: skip events the app caused
+
+  jira:entityProperty:
+    - key: changeguard-index
+      entityType: issue
+      propertyKey: changeguard
+      values:
+        - path: stale
+          type: string
+          searchAlias: changeguardStale
+        - path: drift
+          type: string
+          searchAlias: changeguardDrift
+        - path: risk
+          type: number
+          searchAlias: changeguardRisk
+        - path: band
+          type: string
+          searchAlias: changeguardBand
+
   function:
     - key: panelResolver
       handler: index.panelResolver # src/features/issue-panel/resolver.ts
+    - key: issueTrigger
+      handler: index.issueTrigger # src/features/tracking/issue-trigger.ts
 
 resources:
   - key: panel
@@ -27,3 +56,5 @@ app:
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work # the changeguard issue property
+    - storage:app

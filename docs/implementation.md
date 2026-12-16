@@ -151,7 +151,7 @@ modules:
       propertyKey: changeguard
       values:
         - { path: stale, type: string, searchAlias: changeguardStale }
-        - { path: driftText, type: string, searchAlias: changeguardDrift }
+        - { path: drift, type: string, searchAlias: changeguardDrift }   # an array; each element is indexed
         - { path: risk, type: number, searchAlias: changeguardRisk }
         - { path: band, type: string, searchAlias: changeguardBand }
 

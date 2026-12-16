@@ -80,6 +80,8 @@ ChangeGuardAI /
 │   │   │   ├── rules/               r01-qa-stale.ts … r17-deploy-drift.ts, index.ts (registry)
 │   │   │   └── score.ts             sum × weights, caps, bands
 │   │   ├── impact/                  impact-set.ts, echo-values.ts
+│   │   ├── summary/                 property-summary.ts (the `changeguard` issue property)
+│   │   ├── record.ts                emptyRecord, storage caps
 │   │   ├── design/                  design-drift.ts                     (added in M5)
 │   │   └── assess.ts                record + config + now → new record with assessment
 │   │

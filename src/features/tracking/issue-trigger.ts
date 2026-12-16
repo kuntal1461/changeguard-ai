@@ -1,0 +1,29 @@
+/**
+ * Forge trigger on avi:jira:created:issue / avi:jira:updated:issue (T-0206, T-0502).
+ * Runs as the app; the manifest's `ignoreSelf` filter drops events the app caused itself.
+ */
+import { recordRequirementChange } from '../../operations/record-requirement-change';
+import { productionDeps } from '../../operations/production-deps';
+import type { ChangelogItem } from '../../core/evidence/status-map';
+
+export interface JiraIssueEvent {
+  issue?: { id?: string; key?: string };
+  atlassianId?: string;
+  user?: { accountId?: string };
+  changelog?: { items?: ChangelogItem[] };
+}
+
+export async function issueTrigger(event: JiraIssueEvent): Promise<void> {
+  const issueId = event.issue?.id;
+  if (!issueId) return;
+  try {
+    await recordRequirementChange(productionDeps('app'), {
+      issueId,
+      ...((event.atlassianId ?? event.user?.accountId) ? { actor: (event.atlassianId ?? event.user?.accountId)! } : {}),
+      ...(event.changelog ? { changelog: event.changelog } : {}),
+    });
+  } catch (err) {
+    console.error(`ChangeGuard: could not record ${event.issue?.key ?? issueId}`, err);
+    throw err;
+  }
+}

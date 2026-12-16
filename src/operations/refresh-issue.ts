@@ -1,0 +1,55 @@
+/**
+ * Re-assess an issue and store the result: evidence states, assessment, audit entries for
+ * evidence that just went stale, and the `changeguard` issue property (only when it changed).
+ * Used by the issue trigger, the code webhook and the panel.
+ */
+import type { IssueData } from '../adapters/jira/issues';
+import { assess } from '../core/assess';
+import { propertySummary, roleLabel } from '../core/summary/property-summary';
+import type { AuditEntry, IssueRecord, ProjectConfig } from '../core/types';
+import type { TrackingDeps } from './deps';
+import { assessConfigFor } from './engine-config';
+import { issueFacts } from './issue-facts';
+
+const CAUSE: Record<string, string> = {
+  requirement: 'the requirement changed',
+  code: 'the code changed',
+  design: 'the design changed',
+};
+
+export async function refreshIssue(
+  deps: TrackingDeps,
+  record: IssueRecord,
+  issue: IssueData,
+  project: ProjectConfig,
+  extraAudit: AuditEntry[] = [],
+): Promise<IssueRecord> {
+  const now = deps.now();
+  const result = assess(record, issueFacts(issue, record), assessConfigFor(project), now);
+
+  const audit = [...record.audit, ...extraAudit];
+  for (const e of result.evidence) {
+    const before = record.evidence.find((x) => x.id === e.id);
+    if (e.state === 'stale' && before?.state !== 'stale') {
+      audit.push({
+        at: now,
+        type: 'stale',
+        detail: `${roleLabel(e.kind)} sign-off is now stale: ${CAUSE[e.staleCause ?? ''] ?? 'something changed'}`,
+      });
+    }
+  }
+
+  const saved = await deps.records.save({
+    ...record,
+    evidence: result.evidence,
+    assessment: result.assessment,
+    audit,
+  });
+  const next = propertySummary(saved.evidence, saved.assessment);
+  const previous = record.assessment
+    ? propertySummary(record.evidence, record.assessment)
+    : undefined;
+  if (JSON.stringify(next) !== JSON.stringify(previous))
+    await deps.jira.setProperty(issue.id, next);
+  return saved;
+}

@@ -1,0 +1,33 @@
+/** Issue data from Jira + the stored record → the facts the engine reads at assessment time. */
+import type { IssueData } from '../adapters/jira/issues';
+import type { IssueFacts } from '../core/assess';
+import type { IssueRecord } from '../core/types';
+
+const isTest = (l: IssueData['links'][number]) =>
+  /test/i.test(l.issueType) || /test/i.test(l.relation);
+/** This issue blocks / is depended on by the other issue → the other issue depends on it. */
+const isDependent = (l: IssueData['links'][number]) =>
+  /^(blocks|is depended on by|is required by)$/i.test(l.relation.trim());
+
+export function issueFacts(issue: IssueData, record: IssueRecord): IssueFacts {
+  const tests = issue.links
+    .filter(isTest)
+    .map((l) => ({ key: l.key, ...(l.title ? { title: l.title } : {}) }));
+  const dependents = issue.links
+    .filter((l) => !isTest(l) && isDependent(l))
+    .map((l) => ({ key: l.key, ...(l.title ? { title: l.title } : {}) }));
+  return {
+    status: issue.status,
+    fixVersions: issue.fixVersions,
+    linkedTests: tests,
+    echoes: record.assessment?.echoes ?? [],
+    related: {
+      tests,
+      subtasks: issue.subtasks,
+      dependents,
+      prs: record.code.prs
+        .filter((p) => p.state !== 'DECLINED')
+        .map((p) => ({ id: p.id, ...(p.files ? { files: p.files } : {}) })),
+    },
+  };
+}

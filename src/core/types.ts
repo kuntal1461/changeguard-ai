@@ -250,7 +250,8 @@ export interface IssuePropertySummary {
   risk: number;
   band: Band;
   staleRoles: string[];
-  driftText: string;
+  /** Indexed as an array, so `changeguardDrift = "code"` matches an issue with both kinds. */
+  drift: DriftType[];
 }
 
 // ---------------------------------------------------------------- configuration

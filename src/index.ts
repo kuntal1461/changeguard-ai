@@ -1,5 +1,3 @@
-/**
- * Entry point: re-exports every handler that manifest.yml names. Nothing else lives here.
- * Each comment shows the feature folder the handler belongs to.
- */
-export { panelResolver } from './features/issue-panel/resolver'; // features/issue-panel
+// Forge entry points. Each handler lives in its feature folder (manifest.yml → index.<name>).
+export { panelResolver } from './features/issue-panel/resolver';
+export { issueTrigger } from './features/tracking/issue-trigger';
