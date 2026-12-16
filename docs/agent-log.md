@@ -18,6 +18,15 @@ Entry format:
 
 ---
 
+## 2026-12-16 — Claude — M2 code (capture in Jira and code)
+
+**Done:** Committed the user's CODEOWNERS change (went into 3513d93). M2 code built test-first, deployed to development and the dev install upgraded (user approved): T-0501 status map; T-0206 issue trigger → versions + coalescing; T-0502 evidence on status change; T-0901 `changeguard` property + JQL index (`drift` is now an array); T-1601 AC field detection; T-0207 panel bootstrap and catch-up; T-0405/T-0407/T-0504 webhooks (static web trigger, HMAC, Bitbucket short hashes, merge/squash skip, PR evidence). 371 tests. App 3.2.0, Runs on Atlassian eligible.
+**Decisions:** webhook secret = encrypted Forge variable `WEBHOOK_SECRET` until M4's project page; webhooks link only project keys already tracked; types.ts (draft) gained `CodeSource 'github'`, `AuditType 'code'`, `IssuePropertySummary.drift`.
+**Blocked / open:** live checks need the user: PAY workflow statuses (In QA, QA Approved, PO Approved, UAT Passed), `WEBHOOK_SECRET`, a Bitbucket webhook on payment-service. **Pending (user, later): teammate access** and the types.ts review. T-0108 look.
+**Next:** T-1603 seed script (issue keys PAY-100…140 need the key counter advanced), then the M2 exit check.
+
+---
+
 ## 2026-12-16 — Claude — M0 close-out, M1 complete
 
 **Done:** T-0109 closed (only T-0406 dropped). **M1 finished, task by task, each committed and pushed:** T-0201 normalise, T-0202 AC items, T-0203 snapshot + pure SHA-256, T-0204 coalesce, T-0205 record storage (caps, KVS port, memory fake), T-0301 diff, T-0302 classify + numbers, T-0303 fixtures, T-0401 link matcher, T-0402 path globs, T-0404 baseline, T-0403 code drift, T-0505 lifecycle, T-0601 rules R1–R17 + score, T-0602 golden via new `core/assess.ts`, T-0701 impact set. 314 tests, core coverage 98.6%.
