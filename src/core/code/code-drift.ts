@@ -6,6 +6,7 @@
  */
 import type { CodeEvent, Evidence, EvidenceKind } from '../types';
 import { inBaseline } from './baseline';
+import { shaMatch } from './sha';
 import { coveredSince } from '../evidence/lifecycle';
 import { classifyFiles } from './paths';
 
@@ -54,7 +55,7 @@ export function codeDriftFor(
     .filter((e) => Date.parse(e.at) > signedAt && !inBaseline(evidence.codeBaseline, e.sha))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
-  const seen = new Set<string>();
+  const seen: string[] = [];
   const material: CodeEvent[] = [];
   const minor: CodeEvent[] = [];
   const files = new Set<string>();
@@ -62,8 +63,8 @@ export function codeDriftFor(
   let unknownFiles = false;
 
   for (const e of after) {
-    if (seen.has(e.sha)) continue;
-    seen.add(e.sha);
+    if (seen.some((s) => shaMatch(s, e.sha))) continue;
+    seen.push(e.sha);
     const c = classifyFiles(e.files, paths.minorPaths, paths.highRiskPaths);
     const classified: CodeEvent = { ...e, class: c.class, highRisk: c.highRisk };
     if (c.class === 'minor') {

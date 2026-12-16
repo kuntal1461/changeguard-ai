@@ -76,7 +76,7 @@ export interface Version {
 
 // ---------------------------------------------------------------- code side
 
-export type CodeSource = 'bitbucket' | 'dev-info';
+export type CodeSource = 'bitbucket' | 'github' | 'dev-info';
 export type PrState = 'OPEN' | 'MERGED' | 'DECLINED';
 export type CodeEventType = 'push' | 'pr-opened' | 'pr-updated' | 'pr-merged';
 export type CodeClass = 'minor' | 'material';
@@ -214,6 +214,7 @@ export interface Assessment {
 
 export type AuditType =
   | 'version'
+  | 'code'
   | 'evidence'
   | 'stale'
   | 'dismissal'

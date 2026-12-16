@@ -125,6 +125,13 @@ export async function recordRequirementChange(
   }
 
   const saved = await refreshIssue(deps, record, issue, project, audit);
+  if (!global.projectKeys?.includes(issue.projectKey)) {
+    const latestGlobal = (await deps.config.getGlobal()) ?? global;
+    await deps.config.setGlobal({
+      ...latestGlobal,
+      projectKeys: [...(latestGlobal.projectKeys ?? []), issue.projectKey],
+    });
+  }
   deps.log?.(
     `ChangeGuard ${issue.key}: ${outcome}, v${last(saved.versions)?.v ?? 0}, risk ${saved.assessment?.score ?? 0}`,
   );

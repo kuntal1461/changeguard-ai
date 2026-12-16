@@ -72,4 +72,8 @@ describe('inBaseline', () => {
     expect(inBaseline(baseline, 'a1b2c3')).toBe(true);
     expect(inBaseline(baseline, '7a8b9c')).toBe(false);
   });
+  it('matches a full id against a short PR head (Bitbucket)', () => {
+    const b = { shas: [], prs: [{ id: 57, headSha: 'd4e5f6a7b8c9' }] };
+    expect(inBaseline(b, 'd4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d')).toBe(true);
+  });
 });

@@ -6,6 +6,8 @@ import type { KeyValueStore } from './kv';
 export interface GlobalConfig {
   /** Custom field id of the acceptance criteria field, found by name on first run (T-1601). */
   acFieldId?: string;
+  /** Project keys ChangeGuard has tracked; webhooks link only these keys (so "UTF-8" never matches). */
+  projectKeys?: string[];
   /** When first-run detection last ran. */
   detectedAt?: string;
 }

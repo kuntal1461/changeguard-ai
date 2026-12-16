@@ -1,3 +1,4 @@
 // Forge entry points. Each handler lives in its feature folder (manifest.yml → index.<name>).
 export { panelResolver } from './features/issue-panel/resolver';
 export { issueTrigger } from './features/tracking/issue-trigger';
+export { codeWebhook } from './features/tracking/code-webhook';

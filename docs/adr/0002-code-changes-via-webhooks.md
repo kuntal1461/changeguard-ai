@@ -68,3 +68,11 @@ Details:
 - T-0405 becomes the webhook receiver. T-0406 (dev-info sync) is dropped. T-0407 becomes payload-based file lists.
 - T-1301 (health card) gains the webhook URL and setup steps. T-1304 (merge check) needs a companion app (optional).
 - The manifest gets a `webtrigger` module instead of Bitbucket `trigger` events and the dev-info `scheduledTrigger`.
+
+## Implementation notes (Dec 16, 2026)
+
+- Secret: the encrypted Forge variable `WEBHOOK_SECRET` (`forge variables set --encrypt`) for now; a per-project secret on the project page comes in M4. With no secret set, every call is rejected.
+- Commit ids are compared by prefix (≥ 7 chars): Bitbucket PR payloads carry 12-character hashes, pushes carry 40.
+- Merge commits ("Merge pull request #N", "Merged in … (pull request #N)") and squash commits ("… (#N)") of a PR already linked to the issue are skipped; the PR's own merged event (with its head commit) stands for them.
+- Only project keys ChangeGuard has already tracked are linked, so "UTF-8" or "SHA-256" in a message never match.
+- Forge also offers platform-checked HMAC web triggers (`forge webtrigger create --readSecretKey`); we verify ourselves because GitHub and Bitbucket use different headers.
