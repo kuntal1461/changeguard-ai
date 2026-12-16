@@ -4,6 +4,7 @@
  */
 import type { Band, EvidenceKind, ProjectConfig } from '../../core/types';
 import type { ClassifyConfig } from '../../core/requirement/classify';
+import type { AssessConfig } from '../../core/assess';
 
 /** Status name (lower-case) → evidence kind (FR-6). Matched by name, so teams need no setup. */
 export const DEFAULT_STATUS_MAP: Record<string, EvidenceKind> = {
@@ -124,6 +125,8 @@ export const CLASSIFY_CONFIG: ClassifyConfig = {
   editorialSimilarity: EDITORIAL_SIMILARITY,
 };
 export const SCOPE_GROWTH_RATIO = 0.3;
+/** R10 needs at least this many added words, so a short text gaining a sentence is not "scope growth". */
+export const SCOPE_GROWTH_MIN_WORDS = 15;
 
 /** Storage caps (docs/architecture.md "Limits we hold ourselves to"). */
 export const CAPS = {
@@ -140,4 +143,21 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   minorPaths: DEFAULT_MINOR_PATHS,
   highRiskPaths: DEFAULT_HIGH_RISK_PATHS,
   releaseGate: { enabled: false, targetStatus: 'Ready for Release', allowOverride: true },
+};
+
+/** Engine settings for a project with no saved config (operations merge ProjectConfig over this). */
+export const DEFAULT_ASSESS_CONFIG: AssessConfig = {
+  classify: CLASSIFY_CONFIG,
+  score: {
+    rules: RULES,
+    weights: DEFAULT_PROJECT_CONFIG.ruleWeights,
+    cap: SCORE_CAP,
+    editorialOnlyCap: EDITORIAL_ONLY_CAP,
+    bands: BAND_THRESHOLDS,
+  },
+  minorPaths: DEFAULT_MINOR_PATHS,
+  highRiskPaths: DEFAULT_HIGH_RISK_PATHS,
+  lateStageStatuses: LATE_STAGE_STATUSES,
+  scopeGrowthRatio: SCOPE_GROWTH_RATIO,
+  scopeGrowthMinWords: SCOPE_GROWTH_MIN_WORDS,
 };

@@ -25,6 +25,7 @@ const ctx = (over: Partial<RiskContext> = {}): RiskContext => ({
   evidence: [],
   requirementChanges: [],
   scopeGrowthRatio: 0.3,
+  scopeGrowthMinWords: 15,
   linkedTests: [{ key: 'T-1' }, { key: 'T-2' }, { key: 'T-3' }, { key: 'T-4' }, { key: 'T-5' }],
   echoes: [],
   codeDrift: [],

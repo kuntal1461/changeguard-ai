@@ -246,7 +246,7 @@ A merge of a PR whose head commit equals the code baseline that QA approved is *
 | R7 | Linked test issues exist (only tests covering changed AC items, when tests reference AC ids) | 3 each, max 12 |
 | R8 | Status is late-stage (In QA, QA Approved, Ready for Release, Done) | 10 |
 | R9 | Fix version is an unreleased version | 5 |
-| R10 | Requirement text grew by more than 30% (scope growth) | 10 |
+| R10 | Requirement text grew by more than 30% and by at least 15 words (scope growth; the word minimum stops a short text that gains one sentence from tripping it) | 10 |
 | R11 | A removed value still appears elsewhere (echoes) | 5 each, max 10 |
 | R12 | Development had started on an earlier requirement version | 0 (informs the developer; does not change the score) |
 | R13 | Material code change after QA, product or UAT evidence | 20 |
@@ -255,7 +255,7 @@ A merge of a PR whose head commit equals the code baseline that QA approved is *
 | R16 | A linked design document changed after development or QA evidence, or the requirement changed after design review | 10 |
 | R17 | Deployed code includes commits not covered by QA evidence (deployment drift) | 20 |
 
-These are starting weights for the pilot, and each project can tune them.
+These are starting weights for the pilot, and each project can tune them. Rules R7, R8, R9, R11 and R12 describe context and only count when at least one other rule fired, so an issue with no drift scores 0. Fired rules are listed with the drift rules first, then the context rules.
 
 **Worked example A: requirement drift on PAY-102, "Implement payment transaction limit"**
 

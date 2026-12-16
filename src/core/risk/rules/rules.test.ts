@@ -47,6 +47,7 @@ const base = (over: Partial<RiskContext> = {}): RiskContext => ({
   evidence: [],
   requirementChanges: [],
   scopeGrowthRatio: 0.3,
+  scopeGrowthMinWords: 15,
   linkedTests: [],
   echoes: [],
   codeDrift: [],
@@ -168,6 +169,7 @@ describe('every rule fires and stays quiet', () => {
     );
     expect(rule('R10').evaluate(base({ textWords: { before: 100, after: 130 } }))).toBeNull();
     expect(rule('R10').evaluate(base({ textWords: { before: 0, after: 50 } }))).toBeNull();
+    expect(rule('R10').evaluate(base({ textWords: { before: 5, after: 9 } }))).toBeNull(); // +80% but only 4 words
   });
 
   it('R11 names the value and every place it still appears', () => {

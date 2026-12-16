@@ -74,7 +74,13 @@ export const PAY_102 = {
         points: 25,
         reason: 'QA approval by the QA lead covers v2; v3 changed the requirement',
       },
-      { id: 'R4', points: 20, reason: 'Transaction limit changed from 1,00,000 to 50,000' },
+      // PRD wording is "Transaction limit changed from …", a paraphrase no deterministic engine can
+      // produce; the engine names the words before the number (agreed change, see milestones log).
+      {
+        id: 'R4',
+        points: 20,
+        reason: 'Maximum transaction amount changed from 1,00,000 to 50,000',
+      },
       { id: 'R5', points: 15, reason: 'New exception added: premium customers are exempt' },
       { id: 'R7', points: 9, reason: '3 linked tests (PAY-110, PAY-111, PAY-112)' },
       { id: 'R8', points: 10, reason: 'Issue is in QA Approved' },

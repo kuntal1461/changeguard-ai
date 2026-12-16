@@ -33,6 +33,8 @@ export interface RiskContext {
   /** Word counts of the requirement text then and now (R10). */
   textWords?: { before: number; after: number };
   scopeGrowthRatio: number;
+  /** R10 also needs at least this many added words, so short texts don't trip it. */
+  scopeGrowthMinWords: number;
   linkedTests: readonly LinkedTest[];
   echoes: readonly Echo[];
   /** Code drift per QA / product / UAT evidence (R13, R14). */
