@@ -1,6 +1,20 @@
 # Who is asked to review what (docs/folder-structure.md §8).
-# For now one owner covers everything. When your teammate joins, add their
-# GitHub username next to the folders they own, e.g.
-#   /src/features/issue-panel/  @kuntal1461 @teammate-username
+# Later lines win: the default owner is listed first, specific folders after.
+#   @kuntal1461        Person A: backend and brain
+#   @shivangip752-web  Person B: UI and product
 
 *  @kuntal1461
+
+# Person B: UI and product
+/src/features/issue-panel/   @shivangip752-web @kuntal1461
+/src/features/glance/        @shivangip752-web @kuntal1461
+/src/features/project-page/  @shivangip752-web @kuntal1461
+/src/features/remediation/   @shivangip752-web @kuntal1461
+/src/shared/ui/              @shivangip752-web @kuntal1461
+/src/shared/copy.ts          @shivangip752-web @kuntal1461
+/scripts/seed-demo.ts        @shivangip752-web @kuntal1461
+
+# Shared hot files: both review (folder-structure.md "agree before changing")
+/src/core/types.ts           @kuntal1461 @shivangip752-web
+/manifest.yml                @kuntal1461 @shivangip752-web
+/test/fixtures/              @kuntal1461 @shivangip752-web

@@ -18,6 +18,15 @@ Entry format:
 
 ---
 
+## 2026-12-16 — Claude — M0 close-out, M1 complete
+
+**Done:** T-0109 closed (only T-0406 dropped). **M1 finished, task by task, each committed and pushed:** T-0201 normalise, T-0202 AC items, T-0203 snapshot + pure SHA-256, T-0204 coalesce, T-0205 record storage (caps, KVS port, memory fake), T-0301 diff, T-0302 classify + numbers, T-0303 fixtures, T-0401 link matcher, T-0402 path globs, T-0404 baseline, T-0403 code drift, T-0505 lifecycle, T-0601 rules R1–R17 + score, T-0602 golden via new `core/assess.ts`, T-0701 impact set. 314 tests, core coverage 98.6%.
+**Decisions:** engine refinements logged in milestones.md (typo fixes cosmetic; R10 needs ≥ 15 added words; context rules need drift; R4 wording). `core/types.ts` (still DRAFT) gained `dismissal.version/prior`, `supersededBy`, `StaleSince` — include in the teammate review.
+**Blocked / open:** **Pending (user, later): teammate access** (Forge space, Bitbucket, GitHub) and teammate review of `core/types.ts`. T-0108 needs the user's look at the timeline preview on PAY-1. P10/P12 live checks.
+**Next:** M2 — T-0206 issue trigger, T-0207 bootstrap, T-0405/T-0407 webhooks, T-0501/T-0502/T-0504 evidence capture. Needs `forge install --upgrade` on the dev site (ask first).
+
+---
+
 ## 2026-12-16 — Claude — T-0101, T-0108
 
 **Done:** T-0101 closed: Bitbucket workspace `changeguard-demo` (private repo `payment-service`), Marketplace partner "ChangeGuard" and Devpost registration recorded in requirements §2. T-0108 spike: pure `timeline-model.ts` (stale run per lane, plain-language summary, 4 tests), sample data for both drift kinds, UI Kit `ui/Timeline.tsx` (Box/Inline/Stack/Lozenge/Tooltip + xcss, fixed-width columns, stale cells red **and** labelled), preview shown in the panel. `npm run check` and `forge lint` pass; deployed to development.

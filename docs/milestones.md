@@ -56,9 +56,9 @@ Exit check:
 Tasks: T-0201, T-0202, T-0203, T-0204, T-0205, T-0301, T-0302, T-0303, T-0401, T-0402, T-0403, T-0404, T-0505, T-0601, T-0602, T-0701
 
 Exit check:
-- [ ] Golden tests: example A = 94 / Critical with rules R1, R4, R5, R7, R8, R9, R11, R12; example B = 76 / High with R1, R13, R14, R7, R8, R9.
-- [ ] A typo fix is cosmetic and a test-only commit is minor; neither makes evidence stale.
-- [ ] Engine test coverage is at least 90% (lines).
+- [x] Golden tests: example A = 94 / Critical with rules R1, R4, R5, R7, R8, R9, R11, R12; example B = 76 / High with R1, R13, R14, R7, R8, R9.
+- [x] A typo fix is cosmetic and a test-only commit is minor; neither makes evidence stale.
+- [x] Engine test coverage is at least 90% (lines). *(98.6% lines on `src/core`, Dec 16.)*
 
 ## M2 — Capture in Jira and code (Dec 17–18)
 
@@ -150,3 +150,4 @@ The PRD puts all 49 FRs in one release, and there are 6 days. The order above pu
 | 2026-12-16 | M0 | User decision on prizes | **Primary bonus: Best Agents (Rovo agent).** Full scope stays: MCP, Teamwork Graph and the Marketplace listing are still built, in milestone order, after the core. |
 | 2026-12-16 | M0 | M0 mostly closed: accounts, deploy, tooling, platform checks, T-0109 done; timeline spike deployed | **Pending (user, later):** teammate access (Forge space, Bitbucket, GitHub) and teammate review of `core/types.ts`; T-0108 visual check on PAY-1; P10/P12 live checks. M1 starts in parallel. |
 | 2026-12-16 | M1 | Engine refinements found by running the worked examples through real code | (1) Rule 1: a spelling fix of ≤ 2 longer words is cosmetic, and "cosmetic" needs equal numbers. (2) R10 also needs ≥ 15 added words (else PAY-102's 4-word addition = +80% fires it). (3) Context rules R7–R9, R11, R12 count only when a drift rule fired (an untouched issue scores 0); drift rules listed first, matching the PRD's example order. (4) R4 reason names the words before the number ("Maximum transaction amount changed from 1,00,000 to 50,000"), not the PRD's paraphrase. architecture.md updated for (1) and (2). |
+| 2026-12-16 | M1 | **M1 exit check passed**: all 16 M1 tasks done; golden 94 Critical / 76 High; typo fix and test-only commit stay at 0; core line coverage 98.6%; 314 tests; CI green on every push | Next: M2 (triggers, webhooks, evidence capture on the dev site). M2 adds modules and scopes, so the dev install needs `forge install --upgrade` (user's OK). |
