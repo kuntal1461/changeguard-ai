@@ -19,6 +19,11 @@ Entry format:
 ---
 
 
+
+## 2026-12-16 — Claude — M2 live checks (T-0207, T-0502, T-0901, T-1601, T-0108)
+**Done:** the PAY-2 retest passed. QA's sign-off was flagged on v1 after the limit changed to ₹50,000 (Risk 55, Medium: R1 +25, R4 +20, R7 +10), and `changeguardStale = "true"` returned PAY-2. The logs confirm the UPI edit was a quick save merged into v1 before QA approved, so binding the sign-off to v1 is correct. The panel line said "first seen" with the merged save's time; it now says "last changed …" once saves are merged or the story is past v1. The sample timeline is removed from the panel. T-0108 is closed with UI Kit, recorded in implementation.md. Deployed 3.4.0.
+**Blocked / open:** T-0206's "within 10 s" check isn't measured yet. Steps 3–4 (webhook secret, Bitbucket webhook, test commit) are next for T-0405/T-0504. The T-1603 seed script comes after.
+
 ## 2026-12-16 — Claude — M2 bug fix (T-0502, T-0901)
 **Done:** fixed the live PAY-1 failure (QA sign-off not marked stale). Edits and sign-offs are now read from the Jira changelog in order, so a late trigger can no longer fold an after-approval edit into the approved version. A status change ends the quick-save merge window, and saves with an unknown editor are never merged. Added `getChangelog` to the Jira adapter, `lastHistoryId` to the record (types.ts, optional field: the teammate needs to review it), and regression tests for late and on-time triggers. 382 tests pass.
 **Decisions:** when edits came between the stored version and the sign-off in one late batch, they count as after the sign-off, so the tool errs towards "stale".

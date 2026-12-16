@@ -1,19 +1,12 @@
 /**
  * Issue panel UI (UI Kit). M2: version line, sign-offs and risk from the stored record.
- * The full panel (tabs, timeline from real data) comes in M3. Text comes from shared/copy.ts only.
+ * The full panel (tabs, the Timeline component fed by real records) comes in M3 (T-0803). Text comes from shared/copy.ts only.
  */
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Heading, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
+import ForgeReconciler, { Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { copy } from '../../../shared/copy';
 import type { PanelResponse } from '../resolver';
-import { buildTimeline } from '../timeline-model';
-import { SAMPLE_CODE_DRIFT, SAMPLE_REQUIREMENT_DRIFT } from '../timeline-sample';
-import { Timeline } from './Timeline';
-
-// T-0108 spike: sample timelines until the panel draws real records (M3).
-const storyChanged = buildTimeline(SAMPLE_REQUIREMENT_DRIFT);
-const codeChanged = buildTimeline(SAMPLE_CODE_DRIFT);
 
 const when = (iso: string) =>
   iso
@@ -35,7 +28,7 @@ const Status = ({ res }: { res: PanelResponse }) => {
   const s = res.status;
   return (
     <Stack space="space.100">
-      <Text>{copy.panel.versionLine(s.version, when(s.firstSeenAt), s.savesMerged)}</Text>
+      <Text>{copy.panel.versionLine(s.version, when(s.versionAt), s.savesMerged)}</Text>
       {s.staleRoles.length ? (
         <SectionMessage appearance="error" title={copy.panel.staleHeading(s.staleRoles.join(', '))}>
           <Text>{copy.panel.riskLine(s.score, s.band)}</Text>
@@ -67,11 +60,6 @@ const App = () => {
     <Stack space="space.100">
       <Lozenge appearance="new">{copy.appName}</Lozenge>
       {res ? <Status res={res} /> : <Text>{copy.panel.loading}</Text>}
-      <Heading size="small">{copy.timeline.previewHeading}</Heading>
-      <Text>{copy.timeline.previewStoryChanged}</Text>
-      <Timeline model={storyChanged} />
-      <Text>{copy.timeline.previewCodeChanged}</Text>
-      <Timeline model={codeChanged} />
     </Stack>
   );
 };

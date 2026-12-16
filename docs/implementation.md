@@ -264,7 +264,7 @@ Rules: `core/` is written test-first; coverage of `src/core` stays at 90% or mor
 
 ## UI decision
 
-To be filled in by T-0108: UI Kit or Custom UI for the timeline, with the reason.
+**Decision (T-0108, Dec 16): UI Kit.** The spike (`features/issue-panel/ui/Timeline.tsx` + `timeline-model.ts`) drew two lanes with sign-off markers and a red stale run on the live panel using only UI Kit primitives, so Custom UI is not needed. The sample preview was taken off the panel on Dec 16, so test data is never mistaken for real results; the component stays for T-0803, which feeds it real records.
 
 | Option | For | Against |
 | --- | --- | --- |

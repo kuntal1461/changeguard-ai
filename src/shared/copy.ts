@@ -8,8 +8,11 @@ export const copy = {
   panel: {
     loading: 'Checking this issue…',
     unavailable: 'ChangeGuard could not check this issue right now. Try reopening it.',
-    versionLine: (v: number, firstSeen: string, saves: number) =>
-      `Story v${v}, first seen ${firstSeen}${saves > 1 ? ` · last change merged ${saves} quick saves` : ''}`,
+    /** "first seen" only while the story is still its first, unmerged save; otherwise the last save time. */
+    versionLine: (v: number, at: string, saves: number) =>
+      v === 1 && saves <= 1
+        ? `Story v1, first seen ${at}`
+        : `Story v${v}, last changed ${at}${saves > 1 ? ` · ${saves} quick saves merged` : ''}`,
     allCurrent: 'All sign-offs match the current story and code.',
     noSignOffs:
       'No sign-offs yet. ChangeGuard records them when the issue moves to an approval status.',
@@ -27,8 +30,5 @@ export const copy = {
     staleMarker: 'stale',
     minorChange: 'minor',
     changedAfterSignOff: 'changed after sign-off',
-    previewHeading: 'Timeline preview (test data)',
-    previewStoryChanged: 'Example: the story changed after QA approved it',
-    previewCodeChanged: 'Example: the code changed after QA tested it',
   },
 } as const;
