@@ -37,7 +37,11 @@ export function bandFor(score: number, bands: ScoreConfig['bands']): Band {
   return bands.find((b) => score >= b.min)?.band ?? 'Low';
 }
 
-export function scoreRisk(ctx: RiskContext, cfg: ScoreConfig, registry: readonly Rule[] = RULE_REGISTRY): ScoreResult {
+export function scoreRisk(
+  ctx: RiskContext,
+  cfg: ScoreConfig,
+  registry: readonly Rule[] = RULE_REGISTRY,
+): ScoreResult {
   const specs = new Map(cfg.rules.map((r) => [r.id, r]));
   const fired = registry
     .map((rule) => ({ rule, result: rule.evaluate(ctx) }))
@@ -54,7 +58,10 @@ export function scoreRisk(ctx: RiskContext, cfg: ScoreConfig, registry: readonly
       if (!spec) continue;
       const weight = cfg.weights[rule.id] ?? 1;
       if (weight === 0) continue;
-      const base = result.count === undefined ? spec.points : Math.min(spec.points * result.count, spec.max ?? Infinity);
+      const base =
+        result.count === undefined
+          ? spec.points
+          : Math.min(spec.points * result.count, spec.max ?? Infinity);
       hits.push({ id: rule.id, points: Math.round(base * weight), reason: result.reason });
     }
   }

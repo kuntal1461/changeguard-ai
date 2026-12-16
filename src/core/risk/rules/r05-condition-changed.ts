@@ -16,7 +16,11 @@ export const r05: Rule = {
         const word = c.slice(1);
         const kind = EXCEPTION_WORDS.has(word.toLowerCase()) ? 'exception' : 'condition';
         const sentence = sentenceWith(added ? after : before, word) ?? `"${word}"`;
-        parts.push(added ? `New ${kind} added: ${sentence}` : `${kind === 'exception' ? 'Exception' : 'Condition'} removed: ${sentence}`);
+        parts.push(
+          added
+            ? `New ${kind} added: ${sentence}`
+            : `${kind === 'exception' ? 'Exception' : 'Condition'} removed: ${sentence}`,
+        );
       }
     }
     return parts.length ? { reason: parts.join('; ') } : null;

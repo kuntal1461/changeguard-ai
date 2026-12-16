@@ -13,6 +13,8 @@ export const r14: Rule = {
     if (files.length === 0) return null;
     const patterns = ctx.highRiskPaths.filter((p) => files.some((f) => globToRegExp(p).test(f)));
     const shown = patterns.length ? patterns.map(display) : files;
-    return { reason: `Touches high-risk ${shown.length === 1 ? 'path' : 'paths'} ${joinList(shown)}` };
+    return {
+      reason: `Touches high-risk ${shown.length === 1 ? 'path' : 'paths'} ${joinList(shown)}`,
+    };
   },
 };

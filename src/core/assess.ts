@@ -5,6 +5,7 @@
  */
 import { codeDriftFor, CODE_SENSITIVE, type CodeDrift, type PathSettings } from './code/code-drift';
 import { applyDrift, coveredVersion } from './evidence/lifecycle';
+import { buildImpactSet, type ImpactSources } from './impact/impact-set';
 import { classifyAll, type ClassifyConfig } from './requirement/classify';
 import { diffVersions, tokens } from './requirement/diff';
 import type { LinkedTest, RequirementChange, RiskContext } from './risk/context';
@@ -38,6 +39,8 @@ export interface IssueFacts {
   names?: Readonly<Record<string, string>>;
   designDrift?: { reason: string };
   deploymentDrift?: { shas: readonly string[] };
+  /** Linked tests, sub-tasks, children, dependents, pages and PR files for the impact set. */
+  related?: Omit<ImpactSources, 'changedAcIds'>;
 }
 
 export interface AssessResult {
@@ -180,6 +183,11 @@ export function assess(
   };
 
   const scored = scoreRisk(context, cfg.score);
+  const changedAcIds = requirementChanges
+    .filter((c) => c.diff.acId && c.diff.class !== 'cosmetic')
+    .map((c) => c.diff.acId!);
+  const impact =
+    scored.rules.length && facts.related ? buildImpactSet({ ...facts.related, changedAcIds }) : [];
   const drift = new Set<DriftType>();
   for (const e of evidence) if (e.state !== 'superseded' && e.staleCause) drift.add(e.staleCause);
 
@@ -192,7 +200,7 @@ export function assess(
       band: scored.band,
       drift: [...drift],
       rules: scored.rules,
-      impact: [],
+      impact,
       echoes: [...facts.echoes],
       computedAt: now,
     },

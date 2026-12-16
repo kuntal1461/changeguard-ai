@@ -8,7 +8,10 @@ export const r15: Rule = {
     if (ctx.mergedOnOlderVersion.length === 0) return null;
     return {
       reason: ctx.mergedOnOlderVersion
-        .map((m) => `PR #${m.pr} was merged while the requirement was at v${m.version}; it is now v${ctx.currentVersion}`)
+        .map(
+          (m) =>
+            `PR #${m.pr} was merged while the requirement was at v${m.version}; it is now v${ctx.currentVersion}`,
+        )
         .join('; '),
     };
   },

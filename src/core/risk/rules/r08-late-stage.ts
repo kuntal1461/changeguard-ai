@@ -5,5 +5,7 @@ export const r08: Rule = {
   id: 'R8',
   category: 'context',
   evaluate: (ctx) =>
-    ctx.lateStageStatuses.includes(ctx.status.toLowerCase()) ? { reason: `Issue is in ${ctx.status}` } : null,
+    ctx.lateStageStatuses.includes(ctx.status.toLowerCase())
+      ? { reason: `Issue is in ${ctx.status}` }
+      : null,
 };

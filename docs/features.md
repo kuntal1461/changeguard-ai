@@ -99,7 +99,7 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 
 ## F07 — Impact set and echoes (FR-13, FR-14)
 
-- [ ] **T-0701** `M1` `core/impact/impact-set.ts` (pure part): from issue links, sub-tasks, children, Confluence remote links and PR files, build the impact set with suggested actions; tests that cover a changed AC item come first. — *Done when:* the PAY-102 fixture gives the impact set listed in the PRD.
+- [x] **T-0701** `M1` `core/impact/impact-set.ts` (pure part): from issue links, sub-tasks, children, Confluence remote links and PR files, build the impact set with suggested actions; tests that cover a changed AC item come first. — *Done when:* the PAY-102 fixture gives the impact set listed in the PRD. *(Done Dec 16: `core/impact/impact-set.ts`; wired into `assess` (impact only when a rule fired); golden test checks 3 tests, 1 sub-task, 1 dependent, 1 page, 2 files.)*
 - [ ] **T-0702** `M4` Step 8 / R15: files of PRs merged against an older requirement version join the impact set as "Review". — *Needs:* T-0701, T-0502
 - [ ] **T-0703** `M4` `core/impact/echo-values.ts` + `adapters/confluence/cql.ts` + `features/tracking/echo-worker.ts`: extract removed values, search both number forms with JQL `text ~` and with CQL, exclude the issue itself, cap at 10, run once per version through an async event queue, store the matched line. — *Done when:* on the demo site, PAY-102 v3 finds PAY-130 and the "Payment limits spec" page.
 - [ ] **T-0704** `M4` ⚑ Check whether JQL text search matches "1,00,000" or only "100000", and adjust the queries. — *Done when:* the answer is in requirements.md and the echo queries follow it.

@@ -9,6 +9,8 @@ export const r12: Rule = {
     const dev = ctx.evidence
       .filter((e) => e.kind === 'dev-start' && e.version < ctx.currentVersion)
       .sort((a, b) => b.version - a.version)[0];
-    return material && dev ? { reason: `Development started on v${dev.version}; the developer is notified` } : null;
+    return material && dev
+      ? { reason: `Development started on v${dev.version}; the developer is notified` }
+      : null;
   },
 };

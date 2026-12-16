@@ -9,7 +9,10 @@ export const r09: Rule = {
     const open = ctx.fixVersions.filter((v) => !v.released).map((v) => v.name);
     if (open.length === 0) return null;
     return {
-      reason: open.length === 1 ? `Fix version ${open[0]} is unreleased` : `Fix versions ${joinList(open)} are unreleased`,
+      reason:
+        open.length === 1
+          ? `Fix version ${open[0]} is unreleased`
+          : `Fix versions ${joinList(open)} are unreleased`,
     };
   },
 };

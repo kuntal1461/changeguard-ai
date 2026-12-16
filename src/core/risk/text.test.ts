@@ -19,10 +19,14 @@ describe('plural', () => {
 
 describe('sentenceWith', () => {
   it('finds the sentence with the word, starting lower-case and without its stop', () => {
-    expect(sentenceWith('Max is ₹50,000. Premium customers are exempt.', 'exempt')).toBe('premium customers are exempt');
+    expect(sentenceWith('Max is ₹50,000. Premium customers are exempt.', 'exempt')).toBe(
+      'premium customers are exempt',
+    );
   });
   it('does not split at a decimal point', () => {
-    expect(sentenceWith('Fee is 2.5% unless waived. Other.', 'unless')).toBe('fee is 2.5% unless waived');
+    expect(sentenceWith('Fee is 2.5% unless waived. Other.', 'unless')).toBe(
+      'fee is 2.5% unless waived',
+    );
   });
   it('matches phrases and whole words only', () => {
     expect(sentenceWith('Has at  least 8 chars', 'at least')).toBe('has at  least 8 chars');
@@ -32,7 +36,9 @@ describe('sentenceWith', () => {
 
 describe('subjectBefore', () => {
   it('takes the words before the number and drops "is" and the currency', () => {
-    expect(subjectBefore('Maximum transaction amount is ₹1,00,000.', '1,00,000')).toBe('Maximum transaction amount');
+    expect(subjectBefore('Maximum transaction amount is ₹1,00,000.', '1,00,000')).toBe(
+      'Maximum transaction amount',
+    );
   });
   it('starts at the sentence, not at a decimal point', () => {
     expect(subjectBefore('Intro 2.5 here. The daily cap is INR 500', '500')).toBe('The daily cap');

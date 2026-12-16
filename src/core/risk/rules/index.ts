@@ -21,5 +21,21 @@ import type { Rule } from './rule';
 export type { Rule, RuleCategory, RuleResult } from './rule';
 
 export const RULE_REGISTRY: readonly Rule[] = [
-  r01, r02, r03, r04, r05, r06, r07, r08, r09, r10, r11, r12, r13, r14, r15, r16, r17,
+  r01,
+  r02,
+  r03,
+  r04,
+  r05,
+  r06,
+  r07,
+  r08,
+  r09,
+  r10,
+  r11,
+  r12,
+  r13,
+  r14,
+  r15,
+  r16,
+  r17,
 ];

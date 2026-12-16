@@ -35,7 +35,10 @@ const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The sentence containing `word` (whole word, any case), starting lower-case: "premium customers are exempt". */
 export function sentenceWith(text: string, word: string): string | undefined {
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, 'iu');
+  const re = new RegExp(
+    `(?<![\\p{L}\\p{N}])${word.replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`,
+    'iu',
+  );
   const m = re.exec(text);
   return m ? lowerFirst(sentenceAt(text, m.index)) : undefined;
 }
@@ -47,9 +50,13 @@ export function subjectBefore(text: string, raw: string): string | undefined {
   const index = text.indexOf(raw);
   if (index < 0) return undefined;
   let subject = text.slice(sentenceStart(text, index), index).trim();
-  for (let prev = ''; prev !== subject; ) {
+  for (let prev = ''; prev !== subject;) {
     prev = subject;
-    subject = subject.replace(/[₹$€£¥]$/u, '').trim().replace(FILLER, '').trim();
+    subject = subject
+      .replace(/[₹$€£¥]$/u, '')
+      .trim()
+      .replace(FILLER, '')
+      .trim();
   }
   return subject ? upperFirst(subject) : undefined;
 }

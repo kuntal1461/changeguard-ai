@@ -9,6 +9,8 @@ export const r10: Rule = {
     if (!w || w.before === 0) return null;
     const growth = (w.after - w.before) / w.before;
     if (growth <= ctx.scopeGrowthRatio || w.after - w.before < ctx.scopeGrowthMinWords) return null;
-    return { reason: `Requirement text grew by ${Math.round(growth * 100)}% (from ${w.before} to ${w.after} words)` };
+    return {
+      reason: `Requirement text grew by ${Math.round(growth * 100)}% (from ${w.before} to ${w.after} words)`,
+    };
   },
 };

@@ -3,7 +3,12 @@ import type { RiskContext } from '../context';
 import type { Evidence, EvidenceKind } from '../../types';
 import type { Rule } from './rule';
 
-const LABEL: Partial<Record<EvidenceKind, string>> = { qa: 'QA', product: 'Product', pr: 'Tech', uat: 'UAT' };
+const LABEL: Partial<Record<EvidenceKind, string>> = {
+  qa: 'QA',
+  product: 'Product',
+  pr: 'Tech',
+  uat: 'UAT',
+};
 
 function reasonFor(e: Evidence, ctx: RiskContext): string {
   const label = LABEL[e.kind] ?? e.kind;
@@ -24,7 +29,10 @@ export function approvalRule(id: string, kinds: readonly EvidenceKind[]): Rule {
     category: 'drift',
     evaluate(ctx) {
       const stale = ctx.evidence.filter(
-        (e) => kinds.includes(e.kind) && e.state === 'stale' && (e.staleCause === 'requirement' || e.staleCause === 'code'),
+        (e) =>
+          kinds.includes(e.kind) &&
+          e.state === 'stale' &&
+          (e.staleCause === 'requirement' || e.staleCause === 'code'),
       );
       return stale.length ? { reason: stale.map((e) => reasonFor(e, ctx)).join('; ') } : null;
     },

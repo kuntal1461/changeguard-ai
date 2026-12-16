@@ -81,6 +81,13 @@ describe('golden: worked example A (PAY-102, requirement drift)', () => {
       linkedTests: PAY_102.linkedTests.map((key) => ({ key })),
       echoes: [...PAY_102.echoes],
       names: { 'qa-account': 'the QA lead' },
+      related: {
+        tests: PAY_102.linkedTests.map((key) => ({ key })),
+        subtasks: PAY_102.subtasks.map((key) => ({ key })),
+        dependents: PAY_102.dependents.map((key) => ({ key })),
+        pages: [{ pageId: '9001', title: PAY_102.confluencePages[0]! }],
+        prs: [{ id: PAY_102.pr41.id, files: [...PAY_102.pr41.files] }],
+      },
     },
     { ...DEFAULT_ASSESS_CONFIG, highRiskPaths: [...PAY_102.highRiskPaths] },
     NOW,
@@ -93,6 +100,21 @@ describe('golden: worked example A (PAY-102, requirement drift)', () => {
 
   it('fires exactly the PRD rules, in order, with the same points and reasons', () => {
     expect(out.assessment.rules).toEqual(PAY_102.expected.rules);
+  });
+
+  it('lists the PRD impact set: 3 tests, 1 sub-task, 1 dependent, 1 page, 2 files', () => {
+    const count = (kind: string, action: string) =>
+      out.assessment.impact.filter((i) => i.kind === kind && i.action === action).length;
+    expect([
+      count('test', 'Retest'),
+      count('subtask', 'Review'),
+      count('dependent', 'Check'),
+      count('page', 'Update'),
+      count('file', 'Review'),
+    ]).toEqual([3, 1, 1, 1, 2]);
+    expect(out.assessment.impact.filter((i) => i.kind === 'file').map((i) => i.path)).toEqual([
+      ...PAY_102.pr41.files,
+    ]);
   });
 
   it('marks the QA approval stale because of the requirement, since v3', () => {
@@ -158,9 +180,20 @@ describe('golden: harmless changes stay quiet', () => {
   it('a typo fix after QA leaves the evidence valid and the score 0', () => {
     const r = recordA();
     const summary = 'Implement payment transaction limit';
-    r.versions[1] = { ...r.versions[1]!, fields: { summary, description: 'Maximum transaction amuont is ₹1,00,000.' } };
-    r.versions[2] = { ...r.versions[2]!, fields: { summary, description: 'Maximum transaction amount is ₹1,00,000.' } };
-    const out = assess(r, { status: 'QA Approved', fixVersions: [], linkedTests: [], echoes: [] }, DEFAULT_ASSESS_CONFIG, NOW);
+    r.versions[1] = {
+      ...r.versions[1]!,
+      fields: { summary, description: 'Maximum transaction amuont is ₹1,00,000.' },
+    };
+    r.versions[2] = {
+      ...r.versions[2]!,
+      fields: { summary, description: 'Maximum transaction amount is ₹1,00,000.' },
+    };
+    const out = assess(
+      r,
+      { status: 'QA Approved', fixVersions: [], linkedTests: [], echoes: [] },
+      DEFAULT_ASSESS_CONFIG,
+      NOW,
+    );
     expect(out.evidence.find((e) => e.kind === 'qa')!.state).toBe('valid');
     expect(out.assessment.score).toBe(0);
   });

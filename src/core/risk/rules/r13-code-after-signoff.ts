@@ -14,7 +14,10 @@ export const r13: Rule = {
     const roles = [...new Set(hits.map((d) => ROLE[d.evidence.kind] ?? d.evidence.kind))];
     const files = new Set(hits.flatMap((d) => d.drift.files));
     const unknown = hits.some((d) => d.drift.unknownFiles);
-    const detail = unknown && files.size === 0 ? 'files unknown' : plural(files.size, 'file') + (unknown ? ' plus unknown files' : '');
+    const detail =
+      unknown && files.size === 0
+        ? 'files unknown'
+        : plural(files.size, 'file') + (unknown ? ' plus unknown files' : '');
     return { reason: `Material code change after ${joinList(roles)} sign-off (${detail})` };
   },
 };
