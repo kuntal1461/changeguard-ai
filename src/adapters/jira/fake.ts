@@ -3,6 +3,8 @@ import type { IssueHistory } from '../../core/evidence/history';
 import type { IssuePropertySummary } from '../../core/types';
 import type { CommentPart, JiraCommentsPort } from './comments';
 import type { FieldInfo, IssueData, JiraIssuesPort } from './issues';
+import type { JiraSearchPort, SearchHit } from './search';
+import type { JiraTasksPort } from './tasks';
 
 export class FakeJira implements JiraIssuesPort {
   readonly issues = new Map<string, IssueData>();
@@ -53,5 +55,39 @@ export class FakeJiraComments implements JiraCommentsPort {
   async addComment(idOrKey: string, paragraphs: CommentPart[][]): Promise<{ id: string }> {
     this.comments.push({ issue: idOrKey, paragraphs: structuredClone(paragraphs) });
     return { id: String(this.comments.length) };
+  }
+}
+
+/** In-memory JiraSearchPort: returns `hits` and remembers the JQL it was asked. */
+export class FakeJiraSearch implements JiraSearchPort {
+  readonly queries: string[] = [];
+  constructor(public hits: SearchHit[] = []) {}
+
+  async search(jql: string, max: number): Promise<SearchHit[]> {
+    this.queries.push(jql);
+    return structuredClone(this.hits.slice(0, max));
+  }
+}
+
+/** In-memory JiraTasksPort: tasks get keys PAY-900, PAY-901 … */
+export class FakeJiraTasks implements JiraTasksPort {
+  readonly tasks: Array<{ key: string; projectKey: string; summary: string; text: string }> = [];
+  readonly links: Array<[string, string]> = [];
+  /** Fail when creating the task with this summary fragment (tests partial failure). */
+  failOn?: string;
+  private next = 900;
+
+  async createTask(projectKey: string, summary: string, paragraphs: CommentPart[][]) {
+    if (this.failOn && summary.includes(this.failOn)) throw new Error('Jira 400');
+    const key = `${projectKey}-${this.next++}`;
+    const text = paragraphs
+      .map((p) => p.map((x) => ('text' in x ? x.text : `@${x.mention}`)).join(''))
+      .join('\n');
+    this.tasks.push({ key, projectKey, summary, text });
+    return { key };
+  }
+
+  async relate(fromKey: string, toKey: string): Promise<void> {
+    this.links.push([fromKey, toKey]);
   }
 }

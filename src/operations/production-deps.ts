@@ -4,13 +4,18 @@ import { jiraAs, type Who } from '../adapters/jira/client';
 import { createJiraComments } from '../adapters/jira/comments';
 import { createJiraIssues } from '../adapters/jira/issues';
 import { createProjectPermissions } from '../adapters/jira/permissions';
+import { createJiraSearch } from '../adapters/jira/search';
+import { createJiraTasks } from '../adapters/jira/tasks';
 import { createIssueVisibility } from '../adapters/jira/visibility';
 import { createConfigStore } from '../adapters/storage/config';
 import { forgeKvs } from '../adapters/storage/kv';
 import { createNotificationLog } from '../adapters/storage/notifications';
 import { createRecordStore } from '../adapters/storage/records';
+import { createRemediationLog } from '../adapters/storage/remediations';
 import type { TrackingDeps } from './deps';
+import type { RemediationDeps } from './create-remediation-tasks';
 import type { ChangeImpactDeps } from './get-change-impact';
+import type { StaleListDeps } from './list-stale-approvals';
 import type { SettingsDeps } from './update-project-settings';
 import type { NotifyDeps } from './notify-approvers';
 
@@ -47,5 +52,29 @@ export function notifyDeps(): NotifyDeps {
     ...productionDeps('user'),
     comments: createJiraComments(jiraAs('user')),
     notifications: createNotificationLog(forgeKvs),
+  };
+}
+
+/** Rovo actions and MCP tools: every Jira call as the user who asked (asUser). */
+export function agentDeps(): ChangeImpactDeps {
+  return panelDeps();
+}
+
+/** "Which approvals are stale in PAY?": the JQL search runs as the user. */
+export function staleListDeps(): StaleListDeps {
+  return {
+    search: createJiraSearch(jiraAs('user')),
+    records: createRecordStore(forgeKvs),
+    log: (message) => console.log(message),
+  };
+}
+
+/** "Create the retest tasks": tasks, links and the comment are written as the user. */
+export function remediationDeps(): RemediationDeps {
+  return {
+    ...notifyDeps(),
+    visibility: createIssueVisibility(jiraAs('user')),
+    tasks: createJiraTasks(jiraAs('user')),
+    remediations: createRemediationLog(forgeKvs),
   };
 }

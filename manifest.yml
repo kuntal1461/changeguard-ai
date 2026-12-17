@@ -79,6 +79,169 @@ modules:
           type: string
           searchAlias: changeguardBand
 
+  # Rovo agent (T-1403) and its eight actions (T-1402). Handlers: src/features/agents/rovo-actions.ts,
+  # all as the user (asUser). Only create-remediation-tasks writes, after the user confirms.
+  rovo:agent:
+    - key: changeguard-agent
+      name: ChangeGuard
+      description: Tells you which approvals went stale after the requirement or the code changed, and what to retest.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - Which approved stories in PAY changed after sign-off, in the requirement or the code?
+        - Is release 2.4 ready? What is still stale?
+        - What changed in PAY-102 since QA approved it, and where is the old limit still used?
+        - Which commits landed on PAY-118 after QA signed off?
+        - Draft updated test cases for PAY-102.
+        - Create the retest tasks for PAY-102.
+      followUpPrompt: Suggest the next step, such as retesting the listed tests, asking approvers to re-approve, or checking the release.
+      actions:
+        - get-change-impact
+        - list-stale-approvals
+        - get-requirement-history
+        - get-code-activity
+        - get-retest-plan
+        - find-echoes
+        - draft-test-updates
+        - create-remediation-tasks
+
+  action:
+    - key: get-change-impact
+      name: Get change impact
+      function: rovoImpact
+      actionVerb: GET
+      description: >-
+        For one Jira issue: whether each sign-off is current or stale, the version and code it covered, what changed since (text, commits), the risk score and rules, and what to retest. Use for "what changed in PAY-102 since QA approved?"
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-102.
+    - key: list-stale-approvals
+      name: List stale approvals
+      function: rovoStale
+      actionVerb: GET
+      description: >-
+        Issues in a Jira project whose sign-offs went stale after the requirement or code changed, sorted by risk, with readiness per unreleased fix version. Use for "what is stale in PAY?" or "is release 2.4 ready?"
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        fixVersion:
+          title: Fix version
+          type: string
+          required: false
+          description: Only issues in this release, for example 2.4.
+        band:
+          title: Risk band
+          type: string
+          required: false
+          description: Only this band - Low, Medium, High or Critical.
+        driftType:
+          title: Drift type
+          type: string
+          required: false
+          description: Only sign-offs made stale by this - requirement, code or design.
+    - key: get-requirement-history
+      name: Get requirement history
+      function: rovoHistory
+      actionVerb: GET
+      description: >-
+        Every version (v1, v2, v3 ...) of a Jira issue's requirement with what changed, the editor's reason and who signed off each, plus the before and after text since each stale sign-off. Use for "when did the limit change?"
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-102.
+    - key: get-code-activity
+      name: Get code activity
+      function: rovoCode
+      actionVerb: GET
+      description: >-
+        The pull requests and commits linked to a Jira issue, the code each sign-off covered, and which commits landed after a sign-off, marked material or minor (tests and docs only). Use for "which commits landed on PAY-118 after QA signed off?".
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-102.
+    - key: get-retest-plan
+      name: Get retest plan
+      function: rovoRetest
+      actionVerb: GET
+      description: >-
+        The ordered list of tests to retest and items to check for a Jira issue after its requirement or code changed, narrowed to the changed acceptance criteria, each with a reason and the commit to retest on. Use for "what should QA retest on PAY-102?".
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-102.
+    - key: find-echoes
+      name: Find echoes
+      function: rovoEchoes
+      actionVerb: GET
+      description: >-
+        Other Jira issues and Confluence pages that still mention a value the issue removed, such as an old limit. Use for "where does the old limit still appear?".
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-102.
+    - key: draft-test-updates
+      name: Draft test updates
+      function: rovoDraftTests
+      actionVerb: GET
+      description: >-
+        The acceptance criteria and description text that changed since the stale sign-off, before and after, with the linked tests that cover them, so you can write Given/When/Then test drafts. Creates nothing. Use for "draft updated test cases for PAY-102".
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-102.
+    - key: create-remediation-tasks
+      name: Create remediation tasks
+      function: rovoRemediate
+      actionVerb: CREATE
+      description: >-
+        Creates one Jira Task per test to retest, linked to the issue and the test, and a comment asking stale approvers to re-approve. Call with confirmed false first, show the list, and set confirmed true only after the user agrees.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-102.
+        confirmed:
+          title: User confirmed
+          type: boolean
+          required: true
+          description: True only after the user said yes to creating the listed tasks in this conversation. False returns the list without creating anything.
+        notifyApprovers:
+          title: Ask approvers to re-approve
+          type: boolean
+          required: false
+          description: Also add a comment mentioning the stale approvers. Defaults to true.
+
+  # The same eight actions as MCP tools (T-1404). Off by default per site: an admin enables them in
+  # Atlassian Administration > Apps > Connected apps. Endpoint: https://mcp.atlassian.com/forge/<appId>.
+  rovo:mcp:
+    - key: changeguard-mcp
+      name: ChangeGuard
+      tools:
+        - get-change-impact
+        - list-stale-approvals
+        - get-requirement-history
+        - get-code-activity
+        - get-retest-plan
+        - find-echoes
+        - draft-test-updates
+        - create-remediation-tasks
+
   function:
     - key: panelResolver
       handler: index.panelResolver # src/features/issue-panel/resolver.ts
@@ -90,6 +253,22 @@ modules:
       handler: index.glanceResolver # src/features/glance/resolver.ts
     - key: settingsResolver
       handler: index.settingsResolver # src/features/project-settings/resolver.ts
+    - key: rovoImpact
+      handler: index.getChangeImpactAction # src/features/agents/rovo-actions.ts
+    - key: rovoStale
+      handler: index.listStaleApprovalsAction # src/features/agents/rovo-actions.ts
+    - key: rovoHistory
+      handler: index.getRequirementHistoryAction # src/features/agents/rovo-actions.ts
+    - key: rovoCode
+      handler: index.getCodeActivityAction # src/features/agents/rovo-actions.ts
+    - key: rovoRetest
+      handler: index.getRetestPlanAction # src/features/agents/rovo-actions.ts
+    - key: rovoEchoes
+      handler: index.findEchoesAction # src/features/agents/rovo-actions.ts
+    - key: rovoDraftTests
+      handler: index.draftTestUpdatesAction # src/features/agents/rovo-actions.ts
+    - key: rovoRemediate
+      handler: index.createRemediationTasksAction # src/features/agents/rovo-actions.ts
 
 resources:
   - key: panel
@@ -98,10 +277,18 @@ resources:
     path: src/features/glance/ui/index.tsx
   - key: settings
     path: src/features/project-settings/ui/index.tsx
+  - key: agent-prompt
+    path: src/features/agents/prompt
 
 app:
   runtime:
     name: nodejs22.x
+  # TODO before Jan 5, 2027 (rovo:mcp needs it): Forge CLI 14.2 rejects `app.rovo`; after
+  # `npm install -g @forge/cli@latest`, uncomment:
+  # rovo:
+  #   tag: cguard
+  #   description: Flags Jira approvals that went stale after the requirement or code changed
+  #   keywords: [stale-approvals, retest, release]
   id: ari:cloud:ecosystem::app/d5a087ef-39a4-4d75-b5e1-090700284c88
 
 permissions:

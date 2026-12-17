@@ -241,6 +241,61 @@ export const copy = {
       'target-status': 'Enter the status name the gate protects (under 100 characters).',
     } as Record<string, string>,
   },
+  /** Reasons and notes in Rovo / MCP answers (T-1401). The agent quotes them. */
+  agent: {
+    retest: {
+      coversChanged: (criteria: readonly string[], version: number) =>
+        `Covers ${joinList(criteria)}, which changed by v${version}.`,
+      requirementChanged: (roles: readonly string[], from: number, to: number) =>
+        `Linked test; the story changed from v${from} to v${to} after ${joinList(roles)} approved.`,
+      codeChanged: (commits: readonly string[]) =>
+        `Linked test; new code landed after sign-off (${someOf(commits)}).`,
+      linked: 'Linked test of this story.',
+      notNeeded: (criteria: readonly string[]) =>
+        `Covers only ${joinList(criteria)}, which did not change.`,
+      subtask: 'Sub-task: check it still matches the story.',
+      child: 'Child issue: check it still matches the story.',
+      dependent: 'Depends on this story: check it still works with the change.',
+      page: 'Linked page: update it to match the story.',
+      file: (pr?: number) =>
+        pr === undefined
+          ? 'Linked code: review it against the current story.'
+          : `Changed in PR #${pr}: review it against the current story.`,
+      design: 'Linked design: check it still matches the story.',
+    },
+    draft: {
+      instructions:
+        'Write one Given/When/Then test case for each changed criterion, using the new wording. Name the criterion id and the linked test it updates. Do not create anything until the user asks.',
+      nothingChanged: 'No acceptance criterion or description changed since the last sign-off.',
+    },
+    remediation: {
+      confirmFirst:
+        'Nothing was created. Show the user the tasks listed in wouldCreate and ask them to confirm, then call this action again with confirmed set to true.',
+      nothingStale: 'No sign-off on this issue is stale, so no retest tasks are needed.',
+      noTests: 'No linked tests to retest. Approvers can still be asked to re-approve.',
+    },
+    errors: {
+      issueKey: 'Give a Jira issue key such as PAY-102.',
+      projectKey: 'Give a Jira project key such as PAY.',
+      band: 'Band must be Low, Medium, High or Critical.',
+      driftType: 'Drift type must be requirement, code or design.',
+      fixVersion: 'The fix version name must be under 100 characters.',
+      notFound: (key: string) =>
+        `ChangeGuard could not read ${key}. Check the key and that you can open it.`,
+      failed: 'ChangeGuard could not finish this request. Try again.',
+      noUser: 'ChangeGuard needs a signed-in user for this action.',
+    },
+  },
+  /** Retest tasks created by "Create retest tasks" (FR-19). Written to Jira as the user. */
+  remediationTask: {
+    summary: (testKey: string, storyKey: string, version: number) =>
+      `Retest ${testKey} for ${storyKey} v${version}`,
+    body: (testKey: string, storyKey: string, reason: string) =>
+      `ChangeGuard: ${storyKey} changed after sign-off. Retest ${testKey}. ${reason}`,
+    closing: 'When the retest passes, re-approve the story in the ChangeGuard panel.',
+    audit: (keys: readonly string[], version: number) =>
+      `Created retest tasks ${joinList(keys)} for v${version}`,
+  },
   timeline: {
     storyLane: 'Story',
     signOffLane: 'Sign-offs',
