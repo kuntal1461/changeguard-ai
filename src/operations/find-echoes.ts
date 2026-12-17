@@ -1,6 +1,8 @@
 /**
  * findEchoes (FR-14, FR-30): issues and pages that still mention a value the story removed,
  * such as the old limit "1,00,000". Linked issues the user cannot see are left out.
+ * The echoes are found by the echo worker (operations/scan-echoes.ts, as the app, once per
+ * version) and stored on the assessment; this only reads them, as the user.
  */
 import type { IssueRecord } from '../core/types';
 import { diffsAfter, issueRef, latestVersion, oldestStaleVersion } from './citations';

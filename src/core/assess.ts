@@ -145,14 +145,22 @@ export function assess(
   const baseVersion = versions.find((v) => v.v === from);
 
   // 3. PRs merged while an older requirement version was current, now materially changed (R15).
-  const mergedOnOlderVersion = record.code.events
+  //    Their files join the impact set as "Review" (Step 8, T-0702). One entry per PR.
+  const mergedPrs = new Set<number>();
+  const builtOnOlder = record.code.events
     .filter((ev) => ev.type === 'pr-merged' && ev.prId !== undefined)
-    .map((ev) => ({ pr: ev.prId!, version: versionAt(versions, ev.at) }))
+    .map((ev) => ({
+      pr: ev.prId!,
+      version: versionAt(versions, ev.at),
+      ...(ev.files ? { files: ev.files } : {}),
+    }))
     .filter(
       (m) =>
         m.version < currentV &&
         changesSince(versions, m.version, cfg.classify).some((c) => c.diff.class === 'material'),
-    );
+    )
+    .filter((m) => !mergedPrs.has(m.pr) && Boolean(mergedPrs.add(m.pr)));
+  const mergedOnOlderVersion = builtOnOlder.map(({ pr, version }) => ({ pr, version }));
 
   // Recompute code drift against the updated evidence (dismissals) for the context.
   const codeDrift = drifts.map(({ evidence: e }) => {
@@ -186,8 +194,13 @@ export function assess(
   const changedAcIds = requirementChanges
     .filter((c) => c.diff.acId && c.diff.class !== 'cosmetic')
     .map((c) => c.diff.acId!);
-  const impact =
-    scored.rules.length && facts.related ? buildImpactSet({ ...facts.related, changedAcIds }) : [];
+  const impact = scored.rules.length
+    ? buildImpactSet({
+        ...(facts.related ?? {}),
+        changedAcIds,
+        mergedOnOlderVersion: builtOnOlder,
+      })
+    : [];
   const drift = new Set<DriftType>();
   for (const e of evidence) if (e.state !== 'superseded' && e.staleCause) drift.add(e.staleCause);
 

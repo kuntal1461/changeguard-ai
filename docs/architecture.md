@@ -143,6 +143,7 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
 | `gateoverride:{projectKey}:{issueId}` | Release gate override: `{ by, at, reason, version, signOffIds }`. Covers that story version and those stale sign-offs only | Project page, project admins only (`operations/override-release-gate.ts`) |
 | `notified:{issueId}` | Last 20 "Notify QA" keys (requirement version plus code state), so one comment is written per requirement version + code state | Panel "Notify" / "Request re-approval" action, severity policy comment (shared, so the same drift never gets two comments) |
 | `remediation:{issueId}` | Last 20 requirement version + code states, each with test key → retest task key created for it | Panel "Create retest tasks" and the Rovo `create-remediation-tasks` action (`operations/create-remediation-tasks.ts`) |
+| `echoscan:{issueId}` | Last echo search: `{ signature, state: "queued" \| "done", at }`, where the signature is the requirement version plus the removed values (`v3:1,00,000`), so echo search runs once per version. A search left `queued` (or partial) for 15 minutes is queued again by the next trigger | Issue trigger / code webhook (`operations/refresh-issue.ts`), echo worker (`operations/scan-echoes.ts`) |
 | `feedback:{projectKey}` | Last 50 "Not relevant here" entries: `{ id, rule, from, to, by, at, issueId, issueKey, undone? }` | Panel rule feedback and its undo (`operations/rule-feedback.ts`) |
 
 **Issue record**
@@ -240,6 +241,12 @@ Priority and label changes are recorded but never make evidence stale.
 
 **Step 5: find echoes.** For each removed number or condition phrase, search issues in the same project (JQL `text ~`, in both grouped and ungrouped number forms) and linked or same-space Confluence pages (CQL). Matches on the issue itself are excluded, and the list is capped at 10.
 
+*Implemented (T-0703, T-0704):*
+- *Values* (`core/impact/echo-values.ts`, pure): taken from the material changes the engine explains (since the oldest live sign-off; with no sign-off, the latest version's own diff). Removed numbers of three digits or more, searched in every form: as written, ungrouped and both groupings (`1,00,000`, `100000`, `100,000`). Removed condition words with up to three following words (`except on public holidays`) when that phrase is gone from the new text; `not` is skipped (a Jira stop word). At most 5 values per version.
+- *Queue:* `refreshIssue` on a background path (issue trigger, code webhook; `deps.echoes`) computes the values; when version + values differ from `echoscan:{issueId}` it pushes one job to the `echo-scan` Forge async-event queue (`adapters/queue/echo-queue.ts`). The `echo-consumer` module runs `features/tracking/echo-worker.ts` → `operations/scan-echoes.ts` (60 s function timeout, 20 s search budget). A queue failure is logged and never fails the trigger.
+- *Search, as the app:* per value, one enhanced JQL search (`POST /rest/api/3/search/jql`, `read:jira-work`, `adapters/jira/text-search.ts`): `project = "PAY" AND issuekey != "PAY-102" AND (text ~ "\"1,00,000\"" OR text ~ "\"100000\"" OR text ~ "\"100,000\"")`, 20 hits, with summary, description and the AC field. Confluence (`adapters/confluence/cql.ts`, `type = page AND (text ~ "\"1,00,000\"" OR …)`) is built but **off** (`ECHO_SEARCH_CONFLUENCE` in `shared/config/defaults.ts`) until the manifest has a Confluence search scope; while off it finds nothing and makes no call.
+- *Check and store:* a hit is kept only when its text really still holds the value (`matchedLine`: whole numbers compared by value, phrases on word boundaries), which also removes Jira's loose or stemmed matches; the line is stored (≤ 200 characters). The issue itself is excluded, one echo per issue or page, capped at 10, stored on `assessment.echoes` through `refreshIssue(…, { echoes })`, which re-scores (R11). The job is skipped when a newer version exists or the values changed. Later assessments keep an echo only while its value is still removed (`keepCurrentEchoes`), so a re-approval on the new version clears them. Readers (panel, Rovo `findEchoes`, MCP) only read stored echoes and drop issues the user cannot see.
+
 ### Code side
 
 **Step 6: link.** A commit, branch or PR belongs to the issue when the issue key appears in the branch name, commit message or PR title. This is the convention Jira's development integration already uses.
@@ -252,7 +259,7 @@ Priority and label changes are recorded but never make evidence stale.
 
 A merge of a PR whose head commit equals the code baseline that QA approved is *not* drift: QA tested exactly that code.
 
-**Step 8: implementation built against an older requirement.** If a PR linked to the issue was merged while the requirement was at version N, and the requirement is now material-changed beyond N, the files of that PR join the impact set as "Review", and R15 fires.
+**Step 8: implementation built against an older requirement.** If a PR linked to the issue was merged while the requirement was at version N, and the requirement is now material-changed beyond N, the files of that PR join the impact set as "Review", and R15 fires. *(Implemented, T-0702: `core/assess.ts` finds `pr-merged` events, takes the version current at the merge time, keeps one entry per PR, and passes them to `buildImpactSet` as `mergedOnOlderVersion`. Their files (the PR's stored list, plus the merge event's files) come first among the file items, action "Review"; they are listed even when no other links were read.)*
 
 ### Scoring
 

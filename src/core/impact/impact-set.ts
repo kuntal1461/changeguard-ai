@@ -1,7 +1,8 @@
 /**
  * Impact set (FR-13, pure part): what may need work after a change — linked tests (retest),
  * sub-tasks and child issues (review), dependent issues (check), linked Confluence pages
- * (update) and the files of linked PRs (review). Tests covering a changed AC item come first.
+ * (update) and the files of linked PRs (review). Tests covering a changed AC item come first;
+ * files of PRs merged on an older requirement version come first among files (Step 8, R15).
  * Adapters gather the links; this only orders, de-duplicates and assigns actions. Pure.
  */
 import type { ImpactItem } from '../types';
@@ -20,6 +21,12 @@ export interface ImpactSources {
   /** Linked PRs (not declined) with their file lists, when known. */
   prs?: ReadonlyArray<{ id: number; files?: readonly string[] }>;
   changedAcIds?: readonly string[];
+  /**
+   * PRs merged while an older requirement version was current, now materially changed
+   * (Step 8 / R15). Their files come first among files; `files` here are from the merge
+   * event, used when the PR's own file list is not known.
+   */
+  mergedOnOlderVersion?: ReadonlyArray<{ pr: number; version: number; files?: readonly string[] }>;
 }
 
 const withTitle = (title?: string) => (title ? { title } : {});
@@ -52,7 +59,12 @@ export function buildImpactSet(src: ImpactSources): ImpactItem[] {
     items.push({ kind: 'page', pageId: p.pageId, title: p.title, action: 'Update' });
 
   const seenFiles = new Set<string>();
-  for (const pr of src.prs ?? []) {
+  const prFiles = new Map((src.prs ?? []).map((p) => [p.id, p.files]));
+  const builtOnOlder = (src.mergedOnOlderVersion ?? []).map((m) => ({
+    id: m.pr,
+    files: [...(prFiles.get(m.pr) ?? []), ...(m.files ?? [])],
+  }));
+  for (const pr of [...builtOnOlder, ...(src.prs ?? [])]) {
     for (const path of pr.files ?? []) {
       if (seenFiles.has(path)) continue;
       seenFiles.add(path);

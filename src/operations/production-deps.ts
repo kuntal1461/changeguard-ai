@@ -1,10 +1,14 @@
 /** Real dependencies for Forge functions. `app` only in triggers, webhooks and the validator. */
 import { randomUUID } from 'node:crypto';
+import { createConfluenceSearch, disabledConfluenceSearch } from '../adapters/confluence/cql';
 import { jiraAs, type Who } from '../adapters/jira/client';
 import { createJiraComments } from '../adapters/jira/comments';
 import { createJiraFilters } from '../adapters/jira/filters';
 import { createJiraIssues } from '../adapters/jira/issues';
 import { createJiraTasks } from '../adapters/jira/tasks';
+import { createJiraTextSearch } from '../adapters/jira/text-search';
+import { createEchoQueue } from '../adapters/queue/echo-queue';
+import { createEchoScanLog } from '../adapters/storage/echo-scans';
 import { createProjectPermissions } from '../adapters/jira/permissions';
 import { createJiraSearch } from '../adapters/jira/search';
 import { createStatusNames } from '../adapters/jira/statuses';
@@ -28,6 +32,8 @@ import type { VersionExportDeps } from './get-version-export';
 import type { OverrideDeps } from './override-release-gate';
 import type { RuleFeedbackDeps } from './rule-feedback';
 import type { FilterDeps } from './saved-filters';
+import type { EchoScanDeps } from './scan-echoes';
+import { ECHO_SEARCH_CONFLUENCE } from '../shared/config/defaults';
 
 /**
  * As the app (triggers, webhook), the severity policy may add one High/Critical comment
@@ -47,8 +53,19 @@ export function productionDeps(who: Who): TrackingDeps {
             comments: createJiraComments(jiraAs('app')),
             notifications: createNotificationLog(forgeKvs),
           },
+          echoes: { queue: createEchoQueue(), scans: createEchoScanLog(forgeKvs) },
         }
       : {}),
+  };
+}
+
+/** Echo worker (T-0703): searches as the app; Confluence only once its scope is granted. */
+export function echoScanDeps(): EchoScanDeps {
+  return {
+    ...productionDeps('app'),
+    textSearch: createJiraTextSearch(jiraAs('app')),
+    confluence: ECHO_SEARCH_CONFLUENCE ? createConfluenceSearch('app') : disabledConfluenceSearch,
+    scans: createEchoScanLog(forgeKvs),
   };
 }
 
