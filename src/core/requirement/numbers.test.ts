@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractNumbers, numberChange } from './numbers';
+import { asWritten, extractNumbers, numberChange, writtenNumberPairs } from './numbers';
 
 const values = (text: string) => extractNumbers(text).map((n) => n.display);
 
@@ -59,5 +59,24 @@ describe('numberChange', () => {
   });
   it('counts repeated numbers (multiset)', () => {
     expect(numberChange('50 and 50', '50')).toMatchObject({ pairs: ['-50'], removedRaw: ['50'] });
+  });
+});
+
+describe('writtenNumberPairs (shown to people, T-0804)', () => {
+  it('keeps the grouping the text used', () => {
+    expect(writtenNumberPairs('Max ₹1,00,000.', 'Max ₹50,000.')).toEqual(['1,00,000 → 50,000']);
+    expect(writtenNumberPairs('Max $100,000', 'Max $50,000')).toEqual(['100,000 → 50,000']);
+  });
+  it('keeps units and one-sided changes', () => {
+    expect(writtenNumberPairs('fee 2.5%', 'fee 3%')).toEqual(['2.5% → 3%']);
+    expect(writtenNumberPairs('within 5 days', 'within 5 days or 2 hours')).toEqual(['+2 h']);
+    expect(writtenNumberPairs('retry 3 times, wait 10 s', 'retry 3 times')).toEqual(['-10 s']);
+  });
+  it('is empty when the same numbers are written differently', () => {
+    expect(writtenNumberPairs('Max ₹1,00,000', 'Max INR 100000')).toEqual([]);
+  });
+  it('uses the full value when a multiplier was written', () => {
+    expect(asWritten(extractNumbers('₹1 lakh')[0]!)).toBe('100000');
+    expect(asWritten(extractNumbers('1.5k')[0]!)).toBe('1500');
   });
 });

@@ -117,18 +117,22 @@ export interface NumberChange {
   rawPairs: Array<{ before?: string; after?: string }>;
 }
 
-/** Multiset difference of the numbers; null when both sides hold the same numbers. */
-export function numberChange(before: string, after: string): NumberChange | null {
+/** Numbers taken out and put in (multiset difference), in text order. */
+function numberDiff(before: string, after: string) {
   const a = extractNumbers(before);
-  const b = extractNumbers(after);
-  const remaining = [...b];
+  const remaining = [...extractNumbers(after)];
   const removed: ParsedNumber[] = [];
   for (const n of a) {
     const i = remaining.findIndex((x) => x.key === n.key);
     if (i >= 0) remaining.splice(i, 1);
     else removed.push(n);
   }
-  const added = remaining;
+  return { removed, added: remaining };
+}
+
+/** Multiset difference of the numbers; null when both sides hold the same numbers. */
+export function numberChange(before: string, after: string): NumberChange | null {
+  const { removed, added } = numberDiff(before, after);
   if (removed.length === 0 && added.length === 0) return null;
   const pairs: string[] = [];
   const rawPairs: NumberChange['rawPairs'] = [];
@@ -140,4 +144,39 @@ export function numberChange(before: string, after: string): NumberChange | null
     rawPairs.push({ ...(r ? { before: r.raw } : {}), ...(ad ? { after: ad.raw } : {}) });
   }
   return { pairs, removedRaw: removed.map((r) => r.raw), rawPairs };
+}
+
+/**
+ * A number as the person wrote it, keeping its unit: "1,00,000", "2.5%", "5 day". When a
+ * multiplier changed the value ("1 lakh" → 100000) the written digits alone would mislead, so
+ * the canonical form is used.
+ */
+export function asWritten(n: ParsedNumber): string {
+  const digits = String(Number(n.raw.replace(/,/g, '')));
+  return n.display.startsWith(digits) &&
+    !/^\d/.test(n.display.slice(digits.length)) &&
+    !/^\.\d/.test(n.display.slice(digits.length))
+    ? `${n.raw}${n.display.slice(digits.length)}`
+    : n.display;
+}
+
+/**
+ * The same pairs as numberChange, written the way the text writes them, for people to read:
+ * "1,00,000 → 50,000", "+2 h". Empty when the numbers did not change.
+ */
+export function writtenNumberPairs(before: string, after: string): string[] {
+  const { removed, added } = numberDiff(before, after);
+  const out: string[] = [];
+  for (let i = 0; i < Math.max(removed.length, added.length); i++) {
+    const r = removed[i];
+    const ad = added[i];
+    out.push(
+      r && ad
+        ? `${asWritten(r)} → ${asWritten(ad)}`
+        : r
+          ? `-${asWritten(r)}`
+          : `+${asWritten(ad!)}`,
+    );
+  }
+  return out;
 }

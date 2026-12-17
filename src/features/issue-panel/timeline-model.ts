@@ -30,6 +30,8 @@ export interface TimelineSignOff {
   codeRef: string | null; // short sha the sign-off covered
   stale: boolean;
   staleLane?: LaneName;
+  /** "Possibly stale" (amber): an epic or design changed; worth a quick check. */
+  check?: boolean;
 }
 
 export interface TimelineInput {
@@ -41,7 +43,14 @@ export interface TimelineInput {
 export type Column =
   | { kind: 'version'; at: string; label: string; stale: boolean }
   | { kind: 'code'; at: string; label: string; detail: string; material: boolean; stale: boolean }
-  | { kind: 'signoff'; at: string; label: string; detail: string; stale: boolean };
+  | {
+      kind: 'signoff';
+      at: string;
+      label: string;
+      detail: string;
+      stale: boolean;
+      check?: boolean;
+    };
 
 export interface TimelineModel {
   columns: Column[];
@@ -87,6 +96,7 @@ export function buildTimeline(input: TimelineInput): TimelineModel {
       label: s.role,
       detail: `v${s.version}${s.codeRef ? ` · ${s.codeRef}` : ''}`,
       stale: s.stale,
+      ...(s.check ? { check: true } : {}),
     })),
   ].sort(byTime);
 

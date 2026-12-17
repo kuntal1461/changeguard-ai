@@ -1,6 +1,7 @@
 /** What operations need from the outside world. Features build the real ones; tests use fakes. */
 import type { JiraCommentsPort } from '../adapters/jira/comments';
 import type { JiraIssuesPort } from '../adapters/jira/issues';
+import type { JiraSearchPort } from '../adapters/jira/search';
 import type { ConfigStore } from '../adapters/storage/config';
 import type { NotificationLog } from '../adapters/storage/notifications';
 import type { RecordStore } from '../adapters/storage/records';
@@ -18,4 +19,9 @@ export interface TrackingDeps {
    * webhook) set it, acting as the app; panel and agent paths leave it out.
    */
   autoNotify?: { comments: JiraCommentsPort; notifications: NotificationLog };
+  /**
+   * Hierarchy propagation (FR-16, T-0506): finds an epic's children (JQL as the app). Only the
+   * issue trigger path sets it; without it an epic change marks nothing on its children.
+   */
+  hierarchy?: { search: JiraSearchPort };
 }

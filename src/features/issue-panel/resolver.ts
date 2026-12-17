@@ -4,7 +4,9 @@
  * cannot see, and returns what the panel shows (T-0801). Actions: sign off / re-approve
  * (T-0503), save the reason for a change and notify approvers after confirming (T-0805), request
  * re-approval (T-1002), create retest tasks (T-1001), mark as not material and undo (T-1003),
- * "Not relevant here" on a rule and undo (T-0603), and save a ready-made filter (T-0904).
+ * "Not relevant here" on a rule and undo (T-0603), save a ready-made filter (T-0904), pick the
+ * view the panel opens in (T-0806) and finish the first-run tour (T-0807); the last two only
+ * write the user's own preferences to app storage.
  * Every action that writes to Jira is called only after the user confirmed in the panel.
  * The acting user always comes from the resolver context, never from the payload.
  */
@@ -17,6 +19,7 @@ import {
   filterDeps,
   notifyDeps,
   panelDeps,
+  prefsDeps,
   remediationDeps,
   ruleFeedbackDeps,
   ruleFeedbackLog,
@@ -27,6 +30,13 @@ import {
   undoReapproval,
 } from '../../operations/review-decisions';
 import { markRuleNotRelevant, undoRuleFeedback } from '../../operations/rule-feedback';
+import {
+  chooseViewerRole,
+  getViewerPrefs,
+  isViewerRole,
+  setTourDone,
+  type ViewerPrefs,
+} from '../../operations/panel-preferences';
 import { createSavedFilter, isFilterId } from '../../operations/saved-filters';
 import { saveChangeReason } from '../../operations/save-change-reason';
 import { isSignOffRole, signOffVersion } from '../../operations/sign-off-version';
@@ -59,14 +69,21 @@ export async function getPanelState(issueId: string, viewer?: string): Promise<P
   try {
     const { record, hidden } = await getChangeImpact(panelDeps(), issueId);
     let feedback: RuleFeedback[] = [];
+    // Without stored preferences the panel still works: automatic view, tour hidden.
+    let prefs: ViewerPrefs = { tourDone: true };
     if (viewer) {
       try {
         feedback = await ruleFeedbackLog().list(record.projectKey);
       } catch (err) {
         console.error(`ChangeGuard panel: rule feedback not loaded for ${issueId}`, err);
       }
+      try {
+        prefs = await getViewerPrefs(prefsDeps(), viewer);
+      } catch (err) {
+        console.error(`ChangeGuard panel: preferences not loaded for ${issueId}`, err);
+      }
     }
-    return { ok: true, view: panelView(record, hidden, viewer, feedback) };
+    return { ok: true, view: panelView(record, hidden, viewer, feedback, prefs) };
   } catch (err) {
     console.error(`ChangeGuard panel: could not load issue ${issueId}`, err);
     return { ok: false };
@@ -247,6 +264,32 @@ resolver.define('saveFilter', async ({ context, payload }): Promise<ActionRespon
     return r.outcome === 'created'
       ? { message: copy.filters.created(r.filter.name), tone: 'success' }
       : { message: copy.filters.exists(r.filter.name), tone: 'information' };
+  });
+});
+
+/** Pick the view the panel opens in for this user (T-0806); "auto" goes back to automatic. */
+resolver.define('chooseViewerRole', async ({ context, payload }): Promise<ActionResponse> => {
+  const w = who(context);
+  const role = (payload as { role?: unknown } | undefined)?.role;
+  if (!w || (role !== 'auto' && !isViewerRole(role)))
+    return { ok: false, message: copy.role.failed };
+  return act(w.issueId, w.accountId, copy.role.failed, async () => {
+    await chooseViewerRole(prefsDeps(), w.accountId, role === 'auto' ? null : role);
+    return {
+      message: role === 'auto' ? copy.role.savedAuto : copy.role.saved(copy.role.name[role]),
+      tone: 'success',
+    };
+  });
+});
+
+/** Finish or skip the first-run tour (`done: true`), or show it again (`done: false`) (T-0807). */
+resolver.define('setTourDone', async ({ context, payload }): Promise<ActionResponse> => {
+  const w = who(context);
+  const done = (payload as { done?: unknown } | undefined)?.done;
+  if (!w || typeof done !== 'boolean') return { ok: false, message: copy.tour.failed };
+  return act(w.issueId, w.accountId, copy.tour.failed, async () => {
+    await setTourDone(prefsDeps(), w.accountId, done);
+    return { message: '', tone: 'information' };
   });
 });
 

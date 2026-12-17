@@ -4,6 +4,7 @@
  */
 import { classifyChange } from '../../core/requirement/classify';
 import { diffVersions, type TextDiff } from '../../core/requirement/diff';
+import { writtenNumberPairs } from '../../core/requirement/numbers';
 import { UNKNOWN_ACTOR } from '../../core/requirement/coalesce';
 import { coveredSince, coveredVersion } from '../../core/evidence/lifecycle';
 import { roleLabel } from '../../core/summary/property-summary';
@@ -25,10 +26,12 @@ import {
   undoableReapproval,
 } from '../../operations/review-decisions';
 import { undoableFeedback } from '../../operations/rule-feedback';
+import type { ViewerPrefs } from '../../operations/panel-preferences';
 import { readyMadeFilters, type FilterId } from '../../operations/saved-filters';
 import { SIGN_OFF_ROLES, type SignOffRole } from '../../operations/sign-off-version';
 import { CLASSIFY_CONFIG } from '../../shared/config/defaults';
 import { copy } from '../../shared/copy';
+import { roleView, type RoleView } from './role';
 import { buildTimeline, type TimelineInput, type TimelineModel } from './timeline-model';
 
 const short = (sha: string) => sha.slice(0, 7);
@@ -144,6 +147,7 @@ export function timelineInput(record: IssueRecord): TimelineInput {
         codeRef: ref ? short(ref) : null,
         stale: e.state === 'stale',
         ...(e.state === 'stale' && lane ? { staleLane: lane } : {}),
+        ...(e.state === 'possibly-stale' ? { check: true } : {}),
       };
     }),
   };
@@ -158,7 +162,7 @@ export interface FieldChange {
   /** Words taken out and put in, for the struck-through / highlighted display. */
   removed: string[];
   added: string[];
-  /** "Numbers changed: 100000 → 50000", when a number changed. */
+  /** "Numbers changed: 1,00,000 → 50,000" (as written in the story), when a number changed. */
   numbers?: string;
 }
 
@@ -214,7 +218,10 @@ export function compareVersions(
     { fields: to.fields, ...(to.acItems ? { acItems: to.acItems } : {}) },
   );
   const changes = diffs.map((d): FieldChange => {
-    const numbers = classifyChange(d, CLASSIFY_CONFIG).numbers;
+    // Same pairs the classifier found, written as the story writes them ("1,00,000 → 50,000").
+    const numbers = classifyChange(d, CLASSIFY_CONFIG).numbers?.length
+      ? writtenNumberPairs(d.before, d.after)
+      : undefined;
     return {
       field: `${copy.field[d.field] ?? d.field}${d.acId ? ` ${d.acId}` : ''}`,
       before: d.before,
@@ -563,6 +570,57 @@ export function filtersFor(projectKey: string): FilterView[] {
   }
 }
 
+// ---------------------------------------------------------------- status marks (T-0807)
+
+/** Icon names the UI Kit Icon understands; each status has a word as well as a colour. */
+export type StatusGlyph =
+  'status-success' | 'status-warning' | 'status-error' | 'status-information';
+
+/** Colour is never the only signal: every headline tone has an icon and a word. */
+export const STATUS_MARK: Record<HeadlineTone, { glyph: StatusGlyph; word: string }> = {
+  green: { glyph: 'status-success', word: copy.status.current },
+  amber: { glyph: 'status-warning', word: copy.status.check },
+  red: { glyph: 'status-error', word: copy.status.stale },
+  grey: { glyph: 'status-information', word: copy.status.notApproved },
+};
+
+// ---------------------------------------------------------------- first-run tour (T-0807)
+
+export interface TourView {
+  steps: Array<{ title: string; body: string }>;
+}
+
+/** Shown until the viewer finishes or skips it (remembered per user). */
+export function tourFor(viewer: AccountId | undefined, tourDone: boolean): TourView | null {
+  return viewer && !tourDone ? { steps: [...copy.tour.steps] } : null;
+}
+
+// ---------------------------------------------------------------- Rovo test drafts (T-1004)
+
+/** The ChangeGuard Rovo agent (manifest `rovo:agent` key and name; both at most 30 characters). */
+export const ROVO_AGENT = { key: 'changeguard-agent', name: copy.appName } as const;
+
+export interface DraftTestsView {
+  label: string;
+  hint: string;
+  /** The prepared request sent to the agent, also shown to copy if Rovo cannot open. */
+  prompt: string;
+  agentKey: string;
+  agentName: string;
+}
+
+/** Offered once the story has changed, so there is something to write tests for. */
+export function draftTestsFor(record: IssueRecord, tabs: PanelTabs): DraftTestsView | null {
+  if (tabs.whatChanged.from === null) return null;
+  return {
+    label: copy.draftTests.button,
+    hint: copy.draftTests.hint,
+    prompt: copy.draftTests.prompt(record.issueKey),
+    agentKey: ROVO_AGENT.key,
+    agentName: ROVO_AGENT.name,
+  };
+}
+
 // ---------------------------------------------------------------- the whole panel
 
 export interface PanelView {
@@ -578,6 +636,14 @@ export interface PanelView {
   filters: FilterView[];
   /** Linked items left out because the user cannot see them. */
   hidden: number;
+  /** Who is looking, and which tab the panel opens on (T-0806). */
+  role: RoleView;
+  /** First-run tour, until the viewer finishes or skips it (T-0807). */
+  tour: TourView | null;
+  /** "Draft test updates" in Rovo (T-1004). */
+  draftTests: DraftTestsView | null;
+  /** Icon and word for the headline (T-0807). */
+  mark: { glyph: StatusGlyph; word: string };
 }
 
 export function panelView(
@@ -585,10 +651,12 @@ export function panelView(
   hidden = 0,
   viewer?: AccountId,
   feedback: readonly RuleFeedback[] = [],
+  prefs: ViewerPrefs = { tourDone: false },
 ): PanelView {
   const latest = record.versions[record.versions.length - 1];
   const headline = headlineFor(record);
   const nudge = nudgeFor(record, viewer);
+  const tabs = tabsFor(record);
   return {
     issueKey: record.issueKey,
     version: {
@@ -598,12 +666,16 @@ export function panelView(
     },
     headline,
     timeline: buildTimeline(timelineInput(record)),
-    tabs: tabsFor(record),
+    tabs,
     signOff: signOffControl(headline, record),
     nudge,
     actions: actionsFor(record, viewer, nudge),
     ruleFeedback: ruleFeedbackView(record, feedback, viewer),
     filters: filtersFor(record.projectKey),
     hidden,
+    role: roleView(record, viewer, prefs.role),
+    tour: tourFor(viewer, prefs.tourDone),
+    draftTests: draftTestsFor(record, tabs),
+    mark: STATUS_MARK[headline.tone],
   };
 }

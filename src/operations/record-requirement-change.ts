@@ -27,6 +27,7 @@ import {
   COALESCE_WINDOW_MINUTES,
 } from '../shared/config/defaults';
 import type { TrackingDeps } from './deps';
+import { propagateEpicChange } from './propagate-epic-change';
 import { refreshIssue } from './refresh-issue';
 import { ensureSetup, rememberProject } from './setup';
 
@@ -208,6 +209,18 @@ export async function recordRequirementChange(
 
   const saved = await refreshIssue(deps, record, issue, project, audit);
   await rememberProject(deps, global, issue.projectKey);
+  // 4. An epic's material change makes its children's sign-offs "possibly stale" (T-0506).
+  if (deps.hierarchy && (outcome === 'new-version' || outcome === 'coalesced')) {
+    try {
+      await propagateEpicChange(
+        { search: deps.hierarchy.search, records: deps.records, now: deps.now, log: deps.log },
+        saved,
+        issue.issueType,
+      );
+    } catch (err) {
+      deps.log?.(`ChangeGuard ${issue.key}: children not checked (${String(err)})`);
+    }
+  }
   deps.log?.(
     `ChangeGuard ${issue.key}: ${outcome}, v${last(saved.versions)?.v ?? 0}, risk ${saved.assessment?.score ?? 0}`,
   );
