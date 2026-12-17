@@ -2,6 +2,8 @@
 import type { IssueHistory } from '../../core/evidence/history';
 import type { IssuePropertySummary } from '../../core/types';
 import type { CommentPart, JiraCommentsPort } from './comments';
+import type { JiraFiltersPort, SavedFilter } from './filters';
+import type { JiraTasksPort, NewTask } from './tasks';
 import type { FieldInfo, IssueData, JiraIssuesPort } from './issues';
 
 export class FakeJira implements JiraIssuesPort {
@@ -53,5 +55,39 @@ export class FakeJiraComments implements JiraCommentsPort {
   async addComment(idOrKey: string, paragraphs: CommentPart[][]): Promise<{ id: string }> {
     this.comments.push({ issue: idOrKey, paragraphs: structuredClone(paragraphs) });
     return { id: String(this.comments.length) };
+  }
+}
+
+/** In-memory JiraTasksPort: tasks get keys `{project}-901`, `-902` …; `failOn` makes one fail. */
+export class FakeJiraTasks implements JiraTasksPort {
+  readonly tasks: Array<NewTask & { key: string }> = [];
+  readonly links: Array<[string, string]> = [];
+  failOn?: string;
+  private next = 900;
+
+  async createTask(task: NewTask): Promise<{ key: string }> {
+    if (this.failOn && task.summary.includes(this.failOn)) throw new Error('Jira 400');
+    const key = `${task.projectKey}-${++this.next}`;
+    this.tasks.push({ ...structuredClone(task), key });
+    return { key };
+  }
+
+  async linkRelates(fromKey: string, toKey: string): Promise<void> {
+    this.links.push([fromKey, toKey]);
+  }
+}
+
+/** In-memory JiraFiltersPort (one user's filters). */
+export class FakeJiraFilters implements JiraFiltersPort {
+  readonly filters: SavedFilter[] = [];
+
+  async myFilters(): Promise<SavedFilter[]> {
+    return structuredClone(this.filters);
+  }
+
+  async createFilter(f: { name: string; jql: string; description: string }): Promise<SavedFilter> {
+    const saved = { id: String(10000 + this.filters.length), name: f.name, jql: f.jql };
+    this.filters.push(saved);
+    return { ...saved };
   }
 }

@@ -17,6 +17,15 @@ import type {
   RuleHit,
   Version,
 } from '../../core/types';
+import type { RuleFeedback } from '../../adapters/storage/rule-feedback';
+import { testsToRetest } from '../../operations/create-remediation-tasks';
+import {
+  dismissible,
+  undoableDismissal,
+  undoableReapproval,
+} from '../../operations/review-decisions';
+import { undoableFeedback } from '../../operations/rule-feedback';
+import { readyMadeFilters, type FilterId } from '../../operations/saved-filters';
 import { SIGN_OFF_ROLES, type SignOffRole } from '../../operations/sign-off-version';
 import { CLASSIFY_CONFIG } from '../../shared/config/defaults';
 import { copy } from '../../shared/copy';
@@ -465,6 +474,95 @@ export function nudgeFor(record: IssueRecord, viewer?: AccountId): Nudge | null 
   return null;
 }
 
+// ---------------------------------------------------------------- next steps (T-1001 to T-1003)
+
+export interface PanelActions {
+  /** "Create retest tasks (N)": the affected tests the user can see. */
+  retest: { label: string; tests: string[] } | null;
+  /** "Request re-approval": hidden while the editor/committer nudge offers the same comment. */
+  reapproval: { roles: string[] } | null;
+  /** "Mark as not material": the roles it would cover. */
+  dismiss: { roles: string[] } | null;
+  /** The viewer's own latest decisions that can be undone. */
+  undoDismissal: boolean;
+  undoReapproval: boolean;
+}
+
+/** What the viewer can do next. Null when there is nothing to offer. Pure. */
+export function actionsFor(
+  record: IssueRecord,
+  viewer: AccountId | undefined,
+  nudge: Nudge | null,
+): PanelActions | null {
+  const tests = testsToRetest(record).map((t) => t.key!);
+  const stale = record.evidence.filter((e) => e.state === 'stale');
+  const toDismiss = dismissible(record);
+  const roles = (list: Evidence[]) => [...new Set(list.map((e) => roleLabel(e.kind)))];
+  const actions: PanelActions = {
+    retest:
+      tests.length && (stale.length || toDismiss.length)
+        ? { label: copy.remediation.button(tests.length), tests }
+        : null,
+    reapproval: stale.length && !nudge ? { roles: roles(stale) } : null,
+    dismiss: toDismiss.length ? { roles: roles(toDismiss) } : null,
+    undoDismissal: undoableDismissal(record, viewer) !== null,
+    undoReapproval: undoableReapproval(record, viewer) !== null,
+  };
+  const any =
+    actions.retest ||
+    actions.reapproval ||
+    actions.dismiss ||
+    actions.undoDismissal ||
+    actions.undoReapproval;
+  return any ? actions : null;
+}
+
+// ---------------------------------------------------------------- rule feedback (T-0603)
+
+export interface RuleFeedbackView {
+  /** Fired rules the viewer can mark "Not relevant here". */
+  rules: string[];
+  /** The viewer's feedback on this issue that can be undone, newest first. */
+  undo: Array<{ id: string; rule: string; label: string }>;
+}
+
+export function ruleFeedbackView(
+  record: IssueRecord,
+  feedback: readonly RuleFeedback[],
+  viewer: AccountId | undefined,
+): RuleFeedbackView {
+  return {
+    rules: viewer ? (record.assessment?.rules ?? []).map((r) => r.id) : [],
+    undo: undoableFeedback(feedback, record.issueId, viewer).map((f) => ({
+      id: f.id,
+      rule: f.rule,
+      label: copy.ruleFeedback.undo(f.rule),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------- filters (T-0904)
+
+export interface FilterView {
+  id: FilterId;
+  label: string;
+  name: string;
+  jql: string;
+}
+
+export function filtersFor(projectKey: string): FilterView[] {
+  try {
+    return readyMadeFilters(projectKey).map((f) => ({
+      id: f.id,
+      label: f.id === 'stale-approvals' ? copy.filters.staleLabel : copy.filters.codeLabel,
+      name: f.name,
+      jql: f.jql,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 // ---------------------------------------------------------------- the whole panel
 
 export interface PanelView {
@@ -475,13 +573,22 @@ export interface PanelView {
   tabs: PanelTabs;
   signOff: SignOffControl | null;
   nudge: Nudge | null;
+  actions: PanelActions | null;
+  ruleFeedback: RuleFeedbackView;
+  filters: FilterView[];
   /** Linked items left out because the user cannot see them. */
   hidden: number;
 }
 
-export function panelView(record: IssueRecord, hidden = 0, viewer?: AccountId): PanelView {
+export function panelView(
+  record: IssueRecord,
+  hidden = 0,
+  viewer?: AccountId,
+  feedback: readonly RuleFeedback[] = [],
+): PanelView {
   const latest = record.versions[record.versions.length - 1];
   const headline = headlineFor(record);
+  const nudge = nudgeFor(record, viewer);
   return {
     issueKey: record.issueKey,
     version: {
@@ -493,7 +600,10 @@ export function panelView(record: IssueRecord, hidden = 0, viewer?: AccountId): 
     timeline: buildTimeline(timelineInput(record)),
     tabs: tabsFor(record),
     signOff: signOffControl(headline, record),
-    nudge: nudgeFor(record, viewer),
+    nudge,
+    actions: actionsFor(record, viewer, nudge),
+    ruleFeedback: ruleFeedbackView(record, feedback, viewer),
+    filters: filtersFor(record.projectKey),
     hidden,
   };
 }

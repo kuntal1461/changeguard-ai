@@ -154,6 +154,120 @@ export const copy = {
     design: (role: string) => ` ${role} approved an earlier design; the design changed since.`,
     closing:
       'Please review the changes in the ChangeGuard panel, then re-approve or mark the change as not material.',
+    /** Severity policy comment (T-0903), written by ChangeGuard when an issue is High or Critical. */
+    autoIntro: (band: string) =>
+      `ChangeGuard: a sign-off on this issue is out of date and the risk is ${band}.`,
+  },
+  /** Panel actions after a sign-off went stale (T-1001 to T-1003, FR-23). */
+  actions: {
+    heading: 'Next steps',
+    cancel: 'Cancel',
+    failed: 'That did not work. Try again.',
+  },
+  /** "Create retest tasks" (T-1001). Each task is a Jira Task linked to the story. */
+  remediation: {
+    button: (n: number) => `Create retest tasks (${n})`,
+    confirmTitle: 'Create retest tasks?',
+    confirmBody: (tests: readonly string[]) =>
+      `ChangeGuard will create ${plural(tests.length, 'Task')} as you, one for each affected test (${someOf(tests)}), linked to this story with "relates to".`,
+    confirm: 'Create tasks',
+    created: (tasks: readonly string[]) => `Created ${someOf(tasks)}.`,
+    partly: (tasks: readonly string[], failed: readonly string[]) =>
+      `Created ${someOf(tasks)}. Could not create a task for ${someOf(failed)}; try again to create only the missing ones.`,
+    already: (tasks: readonly string[]) =>
+      `Retest tasks already exist for this version and code: ${someOf(tasks)}.`,
+    none: 'No linked tests need a retest right now.',
+    failed:
+      'The retest tasks were not created. Check that this project has the Task issue type and try again.',
+    taskSummary: (test: string, story: string, v: number) => `Retest ${test} for ${story} v${v}`,
+    taskWhy: (story: string, v: number, causes: readonly string[], roles: readonly string[]) => {
+      const what = causes.map((c) =>
+        c === 'code'
+          ? 'new code landed'
+          : c === 'design'
+            ? 'the design changed'
+            : 'the story changed',
+      );
+      const who = roles.length
+        ? ` The ${joinList(roles)} sign-off${roles.length === 1 ? ' is' : 's are'} out of date.`
+        : '';
+      return `${story} is now v${v}. Since sign-off, ${what.length ? joinList(what) : 'something changed'}.${who}`;
+    },
+    taskTest: (test: string, title: string | undefined, covers: readonly string[]) =>
+      `Retest ${test}${title ? ` (${title})` : ''}${covers.length ? `, which covers ${joinList(covers)}` : ''}.`,
+    taskNext: 'When the retest passes, re-approve the story in the ChangeGuard panel.',
+    audit: (tasks: readonly string[], tests: readonly string[], v: number) =>
+      `Created retest tasks ${tasks.join(', ')} for v${v} (${tests.join(', ')})`,
+  },
+  /** "Request re-approval" (T-1002): the same comment as "Notify QA". */
+  reapproval: {
+    button: 'Request re-approval',
+  },
+  /** "Mark as not material" and the undos (T-1003). */
+  decisions: {
+    dismissButton: 'Mark as not material',
+    dismissTitle: 'Mark this change as not material?',
+    dismissBody: (roles: readonly string[]) =>
+      `The ${joinList(roles)} sign-off${roles.length === 1 ? '' : 's'} will count as current again. Your reason is saved in History.`,
+    reasonLabel: 'Why does this change not matter?',
+    reasonPlaceholder: 'For example: Only the wording changed; the limit is the same',
+    dismissConfirm: 'Mark as not material',
+    dismissed: (roles: readonly string[]) =>
+      `Marked as not material. The ${joinList(roles)} sign-off${roles.length === 1 ? ' is' : 's are'} current again.`,
+    nothingToDismiss: 'No sign-off is out of date now.',
+    dismissFailed: 'The decision was not saved. A reason is required; try again.',
+    undoDismiss: 'Undo "not material"',
+    undoDismissDone: 'Undone. The sign-off is out of date again.',
+    undoReapprove: 'Undo re-approval',
+    undoReapproveDone: 'Re-approval undone. The earlier sign-off is out of date again.',
+    nothingToUndo: 'There is nothing of yours to undo here.',
+    undoFailed: 'The undo was not saved. Try again.',
+    dismissAudit: (roles: readonly string[], v: number, reason: string) =>
+      `${joinList(roles)} change on v${v} marked as not material: ${reason}`,
+    undoDismissAudit: (roles: readonly string[]) =>
+      `Undid "not material" for ${joinList(roles)}; the sign-off is out of date again`,
+    undoReapproveAudit: (role: string, v: number) =>
+      `Undid the ${role} re-approval of v${v}; the earlier sign-off is out of date again`,
+  },
+  /** "Not relevant here" on a fired rule (T-0603, FR-29). */
+  ruleFeedback: {
+    button: 'Not relevant here',
+    confirmTitle: 'Make this rule count less?',
+    confirmBody: (rule: string) =>
+      `${rule} will count a quarter less for every issue in this project, and the change is logged. You can undo it.`,
+    confirm: 'Count it less',
+    lowered: (rule: string, to: number) =>
+      `${rule} now counts less in this project (weight ${to}). The score is updated.`,
+    forbidden:
+      'Only people who can edit this issue, or project admins, can change how rules count.',
+    notFired: 'That rule no longer applies to this issue.',
+    nothing: 'That rule is already switched off for this project.',
+    failed: 'The change was not saved. Try again.',
+    undo: (rule: string) => `Undo "${rule} not relevant"`,
+    undone: (rule: string, to: number) => `${rule} counts again (weight ${to}).`,
+    audit: (rule: string, from: number, to: number) =>
+      `${rule} marked not relevant here; its weight in this project went from ${from} to ${to}`,
+    undoAudit: (rule: string, from: number, to: number) =>
+      `Undid "${rule} not relevant"; its weight in this project went from ${from} to ${to}`,
+  },
+  /** Ready-made filters (T-0904, FR-49). */
+  filters: {
+    heading: 'Boards and filters',
+    help: 'Paste a query into a board quick filter, or save it as a filter.',
+    staleLabel: 'Stale approvals',
+    codeLabel: 'Code changed after QA',
+    staleName: (projectKey: string) => `ChangeGuard: Stale approvals (${projectKey})`,
+    codeName: (projectKey: string) => `ChangeGuard: Code changed after QA (${projectKey})`,
+    staleDescription: 'Issues in this project whose sign-off is out of date, highest risk first.',
+    codeDescription:
+      'Issues in this project where code changed after a sign-off, highest risk first.',
+    save: 'Save as filter',
+    confirmTitle: 'Save this filter?',
+    confirmBody: (name: string) => `ChangeGuard will save "${name}" as a Jira filter owned by you.`,
+    confirm: 'Save filter',
+    created: (name: string) => `Saved "${name}". Find it under Filters in Jira.`,
+    exists: (name: string) => `You already have "${name}".`,
+    failed: 'The filter was not saved. Try again.',
   },
   field: {
     summary: 'Summary',
@@ -243,6 +357,7 @@ export const copy = {
       'minor-paths': 'Use up to 50 patterns of at most 200 characters each.',
       'high-risk-paths': 'Use up to 50 patterns of at most 200 characters each.',
       'target-status': 'Enter the status name the gate protects (under 100 characters).',
+      'auto-comment': 'Choose on or off.',
     } as Record<string, string>,
   },
   /** Project page (T-1101, T-1102, T-1105, T-1106; FR-20, FR-26, FR-27). */

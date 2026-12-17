@@ -343,3 +343,68 @@ describe('nudges (T-0805)', () => {
     expect(panelView(pay102Assessed(), 0, 'po-account').nudge?.kind).toBe('editor');
   });
 });
+
+describe('next steps, rule feedback and filters (T-1001 to T-1003, T-0603, T-0904)', () => {
+  const text = (v: ReturnType<typeof panelView>) =>
+    JSON.stringify([v.actions, v.ruleFeedback, v.filters]);
+
+  it('PAY-102 stale: retest tasks for the linked tests, request re-approval, not material', () => {
+    const v = panelView(pay102Assessed(), 0, 'someone');
+    expect(v.actions?.retest?.label).toMatch(/^Create retest tasks \(\d+\)$/);
+    expect(v.actions?.retest?.tests.length).toBeGreaterThan(0);
+    expect(v.actions?.reapproval).toEqual({ roles: ['QA'] });
+    expect(v.actions?.dismiss).toEqual({ roles: ['QA'] });
+    expect(v.actions?.undoDismissal).toBe(false);
+    expect(v.actions?.undoReapproval).toBe(false);
+    expect(text(v)).not.toMatch(/hash|baseline|evidence/i);
+  });
+
+  it('hides "Request re-approval" while the nudge already offers the comment', () => {
+    const r = pay102Assessed();
+    const editor = r.versions[r.versions.length - 1]!.by;
+    expect(panelView(r, 0, editor).actions?.reapproval).toBeNull();
+  });
+
+  it('nothing to do when sign-offs are current', () => {
+    expect(panelView(pay118Current(), 0, 'someone').actions).toBeNull();
+  });
+
+  it('every fired rule can get feedback from a signed-in viewer; undo lists only theirs', () => {
+    const r = pay102Assessed();
+    const feedback = [
+      {
+        id: 'f1',
+        rule: 'R9',
+        from: 1,
+        to: 0.75,
+        by: 'me',
+        at: '2026-12-16T10:00:00Z',
+        issueId: r.issueId,
+        issueKey: r.issueKey,
+      },
+      {
+        id: 'f2',
+        rule: 'R8',
+        from: 1,
+        to: 0.75,
+        by: 'other',
+        at: '2026-12-16T10:00:00Z',
+        issueId: r.issueId,
+        issueKey: r.issueKey,
+      },
+    ];
+    const v = panelView(r, 0, 'me', feedback);
+    expect(v.ruleFeedback.rules).toEqual(r.assessment!.rules.map((x) => x.id));
+    expect(v.ruleFeedback.undo).toEqual([
+      { id: 'f1', rule: 'R9', label: 'Undo "R9 not relevant"' },
+    ]);
+    expect(panelView(r).ruleFeedback.rules).toEqual([]);
+  });
+
+  it('offers the two ready-made filters for the project', () => {
+    expect(panelView(pay102Assessed()).filters.map((f) => f.label)).toEqual([
+      'Stale approvals',
+      'Code changed after QA',
+    ]);
+  });
+});

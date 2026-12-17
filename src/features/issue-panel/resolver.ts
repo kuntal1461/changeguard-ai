@@ -2,13 +2,32 @@
  * Backend for the issue panel. Runs as the viewing user (asUser). On open it records issues
  * seen for the first time and catches up missed edits (T-0207), hides linked issues the user
  * cannot see, and returns what the panel shows (T-0801). Actions: sign off / re-approve
- * (T-0503), save the reason for a change and notify approvers after confirming (T-0805).
+ * (T-0503), save the reason for a change and notify approvers after confirming (T-0805), request
+ * re-approval (T-1002), create retest tasks (T-1001), mark as not material and undo (T-1003),
+ * "Not relevant here" on a rule and undo (T-0603), and save a ready-made filter (T-0904).
+ * Every action that writes to Jira is called only after the user confirmed in the panel.
  * The acting user always comes from the resolver context, never from the payload.
  */
 import Resolver from '@forge/resolver';
+import type { RuleFeedback } from '../../adapters/storage/rule-feedback';
+import { createRemediationTasks } from '../../operations/create-remediation-tasks';
 import { getChangeImpact } from '../../operations/get-change-impact';
 import { notifyApprovers } from '../../operations/notify-approvers';
-import { notifyDeps, panelDeps } from '../../operations/production-deps';
+import {
+  filterDeps,
+  notifyDeps,
+  panelDeps,
+  remediationDeps,
+  ruleFeedbackDeps,
+  ruleFeedbackLog,
+} from '../../operations/production-deps';
+import {
+  markNotMaterial,
+  undoNotMaterial,
+  undoReapproval,
+} from '../../operations/review-decisions';
+import { markRuleNotRelevant, undoRuleFeedback } from '../../operations/rule-feedback';
+import { createSavedFilter, isFilterId } from '../../operations/saved-filters';
 import { saveChangeReason } from '../../operations/save-change-reason';
 import { isSignOffRole, signOffVersion } from '../../operations/sign-off-version';
 import { roleLabel } from '../../core/summary/property-summary';
@@ -39,7 +58,15 @@ export function accountIdFrom(context: unknown): string | undefined {
 export async function getPanelState(issueId: string, viewer?: string): Promise<PanelResponse> {
   try {
     const { record, hidden } = await getChangeImpact(panelDeps(), issueId);
-    return { ok: true, view: panelView(record, hidden, viewer) };
+    let feedback: RuleFeedback[] = [];
+    if (viewer) {
+      try {
+        feedback = await ruleFeedbackLog().list(record.projectKey);
+      } catch (err) {
+        console.error(`ChangeGuard panel: rule feedback not loaded for ${issueId}`, err);
+      }
+    }
+    return { ok: true, view: panelView(record, hidden, viewer, feedback) };
   } catch (err) {
     console.error(`ChangeGuard panel: could not load issue ${issueId}`, err);
     return { ok: false };
@@ -110,6 +137,116 @@ resolver.define('notifyApprovers', async ({ context }): Promise<ActionResponse> 
         outcome === 'already-notified' ? copy.nudge.alreadyNotified : copy.nudge.nothingToNotify,
       tone: 'information',
     };
+  });
+});
+
+/** Context user and issue, or undefined. */
+function who(context: unknown): { issueId: string; accountId: string } | undefined {
+  const issueId = issueIdFrom(context);
+  const accountId = accountIdFrom(context);
+  return issueId && accountId ? { issueId, accountId } : undefined;
+}
+
+/** Called only after the user confirmed: creates Jira Tasks as the user. */
+resolver.define('createRetestTasks', async ({ context }): Promise<ActionResponse> => {
+  const w = who(context);
+  if (!w) return { ok: false, message: copy.remediation.failed };
+  return act(w.issueId, w.accountId, copy.remediation.failed, async () => {
+    const r = await createRemediationTasks(remediationDeps(), { ...w, confirm: true });
+    if (r.outcome === 'nothing-to-retest')
+      return { message: copy.remediation.none, tone: 'information' };
+    if (r.outcome === 'already-created')
+      return {
+        message: copy.remediation.already(r.existing.map((t) => t.task)),
+        tone: 'information',
+      };
+    const tasks = r.created.map((t) => t.task);
+    return r.failed.length
+      ? { message: copy.remediation.partly(tasks, r.failed), tone: 'information' }
+      : { message: copy.remediation.created(tasks), tone: 'success' };
+  });
+});
+
+resolver.define('markNotMaterial', async ({ context, payload }): Promise<ActionResponse> => {
+  const w = who(context);
+  const reason = (payload as { reason?: unknown } | undefined)?.reason;
+  if (!w || typeof reason !== 'string' || !reason.trim())
+    return { ok: false, message: copy.decisions.dismissFailed };
+  return act(w.issueId, w.accountId, copy.decisions.dismissFailed, async () => {
+    const { outcome, roles } = await markNotMaterial(panelDeps(), { ...w, reason });
+    return outcome === 'done'
+      ? { message: copy.decisions.dismissed(roles), tone: 'success' }
+      : { message: copy.decisions.nothingToDismiss, tone: 'information' };
+  });
+});
+
+resolver.define('undoNotMaterial', async ({ context }): Promise<ActionResponse> => {
+  const w = who(context);
+  if (!w) return { ok: false, message: copy.decisions.undoFailed };
+  return act(w.issueId, w.accountId, copy.decisions.undoFailed, async () => {
+    const { outcome } = await undoNotMaterial(panelDeps(), w);
+    return outcome === 'done'
+      ? { message: copy.decisions.undoDismissDone, tone: 'success' }
+      : { message: copy.decisions.nothingToUndo, tone: 'information' };
+  });
+});
+
+resolver.define('undoReapproval', async ({ context }): Promise<ActionResponse> => {
+  const w = who(context);
+  if (!w) return { ok: false, message: copy.decisions.undoFailed };
+  return act(w.issueId, w.accountId, copy.decisions.undoFailed, async () => {
+    const { outcome } = await undoReapproval(panelDeps(), w);
+    return outcome === 'done'
+      ? { message: copy.decisions.undoReapproveDone, tone: 'success' }
+      : { message: copy.decisions.nothingToUndo, tone: 'information' };
+  });
+});
+
+resolver.define('markRuleNotRelevant', async ({ context, payload }): Promise<ActionResponse> => {
+  const w = who(context);
+  const rule = (payload as { rule?: unknown } | undefined)?.rule;
+  if (!w || typeof rule !== 'string' || !/^R\d{1,2}$/.test(rule))
+    return { ok: false, message: copy.ruleFeedback.failed };
+  return act(w.issueId, w.accountId, copy.ruleFeedback.failed, async () => {
+    const r = await markRuleNotRelevant(ruleFeedbackDeps(), { ...w, rule });
+    if (r.outcome === 'lowered')
+      return { message: copy.ruleFeedback.lowered(rule, r.to ?? 0), tone: 'success' };
+    const message =
+      r.outcome === 'forbidden'
+        ? copy.ruleFeedback.forbidden
+        : r.outcome === 'not-fired'
+          ? copy.ruleFeedback.notFired
+          : copy.ruleFeedback.nothing;
+    return { message, tone: 'information' };
+  });
+});
+
+resolver.define('undoRuleFeedback', async ({ context, payload }): Promise<ActionResponse> => {
+  const w = who(context);
+  const feedbackId = (payload as { feedbackId?: unknown } | undefined)?.feedbackId;
+  if (!w || typeof feedbackId !== 'string') return { ok: false, message: copy.ruleFeedback.failed };
+  return act(w.issueId, w.accountId, copy.ruleFeedback.failed, async () => {
+    const r = await undoRuleFeedback(ruleFeedbackDeps(), { ...w, feedbackId });
+    if (r.outcome === 'undone')
+      return { message: copy.ruleFeedback.undone(r.rule ?? '', r.to ?? 0), tone: 'success' };
+    return {
+      message:
+        r.outcome === 'forbidden' ? copy.ruleFeedback.forbidden : copy.decisions.nothingToUndo,
+      tone: 'information',
+    };
+  });
+});
+
+/** Called only after the user confirmed: saves a Jira filter owned by the user. */
+resolver.define('saveFilter', async ({ context, payload }): Promise<ActionResponse> => {
+  const w = who(context);
+  const filter = (payload as { filter?: unknown } | undefined)?.filter;
+  if (!w || !isFilterId(filter)) return { ok: false, message: copy.filters.failed };
+  return act(w.issueId, w.accountId, copy.filters.failed, async () => {
+    const r = await createSavedFilter(filterDeps(), { issueId: w.issueId, filter, confirm: true });
+    return r.outcome === 'created'
+      ? { message: copy.filters.created(r.filter.name), tone: 'success' }
+      : { message: copy.filters.exists(r.filter.name), tone: 'information' };
   });
 });
 
