@@ -53,7 +53,7 @@ export const copy = {
       `${role} approved v${version}; a parent item changed since. Check whether it still applies.`,
     notApprovedTitle: 'Not yet approved',
     notApprovedBody:
-      'No sign-offs yet. ChangeGuard records them when the issue moves to an approval status.',
+      'No sign-offs yet. Click "Sign off this version" below, or move the issue to an approval status such as QA Approved.',
     hiddenItems: (n: number) =>
       `${plural(n, 'linked item')} not shown because you do not have access.`,
   },
@@ -77,6 +77,79 @@ export const copy = {
     highRisk: 'high-risk path',
     impactLine: (action: string, name: string) => `${action}: ${name}`,
     echoLine: (name: string, value: string) => `${name} still mentions ${value}`,
+    /** Lists collapse after 5 items (T-0804). */
+    showMore: (n: number) => `Show ${n} more`,
+    showLess: 'Show less',
+    compareFrom: 'From',
+    compareTo: 'To',
+    versionOption: (v: number, label?: string) => `v${v}${label ? ` (${label})` : ''}`,
+    approvedTag: (roles: readonly string[]) => `${joinList(roles)} approved`,
+    currentTag: 'current',
+    pickTwoVersions: 'Pick an earlier and a later version to compare.',
+    sameText: 'These two versions have the same tracked text.',
+    onlyOneVersion: 'Only one version so far; changes show here after the story is edited.',
+    numbersChanged: (numbers: readonly string[]) => `Numbers changed: ${joinList(numbers)}`,
+    linkedPrs: 'Linked pull requests',
+    activity: 'Commits and pull request events',
+    prLine: (id: number, title: string, state: string) =>
+      `PR #${id} ${title} (${state.toLowerCase()})`,
+    by: (who: string) => `by ${who}`,
+    material: 'material',
+    filesUnknown: 'files not known (counts as material)',
+    impactKind: {
+      test: 'Tests',
+      subtask: 'Sub-tasks',
+      child: 'Child issues',
+      dependent: 'Dependent issues',
+      page: 'Confluence pages',
+      file: 'Code files',
+      design: 'Designs',
+    } as Record<string, string>,
+    reasonEntry: (v: number, reason: string) => `Reason for v${v}: ${reason}`,
+  },
+  /** "Sign off this version" and "Re-approve current state" (T-0503, FR-7). */
+  signOff: {
+    button: 'Sign off this version',
+    reapprove: 'Re-approve current state',
+    roleLabel: 'Sign off as',
+    hint: 'Signs off the current story and its code as you.',
+    recorded: (role: string, v: number) => `${role} sign-off recorded on v${v}.`,
+    already: 'You already signed off this version and code in that role.',
+    failed: 'The sign-off was not saved. Try again.',
+  },
+  /** Editor and committer nudges (T-0805, FR-18). */
+  nudge: {
+    editor: (roles: readonly string[], version: number) =>
+      `Your edit invalidated ${joinList(roles.map((r) => `${r}'s`))} sign-off${roles.length === 1 ? '' : 's'} on v${version}. Notify ${joinList(roles)}?`,
+    committer: (sha: string, roles: readonly string[]) =>
+      `Your commit ${sha} landed after ${joinList(roles)} approved. Ask ${joinList(roles)} to retest?`,
+    reasonLabel: 'Why did this change?',
+    reasonPlaceholder: 'For example: Compliance asked for a lower cap',
+    saveReason: 'Save reason',
+    reasonSaved: 'Reason saved. It shows in History and in the note to approvers.',
+    reasonFailed: 'The reason was not saved. Try again.',
+    notify: (roles: readonly string[]) => `Notify ${joinList(roles)}`,
+    retest: (roles: readonly string[]) => `Ask ${joinList(roles)} to retest`,
+    confirmTitle: 'Add a comment to this issue?',
+    confirmBody: (roles: readonly string[]) =>
+      `ChangeGuard will add a comment as you that mentions ${joinList(roles)} and says what changed.`,
+    confirm: 'Add comment',
+    cancel: 'Cancel',
+    notified: 'Comment added.',
+    alreadyNotified: 'Approvers were already notified about this version and code.',
+    nothingToNotify: 'No sign-off is out of date now, so there is no one to notify.',
+    notifyFailed: 'The comment was not added. Try again.',
+  },
+  /** The Jira comment written by "Notify QA" (only after the user confirms). */
+  notifyComment: {
+    intro: 'ChangeGuard: a sign-off on this issue is out of date.',
+    requirement: (role: string, from: number, to: number, reason?: string) =>
+      ` ${role} approved v${from}; the story is now v${to}.${reason ? ` Reason given: ${reason}.` : ''}`,
+    code: (role: string, commits: readonly string[]) =>
+      ` ${role} signed off before new code landed${commits.length ? ` (${someOf(commits)})` : ''}.`,
+    design: (role: string) => ` ${role} approved an earlier design; the design changed since.`,
+    closing:
+      'Please review the changes in the ChangeGuard panel, then re-approve or mark the change as not material.',
   },
   field: {
     summary: 'Summary',

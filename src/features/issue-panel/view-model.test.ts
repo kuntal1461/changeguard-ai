@@ -6,7 +6,14 @@ import {
   pay118Current,
 } from '../../../test/fixtures/records';
 import type { IssueRecord } from '../../core/types';
-import { headlineFor, panelView, tabsFor } from './view-model';
+import {
+  comparisonKey,
+  headlineFor,
+  nudgeFor,
+  panelView,
+  signOffControl,
+  tabsFor,
+} from './view-model';
 
 const BANNED = /hash|baseline|evidence/i;
 
@@ -113,40 +120,95 @@ describe('panel view (T-0801)', () => {
   });
 });
 
-describe('tabs', () => {
-  it('What changed: from the version QA approved to now', () => {
-    const t = tabsFor(pay102Assessed());
-    expect(t.whatChanged).toEqual({
+describe('tabs (T-0804)', () => {
+  it('What changed: defaults to the version QA approved → now, with the words and numbers', () => {
+    const t = tabsFor(pay102Assessed()).whatChanged;
+    expect(t.from).toBe(2);
+    expect(t.to).toBe(3);
+    expect(t.empty).toBeNull();
+    expect(t.versions).toEqual([
+      { v: 1, label: 'v1' },
+      { v: 2, label: 'v2 (QA approved)' },
+      { v: 3, label: 'v3 (current)' },
+    ]);
+    expect(t.comparisons[comparisonKey(2, 3)]).toEqual({
       title: 'Changes from v2 to v3',
       changes: [
         {
           field: 'Description',
           before: 'Maximum transaction amount is ₹1,00,000.',
           after: 'Maximum transaction amount is ₹50,000. Premium customers are exempt.',
+          removed: ['1,00,000'],
+          added: ['50,000', 'Premium customers are exempt.'],
+          numbers: 'Numbers changed: 100000 → 50000',
         },
       ],
     });
   });
 
-  it('What changed is empty for a story with one version', () => {
-    expect(tabsFor(pay118Current()).whatChanged).toBeNull();
-  });
-
-  it('Code: newest first, with files and high-risk flag', () => {
-    const t = tabsFor(pay118Assessed());
-    expect(t.code.map((c) => c.label)).toEqual(['merged PR #57', 'push: Refactor limit rounding']);
-    expect(t.code[1]).toMatchObject({ sha: '7a8b9c', minor: false, highRisk: true });
-  });
-
-  it('Impact, Echoes and Risk come from the assessment', () => {
-    const t = tabsFor(pay102Assessed());
-    expect(t.impact[0]).toEqual({
-      kind: 'test',
-      action: 'Retest',
-      name: 'PAY-110',
-      key: 'PAY-110',
+  it('What changed: the picker can compare any two stored versions (FR-19)', () => {
+    const t = tabsFor(pay102Assessed()).whatChanged;
+    expect(Object.keys(t.comparisons).sort()).toEqual(['1-2', '1-3', '2-3']);
+    expect(t.comparisons['1-2']!.changes[0]).toMatchObject({
+      before: 'Maximum transaction amount is ₹2,00,000.',
+      after: 'Maximum transaction amount is ₹1,00,000.',
     });
-    expect(t.impact).toHaveLength(8);
+  });
+
+  it('What changed: with no sign-off, compares the previous version → now', () => {
+    const t = tabsFor(pay102NotApproved()).whatChanged;
+    expect([t.from, t.to]).toEqual([2, 3]);
+  });
+
+  it('What changed: a useful empty state for a story with one version', () => {
+    const t = tabsFor(pay118Current()).whatChanged;
+    expect(t.from).toBeNull();
+    expect(t.empty).toBe('Only one version so far; changes show here after the story is edited.');
+  });
+
+  it('What changed: same text gives a note, not an empty list', () => {
+    const r = pay102Assessed();
+    r.versions[2] = { ...r.versions[2]!, fields: { ...r.versions[1]!.fields } };
+    expect(tabsFor(r).whatChanged.comparisons['2-3']).toMatchObject({
+      changes: [],
+      empty: 'These two versions have the same tracked text.',
+    });
+  });
+
+  it('Code: PAY-102 lists PR #41 and its files', () => {
+    const t = tabsFor(pay102Assessed()).code;
+    expect(t.prs).toEqual([
+      {
+        line: 'PR #41 PAY-102 transaction limit (open)',
+        files: ['src/payment/LimitValidator.java', 'web/checkout/limit.ts'],
+      },
+    ]);
+    expect(t.events).toEqual([]);
+  });
+
+  it('Code: events newest first, with files and the high-risk flag', () => {
+    const t = tabsFor(pay118Assessed()).code;
+    expect(t.events.map((c) => c.label)).toEqual([
+      'merged PR #57',
+      'push: Refactor limit rounding',
+    ]);
+    expect(t.events[1]).toMatchObject({ sha: '7a8b9c', minor: false, highRisk: true });
+  });
+
+  it('Impact: PAY-102 grouped by kind, tests first', () => {
+    const groups = tabsFor(pay102Assessed()).impact;
+    expect(groups.map((g) => [g.label, g.items.length])).toEqual([
+      ['Tests', 3],
+      ['Sub-tasks', 1],
+      ['Dependent issues', 1],
+      ['Confluence pages', 1],
+      ['Code files', 2],
+    ]);
+    expect(groups[0]!.items[0]).toEqual({ action: 'Retest', name: 'PAY-110', key: 'PAY-110' });
+  });
+
+  it('Echoes and Risk: PAY-102', () => {
+    const t = tabsFor(pay102Assessed());
     expect(t.echoes.map((e) => e.name)).toEqual(['PAY-130', 'Payment limits spec']);
     expect(t.risk.score).toBe(94);
     expect(t.risk.rules.map((r) => r.id)).toEqual([
@@ -161,17 +223,123 @@ describe('tabs', () => {
     ]);
   });
 
-  it('History: newest first', () => {
+  it('History: PAY-102 shows the reason for v3', () => {
+    expect(tabsFor(pay102Assessed()).history).toEqual([
+      { at: '2026-12-15T10:40:00Z', detail: 'Reason for v3: Compliance asked for a lower cap' },
+    ]);
+  });
+
+  it('History: newest first, and a reason already in the log is not repeated', () => {
     const r: IssueRecord = {
       ...pay102Assessed(),
       audit: [
         { at: '2026-12-14T00:00:00Z', type: 'evidence', detail: 'QA signed off v2' },
         { at: '2026-12-15T00:00:00Z', type: 'stale', detail: 'QA sign-off is now stale' },
+        {
+          at: '2026-12-15T11:00:00Z',
+          type: 'version',
+          detail: 'Reason for v3: Compliance asked for a lower cap',
+        },
       ],
     };
     expect(tabsFor(r).history.map((h) => h.detail)).toEqual([
+      'Reason for v3: Compliance asked for a lower cap',
       'QA sign-off is now stale',
       'QA signed off v2',
     ]);
+  });
+
+  it('empty tabs for a story with nothing linked', () => {
+    const t = tabsFor(pay118Current());
+    expect(t.echoes).toEqual([]);
+    expect(t.impact).toEqual([]);
+    expect(t.risk.rules).toEqual([]);
+  });
+
+  it('never says hash, baseline or evidence', () => {
+    for (const r of [pay102Assessed(), pay118Assessed(), pay102NotApproved()]) {
+      const t = tabsFor(r);
+      const text = JSON.stringify([
+        t.whatChanged.versions,
+        Object.values(t.whatChanged.comparisons).map((c) => [
+          c.title,
+          c.empty,
+          c.changes.map((x) => [x.field, x.numbers]),
+        ]),
+        t.whatChanged.empty,
+        t.code.prs.map((p) => p.line),
+        t.impact.map((g) => g.label),
+        t.history,
+      ]);
+      expect(text).not.toMatch(BANNED);
+    }
+  });
+});
+
+describe('sign-off button (T-0503)', () => {
+  it('"Sign off this version" while not yet approved, with QA, Product, UAT and Dev', () => {
+    const r = pay102NotApproved();
+    expect(signOffControl(headlineFor(r), r)).toEqual({
+      label: 'Sign off this version',
+      roles: [
+        { value: 'qa', label: 'QA' },
+        { value: 'product', label: 'Product' },
+        { value: 'uat', label: 'UAT' },
+        { value: 'dev-start', label: 'Dev' },
+      ],
+      defaultRole: 'qa',
+    });
+  });
+
+  it('"Re-approve current state" when a sign-off is stale, defaulting to that role', () => {
+    const r = pay102Assessed();
+    expect(signOffControl(headlineFor(r), r)).toMatchObject({
+      label: 'Re-approve current state',
+      defaultRole: 'qa',
+    });
+  });
+
+  it('hidden while every sign-off is current', () => {
+    const r = pay118Current();
+    expect(signOffControl(headlineFor(r), r)).toBeNull();
+    expect(panelView(r).signOff).toBeNull();
+  });
+});
+
+describe('nudges (T-0805)', () => {
+  it('editor: "Your edit invalidated QA\'s sign-off on v2. Notify QA?" for the person who made v3', () => {
+    expect(nudgeFor(pay102Assessed(), 'po-account')).toEqual({
+      kind: 'editor',
+      text: "Your edit invalidated QA's sign-off on v2. Notify QA?",
+      roles: ['QA'],
+      action: 'Notify QA',
+      version: 3,
+      reason: 'Compliance asked for a lower cap',
+    });
+  });
+
+  it('nobody else sees the editor nudge', () => {
+    expect(nudgeFor(pay102Assessed(), 'qa-account')).toBeNull();
+    expect(nudgeFor(pay102Assessed())).toBeNull();
+  });
+
+  it('committer: "Your commit 7a8b9c landed after QA approved. Ask QA to retest?"', () => {
+    const r = pay118Assessed();
+    r.code.events = r.code.events.map((e) => ({ ...e, author: 'dev-account' }));
+    const n = nudgeFor(r, 'dev-account');
+    expect(n).toMatchObject({ kind: 'committer', roles: ['QA'], action: 'Ask QA to retest' });
+    expect(n?.text).toMatch(
+      /^Your commit [0-9a-f]+ landed after QA approved\. Ask QA to retest\?$/,
+    );
+  });
+
+  it('no committer nudge for someone who did not push after the sign-off', () => {
+    const r = pay118Assessed();
+    r.code.events = r.code.events.map((e) => ({ ...e, author: 'dev-account' }));
+    expect(nudgeFor(r, 'someone-else')).toBeNull();
+  });
+
+  it('panelView passes the viewer through', () => {
+    expect(panelView(pay102Assessed(), 0, 'po-account').nudge?.kind).toBe('editor');
   });
 });

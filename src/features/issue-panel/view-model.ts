@@ -2,10 +2,23 @@
  * Issue record → what the panel shows (T-0801, T-0802). Pure, so every state can be tested
  * from the fixtures before any UI exists. All words come from shared/copy.ts.
  */
-import { diffVersions } from '../../core/requirement/diff';
+import { classifyChange } from '../../core/requirement/classify';
+import { diffVersions, type TextDiff } from '../../core/requirement/diff';
+import { UNKNOWN_ACTOR } from '../../core/requirement/coalesce';
 import { coveredSince, coveredVersion } from '../../core/evidence/lifecycle';
 import { roleLabel } from '../../core/summary/property-summary';
-import type { Band, CodeBaseline, Evidence, IssueRecord, RuleHit, Version } from '../../core/types';
+import type {
+  AccountId,
+  Band,
+  CodeBaseline,
+  Evidence,
+  ImpactKind,
+  IssueRecord,
+  RuleHit,
+  Version,
+} from '../../core/types';
+import { SIGN_OFF_ROLES, type SignOffRole } from '../../operations/sign-off-version';
+import { CLASSIFY_CONFIG } from '../../shared/config/defaults';
 import { copy } from '../../shared/copy';
 import { buildTimeline, type TimelineInput, type TimelineModel } from './timeline-model';
 
@@ -127,54 +140,215 @@ export function timelineInput(record: IssueRecord): TimelineInput {
   };
 }
 
-// ---------------------------------------------------------------- tabs
+// ---------------------------------------------------------------- What changed (FR-19)
 
 export interface FieldChange {
   field: string;
   before: string;
   after: string;
+  /** Words taken out and put in, for the struck-through / highlighted display. */
+  removed: string[];
+  added: string[];
+  /** "Numbers changed: 100000 → 50000", when a number changed. */
+  numbers?: string;
 }
 
-export interface PanelTabs {
-  whatChanged: { title: string; changes: FieldChange[] } | null;
-  code: Array<{
+export interface Comparison {
+  title: string;
+  changes: FieldChange[];
+  /** Shown when the two versions have the same tracked text. */
+  empty?: string;
+}
+
+export interface WhatChangedTab {
+  /** Versions whose text is still stored (latest and signed-off ones), oldest first. */
+  versions: Array<{ v: number; label: string }>;
+  /** Default pair: the version a sign-off approved → the current one. */
+  from: number | null;
+  to: number | null;
+  /** Every earlier → later pair the picker can choose, keyed "from-to". */
+  comparisons: Record<string, Comparison>;
+  /** Empty state when there is nothing to compare. */
+  empty: string | null;
+}
+
+/** At most this many versions in the picker (the default pair is always kept). */
+const PICKER_VERSIONS = 6;
+
+export const comparisonKey = (from: number, to: number) => `${from}-${to}`;
+
+const words = (d: TextDiff, op: 'removed' | 'added'): string[] => {
+  const out: string[] = [];
+  for (const l of d.lines) {
+    if (l.op === 'changed') {
+      for (const s of l.spans) if (s.op === op && s.text.trim()) out.push(s.text.trim());
+    } else if (l.op === op) {
+      const text =
+        op === 'removed' ? (l as { before: string }).before : (l as { after: string }).after;
+      if (text.trim()) out.push(text.trim());
+    }
+  }
+  return out;
+};
+
+/** Compare two stored versions, per field and per AC item. Pure. */
+export function compareVersions(
+  record: IssueRecord,
+  fromV: number,
+  toV: number,
+): Comparison | null {
+  const from = record.versions.find((v) => v.v === fromV);
+  const to = record.versions.find((v) => v.v === toV);
+  if (!from?.fields || !to?.fields || fromV >= toV) return null;
+  const diffs = diffVersions(
+    { fields: from.fields, ...(from.acItems ? { acItems: from.acItems } : {}) },
+    { fields: to.fields, ...(to.acItems ? { acItems: to.acItems } : {}) },
+  );
+  const changes = diffs.map((d): FieldChange => {
+    const numbers = classifyChange(d, CLASSIFY_CONFIG).numbers;
+    return {
+      field: `${copy.field[d.field] ?? d.field}${d.acId ? ` ${d.acId}` : ''}`,
+      before: d.before,
+      after: d.after,
+      removed: words(d, 'removed'),
+      added: words(d, 'added'),
+      ...(numbers?.length ? { numbers: copy.tabs.numbersChanged(numbers) } : {}),
+    };
+  });
+  return {
+    title: copy.tabs.versionRange(fromV, toV),
+    changes,
+    ...(changes.length ? {} : { empty: copy.tabs.sameText }),
+  };
+}
+
+/** The version a sign-off approved (earliest stale one first), else the one before now. */
+function defaultFrom(
+  record: IssueRecord,
+  withText: readonly Version[],
+  latest: Version,
+): number | null {
+  const has = (v: number) => withText.some((x) => x.v === v && x.v < latest.v);
+  const live = record.evidence.filter((e) => e.state !== 'superseded');
+  const staleReq = live
+    .filter((e) => e.state !== 'valid' && e.staleCause === 'requirement')
+    .map(coveredVersion)
+    .filter(has);
+  if (staleReq.length) return Math.min(...staleReq);
+  const approved = live.map(coveredVersion).filter(has);
+  if (approved.length) return Math.max(...approved);
+  const earlier = withText.filter((v) => v.v < latest.v);
+  return earlier.length ? earlier[earlier.length - 1]!.v : null;
+}
+
+export function whatChangedTab(record: IssueRecord): WhatChangedTab {
+  const latest = record.versions[record.versions.length - 1];
+  const withText = record.versions.filter((v) => v.fields);
+  if (!latest || record.versions.length < 2 || !latest.fields) {
+    return { versions: [], from: null, to: null, comparisons: {}, empty: copy.tabs.onlyOneVersion };
+  }
+  const from = defaultFrom(record, withText, latest);
+  const picked = withText.filter((v, i) => i >= withText.length - PICKER_VERSIONS || v.v === from);
+  const approvedBy = new Map<number, string[]>();
+  for (const e of record.evidence.filter((x) => x.state !== 'superseded')) {
+    const list = approvedBy.get(e.version) ?? [];
+    const role = roleLabel(e.kind);
+    if (!list.includes(role)) approvedBy.set(e.version, [...list, role]);
+  }
+  const versions = picked.map((v) => ({
+    v: v.v,
+    label: copy.tabs.versionOption(
+      v.v,
+      v.v === latest.v
+        ? copy.tabs.currentTag
+        : approvedBy.has(v.v)
+          ? copy.tabs.approvedTag(approvedBy.get(v.v)!)
+          : undefined,
+    ),
+  }));
+  const comparisons: Record<string, Comparison> = {};
+  for (const a of picked)
+    for (const b of picked) {
+      const c = a.v < b.v ? compareVersions(record, a.v, b.v) : null;
+      if (c) comparisons[comparisonKey(a.v, b.v)] = c;
+    }
+  if (from === null) {
+    return { versions, from: null, to: latest.v, comparisons, empty: copy.tabs.onlyOneVersion };
+  }
+  return { versions, from, to: latest.v, comparisons, empty: null };
+}
+
+// ---------------------------------------------------------------- the other tabs
+
+export interface CodeTab {
+  prs: Array<{ line: string; files: string[]; url?: string }>;
+  events: Array<{
     sha: string;
     at: string;
     label: string;
+    author?: string;
     files: string[];
+    /** "files not known" when the code host did not say. */
+    filesUnknown: boolean;
     minor: boolean;
     highRisk: boolean;
   }>;
-  impact: Array<{ kind: string; action: string; name: string; key?: string }>;
+}
+
+export interface ImpactGroup {
+  kind: ImpactKind;
+  label: string;
+  items: Array<{ action: string; name: string; key?: string }>;
+}
+
+export interface PanelTabs {
+  whatChanged: WhatChangedTab;
+  code: CodeTab;
+  impact: ImpactGroup[];
   echoes: Array<{ name: string; value: string; line?: string; key?: string }>;
   risk: { score: number; band: Band; rules: RuleHit[] };
   history: Array<{ at: string; detail: string }>;
 }
 
-/** Compare from the version the earliest stale sign-off approved, else the previous version. */
-function whatChanged(record: IssueRecord): PanelTabs['whatChanged'] {
-  const latest = record.versions[record.versions.length - 1];
-  if (!latest || record.versions.length < 2) return null;
-  const staleReq = record.evidence.filter(
-    (e) => e.state === 'stale' && e.staleCause === 'requirement',
-  );
-  const fromV = staleReq.length
-    ? Math.min(...staleReq.map(coveredVersion))
-    : record.versions[record.versions.length - 2]!.v;
-  const from = record.versions.find((v) => v.v === fromV);
-  if (!from?.fields || !latest.fields || from.v === latest.v) return null;
-  const diffs = diffVersions(
-    { fields: from.fields, ...(from.acItems ? { acItems: from.acItems } : {}) },
-    { fields: latest.fields, ...(latest.acItems ? { acItems: latest.acItems } : {}) },
-  );
-  return {
-    title: copy.tabs.versionRange(from.v, latest.v),
-    changes: diffs.map((d) => ({
-      field: `${copy.field[d.field] ?? d.field}${d.acId ? ` ${d.acId}` : ''}`,
-      before: d.before,
-      after: d.after,
-    })),
-  };
+const IMPACT_ORDER: ImpactKind[] = [
+  'test',
+  'subtask',
+  'child',
+  'dependent',
+  'page',
+  'file',
+  'design',
+];
+
+function impactGroups(record: IssueRecord): ImpactGroup[] {
+  const items = record.assessment?.impact ?? [];
+  return IMPACT_ORDER.flatMap((kind) => {
+    const list = items.filter((i) => i.kind === kind);
+    if (!list.length) return [];
+    return [
+      {
+        kind,
+        label: copy.tabs.impactKind[kind] ?? kind,
+        items: list.map((i) => ({
+          action: i.action,
+          name: [i.key, i.title].filter(Boolean).join(' ') || i.path || i.pageId || '',
+          ...(i.key ? { key: i.key } : {}),
+        })),
+      },
+    ];
+  });
+}
+
+/** Audit entries plus each version's reason (when no entry already says it), newest first. */
+function history(record: IssueRecord): PanelTabs['history'] {
+  const entries = record.audit.map((h) => ({ at: h.at, detail: h.detail }));
+  const said = new Set(entries.map((e) => e.detail));
+  for (const v of record.versions) {
+    if (!v.reason) continue;
+    const detail = copy.tabs.reasonEntry(v.v, v.reason);
+    if (!said.has(detail)) entries.push({ at: v.capturedAt, detail });
+  }
+  return entries.sort((x, y) => y.at.localeCompare(x.at));
 }
 
 export function tabsFor(record: IssueRecord): PanelTabs {
@@ -182,21 +356,25 @@ export function tabsFor(record: IssueRecord): PanelTabs {
   const newestFirst = <T extends { at: string }>(xs: readonly T[]) =>
     [...xs].sort((x, y) => y.at.localeCompare(x.at));
   return {
-    whatChanged: whatChanged(record),
-    code: newestFirst(record.code.events).map((c) => ({
-      sha: short(c.sha),
-      at: c.at,
-      label: c.type === 'push' ? copy.codeEvent.push(c.message) : copy.codeEvent[c.type](c.prId),
-      files: c.files ?? [],
-      minor: c.class === 'minor',
-      highRisk: c.highRisk,
-    })),
-    impact: (a?.impact ?? []).map((i) => ({
-      kind: i.kind,
-      action: i.action,
-      name: [i.key, i.title].filter(Boolean).join(' ') || i.path || i.pageId || '',
-      ...(i.key ? { key: i.key } : {}),
-    })),
+    whatChanged: whatChangedTab(record),
+    code: {
+      prs: record.code.prs.map((pr) => ({
+        line: copy.tabs.prLine(pr.id, pr.title, pr.state),
+        files: pr.files ?? [],
+        ...(pr.url ? { url: pr.url } : {}),
+      })),
+      events: newestFirst(record.code.events).map((c) => ({
+        sha: short(c.sha),
+        at: c.at,
+        label: c.type === 'push' ? copy.codeEvent.push(c.message) : copy.codeEvent[c.type](c.prId),
+        ...(c.author ? { author: c.author } : {}),
+        files: c.files ?? [],
+        filesUnknown: c.files === undefined,
+        minor: c.class === 'minor',
+        highRisk: c.highRisk,
+      })),
+    },
+    impact: impactGroups(record),
     echoes: (a?.echoes ?? []).map((e) => ({
       name: e.key ?? e.title ?? e.pageId ?? '',
       value: e.value,
@@ -204,8 +382,87 @@ export function tabsFor(record: IssueRecord): PanelTabs {
       ...(e.key ? { key: e.key } : {}),
     })),
     risk: { score: a?.score ?? 0, band: a?.band ?? 'Low', rules: a?.rules ?? [] },
-    history: newestFirst(record.audit).map((h) => ({ at: h.at, detail: h.detail })),
+    history: history(record),
   };
+}
+
+// ---------------------------------------------------------------- sign-off button (T-0503)
+
+export interface SignOffControl {
+  /** "Sign off this version" or "Re-approve current state". */
+  label: string;
+  roles: Array<{ value: SignOffRole; label: string }>;
+  defaultRole: SignOffRole;
+}
+
+/** Shown while not yet approved, and to re-approve after a sign-off went stale. */
+export function signOffControl(headline: Headline, record: IssueRecord): SignOffControl | null {
+  if (headline.state === 'current') return null;
+  const roles = SIGN_OFF_ROLES.map((value) => ({ value, label: roleLabel(value) }));
+  const staleKind = record.evidence.find(
+    (e) =>
+      (e.state === 'stale' || e.state === 'possibly-stale') &&
+      (SIGN_OFF_ROLES as readonly string[]).includes(e.kind),
+  )?.kind as SignOffRole | undefined;
+  return {
+    label: headline.state === 'stale' ? copy.signOff.reapprove : copy.signOff.button,
+    roles,
+    defaultRole: staleKind ?? 'qa',
+  };
+}
+
+// ---------------------------------------------------------------- nudges (T-0805, FR-18)
+
+export interface Nudge {
+  kind: 'editor' | 'committer';
+  text: string;
+  /** Roles whose sign-off went stale; they get the comment. */
+  roles: string[];
+  /** Notify button text. */
+  action: string;
+  /** Editor only: the version the reason is for, and the reason saved so far. */
+  version?: number;
+  reason?: string;
+}
+
+/** Editor: the viewer made the current version that made a sign-off stale. Committer: the viewer
+ * pushed code after a sign-off that is now stale because of code. Pure. */
+export function nudgeFor(record: IssueRecord, viewer?: AccountId): Nudge | null {
+  if (!viewer || viewer === UNKNOWN_ACTOR) return null;
+  const stale = record.evidence.filter((e) => e.state === 'stale');
+  const latest = record.versions[record.versions.length - 1];
+  const roles = (list: Evidence[]) => [...new Set(list.map((e) => roleLabel(e.kind)))];
+
+  const byReq = stale.filter((e) => e.staleCause === 'requirement');
+  if (latest && latest.by === viewer && byReq.length) {
+    const r = roles(byReq);
+    return {
+      kind: 'editor',
+      text: copy.nudge.editor(r, Math.min(...byReq.map(coveredVersion))),
+      roles: r,
+      action: copy.nudge.notify(r),
+      version: latest.v,
+      ...(latest.reason ? { reason: latest.reason } : {}),
+    };
+  }
+
+  const byCode = stale.filter((e) => e.staleCause === 'code');
+  if (byCode.length) {
+    const since = Math.min(...byCode.map((e) => Date.parse(coveredSince(e))));
+    const mine = record.code.events
+      .filter((c) => c.author === viewer && c.class === 'material' && Date.parse(c.at) > since)
+      .sort((x, y) => y.at.localeCompare(x.at))[0];
+    if (mine) {
+      const r = roles(byCode);
+      return {
+        kind: 'committer',
+        text: copy.nudge.committer(short(mine.sha), r),
+        roles: r,
+        action: copy.nudge.retest(r),
+      };
+    }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- the whole panel
@@ -216,12 +473,15 @@ export interface PanelView {
   headline: Headline;
   timeline: TimelineModel;
   tabs: PanelTabs;
+  signOff: SignOffControl | null;
+  nudge: Nudge | null;
   /** Linked items left out because the user cannot see them. */
   hidden: number;
 }
 
-export function panelView(record: IssueRecord, hidden = 0): PanelView {
+export function panelView(record: IssueRecord, hidden = 0, viewer?: AccountId): PanelView {
   const latest = record.versions[record.versions.length - 1];
+  const headline = headlineFor(record);
   return {
     issueKey: record.issueKey,
     version: {
@@ -229,9 +489,11 @@ export function panelView(record: IssueRecord, hidden = 0): PanelView {
       at: latest?.capturedAt ?? '',
       saves: latest?.coalescedSaves ?? 0,
     },
-    headline: headlineFor(record),
+    headline,
     timeline: buildTimeline(timelineInput(record)),
     tabs: tabsFor(record),
+    signOff: signOffControl(headline, record),
+    nudge: nudgeFor(record, viewer),
     hidden,
   };
 }

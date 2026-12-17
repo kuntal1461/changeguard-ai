@@ -139,6 +139,7 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
 | `config:{projectKey}` | Status-to-evidence mapping, acceptance criteria field id, rule weights and feedback, minor and high-risk path patterns, release gate settings | First-run detection, settings, rule feedback |
 | `config:global` | Defaults used when a project has no config | Install |
 | `codesync:cursor` | Last sync time per project for development information | Scheduled code sync |
+| `notified:{issueId}` | Last 20 "Notify QA" keys (requirement version plus code state), so one comment is written per requirement version + code state | Panel "Notify" action |
 
 **Issue record**
 
@@ -184,6 +185,8 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
 ```
 
 **Evidence lifecycle fields:** a dismissal is stored as `dismissal: { by, at, reason, version, prior }`. It covers changes up to `version` and `at`, so the same change does not make the evidence stale again, and `prior` (the stale state, cause and since) lets it be undone. Newer evidence in the same role sets `supersededBy: { id, at, prior }` on the older one, so a re-approval can be undone (`core/evidence/lifecycle.ts`).
+
+**Panel actions (T-0503, T-0805):** "Sign off this version" / "Re-approve current state" records evidence with `source: "button"` as the signed-in user (resolver context `accountId`, never the payload) on the current version and code baseline, then re-assesses; it is idempotent per version + code baseline + role + user (`operations/sign-off-version.ts`). "Why did this change?" stores the reason on `Version.reason` and adds a `version` audit entry; History also shows each version's reason (`operations/save-change-reason.ts`). "Notify QA" / "Ask QA to retest" runs only after the user confirms in a dialog: it adds one Jira comment as the user (asUser, `write:jira-work`) that mentions the stale approvers and gives the cause and reason, records a `remediation` audit entry, and is idempotent per version + code baseline through `notified:{issueId}` (`operations/notify-approvers.ts`). The editor nudge shows to the author of the current version while a sign-off is stale because of the requirement; the committer nudge shows to the author (Bitbucket `account_id`) of a material commit after a sign-off that is stale because of code.
 
 **Limits we hold ourselves to:** last 20 versions, last 50 code events, last 50 audit events and at most 10 echoes per issue. Field text is stored in full only for the latest version and each version with evidence, and file lists are capped at 100 paths per PR. Versions that have evidence are always kept, even beyond the last 20, because they are the diff baseline; the rest of the 20 are the most recent. This keeps every record well below the store's per-value size limit (240 KiB; check the current figure in the Forge storage docs). A record that is still too large after capping is refused with an error rather than silently cut (`adapters/storage/records.ts`).
 
