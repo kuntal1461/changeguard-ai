@@ -21,6 +21,20 @@ Entry format:
 
 
 
+## 2026-12-17 (late) — Claude (lead) + build agents — M4/M5/M6/M7 in parallel
+**Done:**
+- Parallel agents built, and the lead merged, checked (771 tests, forge lint clean apart from the `app.rovo` warning) and deployed to development (4.5.0):
+  - Remediation and actions: T-1001 to T-1003, T-0603, T-0903, T-0904.
+  - Rovo agent and actions: T-1401 to T-1404.
+  - Echoes and R15: T-0702 to T-0704 (Confluence search off).
+  - Panel polish: T-0806, T-0807, T-0506, T-1004.
+  - Code connection and release pack: T-1301 to T-1303, T-1204, T-1205.
+  - Submission drafts in docs/submission/ (T-1702, T-1704 to T-1706).
+- Commit file lists come from the Bitbucket diffstat API with `BITBUCKET_TOKEN` (ADR-0002 amendment 2). The app is no longer eligible for Runs on Atlassian.
+**Decisions:** design-doc branch (T-1201 to T-1203) held unmerged: it needs `read:page:confluence` and `search:confluence`, a Confluence install and `forge install --upgrade`, which wait for the user's yes.
+**Blocked / open:** `BITBUCKET_TOKEN` must be set again (it held the wrong text); the seed `--check` gets 401 from Jira and Confluence (needs a classic API token); Rovo is not on the site.
+**Next:** live checks of the `[~]` tasks; T-1602 "Simulate a push"; Teamwork Graph (T-0408, T-1501, T-1502).
+
 ## 2026-12-17 — Claude (lead) + build/review agents — M2 webhook, M3 panel, T-1103, T-1603
 **Done:**
 - Bitbucket signatures never verified behind the Forge web trigger, so the webhook also accepts a separate URL token (ADR-0002 amended).
