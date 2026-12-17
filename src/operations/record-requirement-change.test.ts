@@ -39,10 +39,10 @@ function payIssue(description: string, status = 'In Progress'): IssueData {
 }
 
 /** A status change as the event carries it; Jira also adds it to the issue's history. */
-const statusChange = (from: string, to: string) => {
+const statusChange = (from: string, to: string, author = 'qa') => {
   const items = [{ field: 'status', fieldId: 'status', fromString: from, toString: to }];
-  jira.addHistory('10102', { created: at(clock), items });
-  return { items };
+  const id = jira.addHistory('10102', { created: at(clock), author, items });
+  return { id, items };
 };
 
 let clock: number;
@@ -144,6 +144,7 @@ describe('recordRequirementChange', () => {
         version: 1,
         codeBaseline: { shas: [], prs: [{ id: 41, headSha: 'a1b2c3' }] },
         source: 'status:QA Approved',
+        historyId: '1',
         state: 'valid',
       },
     ]);
@@ -311,6 +312,78 @@ describe('recordRequirementChange', () => {
         [1, 'unknown'],
         [2, 'po'],
       ]);
+    });
+  });
+
+  describe('review fixes: history high-water mark, failed reads, races', () => {
+    const descEdit = (minute: number) =>
+      jira.addHistory('10102', {
+        created: at(minute),
+        author: 'po',
+        items: [{ field: 'description', fieldId: 'description' }],
+      });
+
+    it('on first sight marks only the event entry, so a queued sign-off is still read', async () => {
+      const first = descEdit(1);
+      const approval = statusChange('In QA', 'QA Approved');
+      descEdit(3);
+      jira.put(payIssue('Maximum transaction amount is ₹50,000.', 'QA Approved'));
+      // The trigger for the first edit runs late and sees the issue for the first time.
+      await recordRequirementChange(deps, {
+        issueId: '10102',
+        actor: 'po',
+        changelog: { id: first, items: [{ field: 'description', fieldId: 'description' }] },
+      });
+      expect((await deps.records.load('PAY', '10102'))!.lastHistoryId).toBe(first);
+      // The queued sign-off trigger still finds its entry.
+      clock = 5;
+      const { record } = await recordRequirementChange(deps, {
+        issueId: '10102',
+        actor: 'qa',
+        changelog: approval,
+      });
+      expect(record.evidence).toHaveLength(1);
+      expect(record.evidence[0]).toMatchObject({ kind: 'qa', historyId: approval.id });
+    });
+
+    it('throws (so the trigger retries) when history cannot be read for a tracked issue', async () => {
+      jira.put(payIssue('A'));
+      await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+      jira.getChangelog = async () => {
+        throw new Error('503');
+      };
+      await expect(
+        recordRequirementChange(deps, {
+          issueId: '10102',
+          actor: 'qa',
+          changelog: statusChange('In QA', 'QA Approved'),
+        }),
+      ).rejects.toThrow('503');
+    });
+
+    it('treats a sign-off as edited after when an edit lands between the two reads', async () => {
+      jira.put(payIssue('Maximum transaction amount is ₹1,00,000.'));
+      await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+      clock = 30;
+      const approval = statusChange('In QA', 'QA Approved');
+      const read = jira.getChangelog.bind(jira);
+      let calls = 0;
+      jira.getChangelog = async (id: string) => {
+        const result = await read(id);
+        if (++calls === 1) {
+          // The edit lands after the first read, before the fields are read.
+          descEdit(31);
+          jira.put(payIssue('Maximum transaction amount is ₹50,000.', 'QA Approved'));
+        }
+        return result;
+      };
+      const { record } = await recordRequirementChange(deps, {
+        issueId: '10102',
+        actor: 'qa',
+        changelog: approval,
+      });
+      expect(record.evidence[0]).toMatchObject({ version: 1, state: 'stale' });
+      expect(record.versions.map((v) => v.v)).toEqual([1, 2]);
     });
   });
 });

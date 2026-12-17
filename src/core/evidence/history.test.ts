@@ -50,6 +50,16 @@ describe('planHistories', () => {
     expect(planHistories([edit('1', 'po', 'assignee')], opts).lastEditor).toBeUndefined();
   });
 
+  it('counts older entries that name the field but carry no fieldId', () => {
+    const old: IssueHistory = {
+      id: '1',
+      created: 'x',
+      author: 'po',
+      items: [{ field: 'Fix Version' }],
+    };
+    expect(planHistories([old], opts).lastEditor).toBe('po');
+  });
+
   it('notes a non-sign-off status change', () => {
     const plan = planHistories([move('1', 'In QA')], opts);
     expect(plan).toMatchObject({ statusChanged: true, signOffs: [] });

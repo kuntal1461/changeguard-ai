@@ -33,7 +33,8 @@ import { ensureSetup } from './setup';
 export interface IssueEvent {
   issueId: string;
   actor?: AccountId;
-  changelog?: { items?: readonly ChangelogItem[] };
+  /** The event's own changelog; `id` is its Jira history id. */
+  changelog?: { id?: string; items?: readonly ChangelogItem[] };
 }
 
 export type ChangeOutcome =
@@ -56,15 +57,20 @@ export async function recordRequirementChange(
   const global = await ensureSetup(deps);
   // History first, then fields: the fields then hold at least every edit in that history.
   let history: IssueHistory[] | undefined;
+  let historyError: unknown;
   try {
     history = await deps.jira.getChangelog(event.issueId);
   } catch (err) {
+    historyError = err;
     deps.log?.(`ChangeGuard: could not read history for ${event.issueId}: ${String(err)}`);
   }
   const issue = await deps.jira.getIssue(event.issueId, global.acFieldId);
   const project = await deps.config.getProject(issue.projectKey);
   const now = deps.now();
   const stored = await deps.records.load(issue.projectKey, issue.id);
+  // Once we track history, a failed read must not fall back (it would replay or skip entries):
+  // throw so the trigger is retried.
+  if (historyError !== undefined && stored?.lastHistoryId !== undefined) throw historyError;
   let record: IssueRecord = {
     ...(stored ??
       emptyRecord({ issueId: issue.id, issueKey: issue.key, projectKey: issue.projectKey })),
@@ -76,12 +82,13 @@ export async function recordRequirementChange(
   // 0. What happened since last time, in Jira's order. With no usable history (first sight,
   //    a record from before history tracking, or a failed read) fall back to this event alone.
   const useHistory = Boolean(stored?.lastHistoryId !== undefined && history);
+  const eventHistoryId = event.changelog?.id !== undefined ? String(event.changelog.id) : undefined;
   const steps: IssueHistory[] = useHistory
     ? history!
     : event.changelog?.items?.length
       ? [
           {
-            id: 'event',
+            id: eventHistoryId ?? 'event',
             created: now,
             ...(event.actor ? { author: event.actor } : {}),
             items: event.changelog.items,
@@ -93,6 +100,13 @@ export async function recordRequirementChange(
     ...(global.acFieldId ? { acFieldId: global.acFieldId } : {}),
     statusMap: project.statusMap,
   });
+  // The fields may already hold an edit made after the history we read (it landed between the
+  // two reads). Then every sign-off in this batch counts as edited after: errs towards stale.
+  if (useHistory && plan.signOffs.length) {
+    const recheck = await deps.jira.getChangelog(event.issueId);
+    const [first, second] = [maxId(history!), maxId(recheck)];
+    if (second && isNewer(second, first)) for (const s of plan.signOffs) s.editedAfter = true;
+  }
   const actor = plan.lastEditor ?? event.actor ?? UNKNOWN_ACTOR;
   // A status change ends the quick-save merge window.
   const allowMerge = !plan.statusChanged;
@@ -101,9 +115,14 @@ export async function recordRequirementChange(
     for (const step of steps) {
       const version = last(record.versions);
       if (!version) continue;
-      const by = step.by ?? event.actor ?? UNKNOWN_ACTOR;
+      // Each history entry gives at most one sign-off (replays and races add nothing).
+      if (step.historyId !== 'event' && record.evidence.some((e) => e.historyId === step.historyId))
+        continue;
+      // In a batch the event's actor belongs to another entry, so only trust it for its own.
+      const by = step.by ?? (useHistory ? UNKNOWN_ACTOR : (event.actor ?? UNKNOWN_ACTOR));
       const evidence: Evidence = {
         id: deps.newId(),
+        ...(step.historyId !== 'event' ? { historyId: step.historyId } : {}),
         kind: step.kind,
         by,
         at: step.at,
@@ -176,8 +195,14 @@ export async function recordRequirementChange(
   // 3. Sign-offs with no later edit go on the current version.
   addSignOffs(plan.signOffs.filter((s) => !before.includes(s)));
 
-  // '0' marks "history read, nothing in it yet", so the next event reads history too.
-  const newest = history ? (maxId(history) ?? '0') : undefined;
+  // High-water mark: only as far as we actually handled. On the history path that is all of
+  // it ('0' = read, nothing yet). On the fallback path it is the event's own entry, so entries
+  // queued behind it are still read later; with no event entry (panel, webhook) it stays unset.
+  const newest = useHistory
+    ? (maxId(history!) ?? '0')
+    : history && !history.length
+      ? '0'
+      : eventHistoryId;
   if (newest && isNewer(newest, record.lastHistoryId))
     record = { ...record, lastHistoryId: newest };
 

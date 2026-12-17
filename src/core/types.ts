@@ -139,6 +139,8 @@ export interface Evidence {
   designDoc?: { pageId: string; version: number };
   /** How it was recorded, e.g. "status:QA Approved", "button", "pr:41:merged". */
   source: string;
+  /** Jira history (changelog) id of the status change that gave it, so it is recorded once. */
+  historyId?: string;
   state: EvidenceState;
   staleCause?: DriftType;
   staleSince?: StaleSince;

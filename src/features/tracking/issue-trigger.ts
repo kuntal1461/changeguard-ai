@@ -10,7 +10,7 @@ export interface JiraIssueEvent {
   issue?: { id?: string; key?: string };
   atlassianId?: string;
   user?: { accountId?: string };
-  changelog?: { items?: ChangelogItem[] };
+  changelog?: { id?: string | number; items?: ChangelogItem[] };
 }
 
 export async function issueTrigger(event: JiraIssueEvent): Promise<void> {
@@ -22,7 +22,14 @@ export async function issueTrigger(event: JiraIssueEvent): Promise<void> {
       ...((event.atlassianId ?? event.user?.accountId)
         ? { actor: (event.atlassianId ?? event.user?.accountId)! }
         : {}),
-      ...(event.changelog ? { changelog: event.changelog } : {}),
+      ...(event.changelog
+        ? {
+            changelog: {
+              ...(event.changelog.id !== undefined ? { id: String(event.changelog.id) } : {}),
+              ...(event.changelog.items ? { items: event.changelog.items } : {}),
+            },
+          }
+        : {}),
     });
   } catch (err) {
     console.error(`ChangeGuard: could not record ${event.issue?.key ?? issueId}`, err);

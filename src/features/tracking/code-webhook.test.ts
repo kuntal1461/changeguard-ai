@@ -24,6 +24,7 @@ const request = (
 
 beforeEach(() => {
   process.env.WEBHOOK_SECRET = 's3cret';
+  process.env.WEBHOOK_URL_TOKEN = 't0ken';
   recordCodeDelivery.mockReset();
 });
 
@@ -49,13 +50,14 @@ describe('codeWebhook', () => {
   });
 
   it('accepts an unsigned delivery whose URL carries the secret as token (Bitbucket)', async () => {
-    const out = await codeWebhook(request({ 'x-github-event': ['push'] }, { token: ['s3cret'] }));
+    const out = await codeWebhook(request({ 'x-github-event': ['push'] }, { token: ['t0ken'] }));
     expect(out).toEqual({ outputKey: 'accepted' });
     expect(recordCodeDelivery).toHaveBeenCalledOnce();
   });
 
   it('rejects a wrong or empty token, even with a bad signature present', async () => {
-    for (const token of ['s3cre', 's3cret ', '']) {
+    // The signing secret is not a valid URL token.
+    for (const token of ['t0ke', 't0ken ', '', 's3cret']) {
       expect(
         await codeWebhook(
           request(
@@ -70,6 +72,7 @@ describe('codeWebhook', () => {
 
   it('rejects everything when no secret is configured', async () => {
     delete process.env.WEBHOOK_SECRET;
+    delete process.env.WEBHOOK_URL_TOKEN;
     expect(
       await codeWebhook(
         request({ 'x-github-event': ['push'], 'x-hub-signature-256': [sign(body, 's3cret')] }),

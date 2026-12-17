@@ -1,8 +1,9 @@
 /**
  * Forge web trigger for Bitbucket and GitHub repository webhooks (T-0405, ADR-0002).
  * Static response (keeps the app eligible for "Runs on Atlassian"): the handler only picks an
- * output. The shared secret comes from the encrypted Forge variable WEBHOOK_SECRET. A delivery
- * is trusted when its HMAC signature verifies, or when the URL carries `?token=<secret>`
+ * output. Secrets are encrypted Forge variables: WEBHOOK_SECRET signs (HMAC), WEBHOOK_URL_TOKEN
+ * is a separate URL token. A delivery is trusted when its signature verifies, or when the URL
+ * carries `?token=<WEBHOOK_URL_TOKEN>`
  * (Bitbucket Cloud: its signature never verified behind the web trigger, see ADR-0002).
  */
 import type { WebTriggerRequest } from '@forge/api';
@@ -18,12 +19,10 @@ export type WebhookOutput = { outputKey: 'accepted' | 'rejected' | 'failed' };
 export async function codeWebhook(request: WebTriggerRequest): Promise<WebhookOutput> {
   const body = request.body ?? '';
   const headers = request.headers ?? {};
-  const how = authenticate(
-    body,
-    headers,
-    request.queryParameters ?? {},
-    process.env.WEBHOOK_SECRET,
-  );
+  const how = authenticate(body, headers, request.queryParameters ?? {}, {
+    signing: process.env.WEBHOOK_SECRET,
+    urlToken: process.env.WEBHOOK_URL_TOKEN,
+  });
   if (!how) {
     console.warn('ChangeGuard webhook: rejected a call with a missing or wrong signature or token');
     return { outputKey: 'rejected' };

@@ -53,10 +53,23 @@ export function isNewer(a: string, b: string | undefined): boolean {
   return Number.isNaN(x) || Number.isNaN(y) ? a > b : x > y;
 }
 
+/** Changelog `field` names (older entries carry no `fieldId`), lower-case. */
+const TRACKED_FIELD_NAMES = new Set([
+  'summary',
+  'description',
+  'component',
+  'fix version',
+  'priority',
+  'labels',
+  'acceptance criteria',
+]);
+
 function editsTracked(items: readonly ChangelogItem[], tracked: ReadonlySet<string>): boolean {
   return items.some((i) => {
     const id = typeof i['fieldId'] === 'string' ? i['fieldId'] : undefined;
-    return id !== undefined && tracked.has(id);
+    if (id !== undefined) return tracked.has(id);
+    const name = typeof i['field'] === 'string' ? i['field'].toLowerCase() : undefined;
+    return name !== undefined && TRACKED_FIELD_NAMES.has(name);
   });
 }
 
