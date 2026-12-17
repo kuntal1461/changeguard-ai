@@ -76,4 +76,23 @@ describe('buildImpactSet', () => {
   it('is empty when nothing is linked', () => {
     expect(buildImpactSet({})).toEqual([]);
   });
+
+  it('gives the likely code areas to check when no linked PR lists files (FR-44)', () => {
+    expect(
+      buildImpactSet({
+        tests: [{ key: 'PAY-110' }],
+        prs: [{ id: 3 }],
+        likelyAreas: ['payment-service/src/payment/', 'payment-service/src/payment/'],
+      }),
+    ).toEqual([
+      { kind: 'test', key: 'PAY-110', action: 'Retest' },
+      { kind: 'file', path: 'payment-service/src/payment/', action: 'Check' },
+    ]);
+  });
+
+  it('leaves the likely code areas out once a PR lists real files', () => {
+    expect(
+      buildImpactSet({ prs: [{ id: 1, files: ['a.ts'] }], likelyAreas: ['app/src/'] }),
+    ).toEqual([{ kind: 'file', path: 'a.ts', pr: 1, action: 'Review' }]);
+  });
 });

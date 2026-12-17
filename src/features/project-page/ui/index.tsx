@@ -1,9 +1,14 @@
 /**
- * Project page (UI Kit): release readiness cards (T-1101), the stale table with filters
- * (T-1102), per-issue history (T-1105), the CSV audit export (T-1106) and the release gate
- * override (T-1104). Data comes from the resolver; text comes from shared/copy.ts only.
+ * Project page (UI Kit), in three tabs:
+ * - Releases: readiness cards (T-1101), the stale table with filters (T-1102), per-issue history
+ *   (T-1105) and the release gate override (T-1104).
+ * - Code connection: repository health and setup steps (T-1301), link suggestions with
+ *   confirm/reject (T-1302).
+ * - Exports: the CSV audit export (T-1106), the release sign-off pack (T-1204) and the release
+ *   notes draft (T-1205).
+ * Data comes from the resolver; text comes from shared/copy.ts only.
  *
- * UI Kit has no file download, so the CSV is shown in a code block to copy into a .csv file.
+ * UI Kit has no file download, so CSV and final notes are shown in a code block to copy.
  */
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
@@ -14,6 +19,8 @@ import ForgeReconciler, {
   Inline,
   Label,
   Link,
+  List,
+  ListItem,
   Lozenge,
   Modal,
   ModalBody,
@@ -25,6 +32,10 @@ import ForgeReconciler, {
   Select,
   Spinner,
   Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
   Text,
   TextArea,
 } from '@forge/react';
@@ -32,7 +43,16 @@ import { invoke } from '@forge/bridge';
 import type { Readiness, StaleRow } from '../../../operations/get-release-readiness';
 import { copy } from '../../../shared/copy';
 import type { AuditLine } from '../audit-model';
-import type { AuditResponse, CsvResponse, OverrideResponse, ReadinessResponse } from '../resolver';
+import type { SuggestedChange } from '../../../operations/get-code-connection';
+import type {
+  AuditResponse,
+  ConnectionResponse,
+  CsvResponse,
+  LinkDecisionResponse,
+  NotesResponse,
+  OverrideResponse,
+  ReadinessResponse,
+} from '../resolver';
 import {
   cardView,
   filterOptions,
@@ -356,6 +376,350 @@ const Export = ({ readiness }: { readiness: Readiness }) => {
   );
 };
 
+const versionOptions = (readiness: Readiness): Option[] =>
+  readiness.cards.map((c) => ({ label: c.name, value: c.name }));
+
+const VersionPicker = ({
+  id,
+  readiness,
+  value,
+  onChange,
+}: {
+  id: string;
+  readiness: Readiness;
+  value: string;
+  onChange: (v: string) => void;
+}) => {
+  const versions = versionOptions(readiness);
+  return (
+    <Stack space="space.050">
+      <Label labelFor={id}>{copy.csv.version}</Label>
+      <Select
+        inputId={id}
+        options={versions}
+        value={versions.find((o) => o.value === value) ?? null}
+        onChange={(o: Option | null) => onChange(o?.value ?? '')}
+      />
+    </Stack>
+  );
+};
+
+/** Release sign-off pack (T-1204): CSV only (no Confluence scopes). */
+const SignOffPack = ({ readiness }: { readiness: Readiness }) => {
+  const [version, setVersion] = useState<string>(readiness.cards[0]?.name ?? '');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<CsvResponse | null>(null);
+  const t = copy.releasePack;
+  const build = async () => {
+    setBusy(true);
+    setResult(await call<CsvResponse>('exportSignOffPack', { version }, { ok: false }));
+    setBusy(false);
+  };
+  return (
+    <Stack space="space.150">
+      <Heading size="medium">{t.heading}</Heading>
+      <Text>{t.help}</Text>
+      <Inline space="space.100" alignBlock="end">
+        <VersionPicker
+          id="pack-version"
+          readiness={readiness}
+          value={version}
+          onChange={setVersion}
+        />
+        <Button isDisabled={!version || busy} onClick={() => void build()}>
+          {t.build}
+        </Button>
+      </Inline>
+      {busy ? <Spinner /> : null}
+      {result && !result.ok ? (
+        <SectionMessage appearance="error">
+          <Text>{t.failed}</Text>
+        </SectionMessage>
+      ) : null}
+      {result && result.ok ? (
+        <Stack space="space.100">
+          <Text>{t.ready(result.rows, result.version)}</Text>
+          {result.truncated ? <Text>{copy.csv.truncated(result.limit)}</Text> : null}
+          <CodeBlock text={result.text} language="text" showLineNumbers={false} />
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+};
+
+/** Release notes draft (T-1205): edit in a text area, then copy the final text. Writes nothing. */
+const ReleaseNotes = ({ readiness }: { readiness: Readiness }) => {
+  const [version, setVersion] = useState<string>(readiness.cards[0]?.name ?? '');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [final, setFinal] = useState<string | null>(null);
+  const t = copy.releaseNotes;
+  const build = async () => {
+    setBusy(true);
+    setFinal(null);
+    const r = await call<NotesResponse>('draftReleaseNotes', { version }, { ok: false });
+    setBusy(false);
+    setFailed(!r.ok);
+    setDraft(r.ok ? r.text : null);
+  };
+  return (
+    <Stack space="space.150">
+      <Heading size="medium">{t.heading}</Heading>
+      <Text>{t.help}</Text>
+      <Inline space="space.100" alignBlock="end">
+        <VersionPicker
+          id="notes-version"
+          readiness={readiness}
+          value={version}
+          onChange={setVersion}
+        />
+        <Button isDisabled={!version || busy} onClick={() => void build()}>
+          {t.build}
+        </Button>
+      </Inline>
+      {busy ? <Spinner /> : null}
+      {failed ? (
+        <SectionMessage appearance="error">
+          <Text>{t.failed}</Text>
+        </SectionMessage>
+      ) : null}
+      {draft !== null ? (
+        <Stack space="space.100">
+          <Label labelFor="notes-draft">{t.editLabel}</Label>
+          <TextArea
+            id="notes-draft"
+            value={draft}
+            minimumRows={12}
+            onChange={(e) => {
+              setDraft(String(e.target.value ?? ''));
+              setFinal(null);
+            }}
+          />
+          <Inline>
+            <Button appearance="primary" isDisabled={!draft.trim()} onClick={() => setFinal(draft)}>
+              {t.publish}
+            </Button>
+          </Inline>
+        </Stack>
+      ) : null}
+      {final !== null ? (
+        <Stack space="space.100">
+          <Text>{t.published}</Text>
+          <CodeBlock text={final} language="text" showLineNumbers={false} />
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+};
+
+const c = copy.connection;
+
+const SetupSteps = ({ setup }: { setup: { isAdmin: boolean; url?: string } }) => (
+  <Stack space="space.100">
+    <Heading size="small">{c.setupHeading}</Heading>
+    {!setup.isAdmin ? <Text>{c.setupAdminOnly}</Text> : null}
+    {setup.isAdmin && setup.url ? (
+      <Stack space="space.050">
+        <Text>{c.setupUrlLabel}</Text>
+        <CodeBlock text={c.setupUrl(setup.url)} language="text" showLineNumbers={false} />
+        <Text>{c.tokenWhere}</Text>
+      </Stack>
+    ) : null}
+    {setup.isAdmin && !setup.url ? <Text>{c.setupUrlMissing}</Text> : null}
+    <List type="ordered">
+      {c.bitbucketSteps.map((step, i) => (
+        <ListItem key={i}>{step}</ListItem>
+      ))}
+    </List>
+    <List type="ordered">
+      {c.githubSteps.map((step, i) => (
+        <ListItem key={i}>{step}</ListItem>
+      ))}
+    </List>
+  </Stack>
+);
+
+const CONFIDENCE_APPEARANCE: Record<string, 'success' | 'inprogress' | 'default'> = {
+  high: 'success',
+  medium: 'inprogress',
+  low: 'default',
+};
+
+const changeLabel = (ch: SuggestedChange) =>
+  c.change(ch.prId !== undefined ? 'pr' : 'commit', ch.sha.slice(0, 7), ch.title, ch.prId);
+
+const Suggestions = ({ view, reload }: { view: ConnectionView; reload: () => void }) => {
+  const [asking, setAsking] = useState<{ change: SuggestedChange; key: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const decide = async (name: 'confirmLink' | 'rejectLink', ch: SuggestedChange, key: string) => {
+    setBusy(true);
+    const r = await call<LinkDecisionResponse>(
+      name,
+      { repo: ch.repo, sha: ch.sha, issueKey: key },
+      { ok: false, reason: 'unavailable' },
+    );
+    setBusy(false);
+    setAsking(null);
+    setMessage(
+      r.ok
+        ? {
+            ok: true,
+            text: name === 'confirmLink' ? c.confirmed(r.issueKey) : c.rejected(r.issueKey),
+          }
+        : { ok: false, text: c.errors[r.reason] ?? c.errors.unavailable! },
+    );
+    if (r.ok) reload();
+  };
+
+  return (
+    <Stack space="space.150">
+      <Heading size="small">{c.suggestionsHeading}</Heading>
+      <Text>{c.suggestionsHelp}</Text>
+      {message ? (
+        <SectionMessage appearance={message.ok ? 'success' : 'error'}>
+          <Text>{message.text}</Text>
+        </SectionMessage>
+      ) : null}
+      {view.suggestions.length === 0 ? <Text>{c.noSuggestions}</Text> : null}
+      {view.suggestions.map((ch) => (
+        <Stack key={`${ch.repo}:${ch.sha}`} space="space.100">
+          <Inline space="space.100" shouldWrap alignBlock="center">
+            <Text>{changeLabel(ch)}</Text>
+            <Text>{c.onBranch(ch.branch, ch.repo)}</Text>
+            {ch.url ? (
+              <Link href={ch.url} openNewTab>
+                {c.openOnHost}
+              </Link>
+            ) : null}
+          </Inline>
+          {ch.suggestions.map((s) => (
+            <Inline key={s.key} space="space.100" shouldWrap alignBlock="center">
+              <Lozenge appearance={CONFIDENCE_APPEARANCE[s.confidence] ?? 'default'}>
+                {c.confidence[s.confidence] ?? s.confidence}
+              </Lozenge>
+              <Link href={`/browse/${s.key}`}>{s.key}</Link>
+              <Text>{s.summary}</Text>
+              <Text>{c.why(s.signals.map((x) => c.signals[x] ?? x))}</Text>
+              <Button isDisabled={busy} onClick={() => setAsking({ change: ch, key: s.key })}>
+                {c.confirm}
+              </Button>
+              <Button
+                appearance="subtle"
+                isDisabled={busy}
+                onClick={() => void decide('rejectLink', ch, s.key)}
+              >
+                {c.reject}
+              </Button>
+            </Inline>
+          ))}
+        </Stack>
+      ))}
+      {view.unlinkedCount > view.suggestions.length ? (
+        <Text>{c.unlinkedOther(view.unlinkedCount - view.suggestions.length)}</Text>
+      ) : null}
+      <ModalTransition>
+        {asking ? (
+          <Modal onClose={() => setAsking(null)}>
+            <ModalHeader>
+              <ModalTitle>{c.confirmTitle(asking.key)}</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <Text>{c.confirmBody(changeLabel(asking.change), asking.key)}</Text>
+            </ModalBody>
+            <ModalFooter>
+              <Button appearance="subtle" onClick={() => setAsking(null)}>
+                {c.cancel}
+              </Button>
+              <Button
+                appearance="primary"
+                isDisabled={busy}
+                onClick={() => void decide('confirmLink', asking.change, asking.key)}
+              >
+                {c.confirm}
+              </Button>
+            </ModalFooter>
+          </Modal>
+        ) : null}
+      </ModalTransition>
+    </Stack>
+  );
+};
+
+type ConnectionView = Extract<ConnectionResponse, { ok: true }>['view'];
+
+/** Code connection card (T-1301) and link suggestions (T-1302). */
+const Connection = () => {
+  const [state, setState] = useState<ConnectionResponse | null>(null);
+  const load = () =>
+    void call<ConnectionResponse>('getConnection', undefined, { ok: false }).then(setState);
+  useEffect(load, []);
+  if (!state) return <Spinner label={c.loading} />;
+  if (!state.ok)
+    return (
+      <SectionMessage appearance="error">
+        <Text>{c.unavailable}</Text>
+      </SectionMessage>
+    );
+  const { health, setup } = state.view;
+  const status = health.connected ? c.connected : health.repos.length ? c.stale : c.never;
+  const h = c.repoColumns;
+  return (
+    <Stack space="space.200">
+      <Heading size="medium">{c.heading}</Heading>
+      <SectionMessage
+        appearance={health.connected ? 'success' : health.repos.length ? 'warning' : 'information'}
+      >
+        <Text>{status}</Text>
+        {health.share !== undefined ? (
+          <Text>{c.share(health.linked, health.commits, Math.round(health.share * 100))}</Text>
+        ) : null}
+        {health.share !== undefined ? (
+          <Text>{health.meetsTarget ? c.shareMet : c.shareLow}</Text>
+        ) : null}
+      </SectionMessage>
+      {health.repos.length ? (
+        <DynamicTable
+          caption={c.heading}
+          head={{
+            cells: [
+              { key: 'repo', content: h.repo },
+              { key: 'host', content: h.host },
+              { key: 'last', content: h.last },
+              { key: 'commits', content: h.commits },
+              { key: 'linked', content: h.linked },
+            ],
+          }}
+          rows={health.repos.map((r) => ({
+            key: r.repo,
+            cells: [
+              { key: 'repo', content: r.repo },
+              { key: 'host', content: c.hosts[r.host] ?? r.host },
+              {
+                key: 'last',
+                content: (
+                  <Inline space="space.100">
+                    <Text>{shortTime(r.lastDeliveryAt)}</Text>
+                    <Lozenge appearance={r.active ? 'success' : 'default'}>
+                      {r.active ? c.active : c.quiet}
+                    </Lozenge>
+                  </Inline>
+                ),
+              },
+              { key: 'commits', content: String(r.commits) },
+              { key: 'linked', content: c.pct(r.share) },
+            ],
+          }))}
+        />
+      ) : null}
+      <Suggestions view={state.view} reload={load} />
+      <SetupSteps setup={setup} />
+    </Stack>
+  );
+};
+
 const App = () => {
   const [state, setState] = useState<ReadinessResponse | null>(null);
   const load = () =>
@@ -374,10 +738,30 @@ const App = () => {
   return (
     <Stack space="space.400">
       <Heading size="large">{p.title}</Heading>
-      <Text>{r.gate.enabled ? p.gateOn(r.gate.targetStatus) : p.gateOff}</Text>
-      <Cards readiness={r} />
-      <StaleTable readiness={r} reload={load} />
-      <Export readiness={r} />
+      <Tabs id="changeguard-project-tabs">
+        <TabList>
+          <Tab>{copy.projectTabs.releases}</Tab>
+          <Tab>{copy.projectTabs.code}</Tab>
+          <Tab>{copy.projectTabs.exports}</Tab>
+        </TabList>
+        <TabPanel>
+          <Stack space="space.400">
+            <Text>{r.gate.enabled ? p.gateOn(r.gate.targetStatus) : p.gateOff}</Text>
+            <Cards readiness={r} />
+            <StaleTable readiness={r} reload={load} />
+          </Stack>
+        </TabPanel>
+        <TabPanel>
+          <Connection />
+        </TabPanel>
+        <TabPanel>
+          <Stack space="space.400">
+            <Export readiness={r} />
+            <SignOffPack readiness={r} />
+            <ReleaseNotes readiness={r} />
+          </Stack>
+        </TabPanel>
+      </Tabs>
     </Stack>
   );
 };

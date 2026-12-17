@@ -20,6 +20,7 @@ import {
 import { propertySummary, roleLabel } from '../core/summary/property-summary';
 import type { AuditEntry, Echo, IsoTime, IssueRecord, ProjectConfig } from '../core/types';
 import type { TrackingDeps } from './deps';
+import { likelyAreasFor } from './code-connection';
 import { assessConfigFor } from './engine-config';
 import { issueFacts } from './issue-facts';
 import { applySeverityPolicy } from './severity-policy';
@@ -41,9 +42,10 @@ export function assessWithEchoes(
   project: ProjectConfig,
   now: IsoTime,
   echoes?: readonly Echo[],
+  likelyAreas: readonly string[] = [],
 ): { result: AssessResult; values: EchoValue[] } {
   const cfg = assessConfigFor(project);
-  const facts = issueFacts(issue, record, echoes);
+  const facts = issueFacts(issue, record, echoes, likelyAreas);
   const first = assess(record, facts, cfg, now);
   const values = echoValuesOf(record, first);
   const kept = keepCurrentEchoes(facts.echoes, values);
@@ -100,7 +102,8 @@ export async function refreshIssue(
   options: { echoes?: readonly Echo[] } = {},
 ): Promise<IssueRecord> {
   const now = deps.now();
-  const { result, values } = assessWithEchoes(record, issue, project, now, options.echoes);
+  const areas = await likelyAreasFor(deps.codeConnection, record, deps.log);
+  const { result, values } = assessWithEchoes(record, issue, project, now, options.echoes, areas);
 
   const audit = [...record.audit, ...extraAudit];
   for (const e of result.evidence) {

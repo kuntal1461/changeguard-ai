@@ -2,6 +2,7 @@
 import type { JiraCommentsPort } from '../adapters/jira/comments';
 import type { JiraIssuesPort } from '../adapters/jira/issues';
 import type { JiraSearchPort } from '../adapters/jira/search';
+import type { CodeConnectionStore } from '../adapters/storage/code-connection';
 import type { ConfigStore } from '../adapters/storage/config';
 import type { EchoQueuePort } from '../adapters/queue/echo-queue';
 import type { EchoScanLog } from '../adapters/storage/echo-scans';
@@ -31,4 +32,10 @@ export interface TrackingDeps {
    * issue trigger path sets it; without it an epic change marks nothing on its children.
    */
   hierarchy?: { search: JiraSearchPort };
+  /**
+   * Code connection state (T-1301 to T-1303): the webhook records repository health, unlinked
+   * commits and the component-to-code map; re-assessment reads the map for "likely code area".
+   * Optional: without it, none of that is recorded or used.
+   */
+  codeConnection?: CodeConnectionStore;
 }

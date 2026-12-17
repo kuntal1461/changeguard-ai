@@ -17,6 +17,10 @@ export interface SearchedIssue {
   fixVersionDetails?: Array<{ name: string; released: boolean }>;
   /** Display name, when the issue has an assignee. */
   assignee?: string;
+  /** Account id of the assignee (link suggestions, T-1302). */
+  assigneeAccountId?: string;
+  /** Status category key: "new", "indeterminate" (in progress) or "done". */
+  statusCategory?: string;
 }
 
 export interface ProjectVersion {
@@ -50,9 +54,9 @@ interface RawSearchIssue {
   key: string;
   fields?: {
     summary?: string;
-    status?: { name?: string };
+    status?: { name?: string; statusCategory?: { key?: string } };
     fixVersions?: Array<{ name?: string; released?: boolean }>;
-    assignee?: { displayName?: string } | null;
+    assignee?: { displayName?: string; accountId?: string } | null;
   };
 }
 interface RawSearchPage {
@@ -74,6 +78,8 @@ export function toSearchedIssue(raw: RawSearchIssue): SearchedIssue {
       v.name ? [{ name: v.name, released: Boolean(v.released) }] : [],
     ),
     ...(f.assignee?.displayName ? { assignee: f.assignee.displayName } : {}),
+    ...(f.assignee?.accountId ? { assigneeAccountId: f.assignee.accountId } : {}),
+    ...(f.status?.statusCategory?.key ? { statusCategory: f.status.statusCategory.key } : {}),
   };
 }
 
