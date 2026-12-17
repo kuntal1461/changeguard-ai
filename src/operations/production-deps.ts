@@ -17,6 +17,7 @@ import { createConfigStore } from '../adapters/storage/config';
 import { createGateOverrideStore } from '../adapters/storage/gate-overrides';
 import { forgeKvs } from '../adapters/storage/kv';
 import { createNotificationLog } from '../adapters/storage/notifications';
+import { createPanelPrefsStore } from '../adapters/storage/panel-prefs';
 import { createRecordStore } from '../adapters/storage/records';
 import { createRemediationLog } from '../adapters/storage/remediations';
 import { createRuleFeedbackLog } from '../adapters/storage/rule-feedback';
@@ -26,6 +27,7 @@ import type { ChangeImpactDeps } from './get-change-impact';
 import type { StaleListDeps } from './list-stale-approvals';
 import type { SettingsDeps } from './update-project-settings';
 import type { NotifyDeps } from './notify-approvers';
+import type { PrefsDeps } from './panel-preferences';
 import type { ReleaseGateDeps } from './check-release-gate';
 import type { ReadinessDeps } from './get-release-readiness';
 import type { VersionExportDeps } from './get-version-export';
@@ -54,6 +56,7 @@ export function productionDeps(who: Who): TrackingDeps {
             notifications: createNotificationLog(forgeKvs),
           },
           echoes: { queue: createEchoQueue(), scans: createEchoScanLog(forgeKvs) },
+          hierarchy: { search: createJiraSearch(jiraAs('app')) },
         }
       : {}),
   };
@@ -168,3 +171,8 @@ export function releaseGateDeps(): ReleaseGateDeps {
 
 /** Read-only: the viewer's rule feedback list for the panel's undo buttons. */
 export const ruleFeedbackLog = () => createRuleFeedbackLog(forgeKvs);
+
+/** The viewer's own panel preferences (view picked, tour done), keyed by their account id. */
+export function prefsDeps(): PrefsDeps {
+  return { prefs: createPanelPrefsStore(forgeKvs), now: () => new Date().toISOString() };
+}

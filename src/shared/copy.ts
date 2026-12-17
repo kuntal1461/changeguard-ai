@@ -269,6 +269,82 @@ export const copy = {
     exists: (name: string) => `You already have "${name}".`,
     failed: 'The filter was not saved. Try again.',
   },
+  /** Status words shown next to every status colour and icon (T-0807, FR-48). */
+  status: {
+    current: 'Current',
+    check: 'Check',
+    stale: 'Stale',
+    notApproved: 'Not approved',
+  },
+  /** First-run tour (T-0807, FR-48). Remembered per user once finished or skipped. */
+  tour: {
+    title: 'New to ChangeGuard?',
+    stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
+    steps: [
+      {
+        title: 'Story, sign-offs and code side by side',
+        body: 'The timeline shows each story version, each sign-off and each commit in time order. Anything that changed after a sign-off says "stale" and is drawn red.',
+      },
+      {
+        title: 'Is the sign-off still good?',
+        body: 'The message under the timeline answers that in one line: who signed off, what changed since, and the risk. It always has a word and an icon, not just a colour.',
+      },
+      {
+        title: 'Tabs for your role',
+        body: 'The tabs open on what your role needs: QA on Impact, product owners on What changed, developers on Code. Change it with "View as".',
+      },
+      {
+        title: 'Nothing is written without you',
+        body: 'Every button that changes Jira asks you first. Use Tab and Shift+Tab to move, Enter or Space to press, the arrow keys to switch tabs, and Escape to close a dialog.',
+      },
+    ] as ReadonlyArray<{ title: string; body: string }>,
+    back: 'Back',
+    next: 'Next',
+    done: 'Done',
+    skip: 'Skip tour',
+    again: 'Show the tour again',
+    failed: 'Your tour choice was not saved. Try again.',
+  },
+  /** "Draft test updates" (T-1004, FR-24): opens the ChangeGuard Rovo agent with a request. */
+  draftTests: {
+    button: 'Draft test updates',
+    hint: 'Opens ChangeGuard in Rovo chat with a prepared request. Rovo writes drafts only; nothing is created.',
+    prompt: (issueKey: string) =>
+      `Draft updated test cases for ${issueKey}: write one Given/When/Then test for each acceptance criterion that changed since the last sign-off, and name the linked test each one updates. Do not create anything.`,
+    unavailable:
+      'Rovo chat could not open here. Open Rovo chat, pick the ChangeGuard agent and paste this request:',
+  },
+  /** Role-aware default view (T-0806, FR-47). */
+  role: {
+    name: {
+      qa: 'QA',
+      product: 'Product owner',
+      dev: 'Developer',
+      release: 'Release manager',
+    } as Record<'qa' | 'product' | 'dev' | 'release', string>,
+    because: {
+      'sign-off': 'your sign-offs',
+      edit: 'your edits to this story',
+      code: 'your commits',
+    } as Record<'sign-off' | 'edit' | 'code', string>,
+    label: 'View as',
+    auto: (inferred?: string) => (inferred ? `Automatic (${inferred})` : 'Automatic'),
+    noteInferred: (role: string, tab: string, because: string) =>
+      `Opened on ${tab} for ${role}, based on ${because}. Every tab is still available.`,
+    notePicked: (role: string, tab: string) =>
+      `Opened on ${tab} because you chose the ${role} view.`,
+    noteNone: 'Opened on What changed. Pick a view to open on the tab you use most.',
+    saved: (role: string) => `The panel now opens in the ${role} view for you.`,
+    savedAuto: 'The panel now picks your view from your own sign-offs, edits and commits.',
+    failed: 'Your view was not saved. Try again.',
+    projectPage: 'Release readiness for the whole project',
+    projectPageHint: 'See every stale sign-off by fix version on the ChangeGuard project page.',
+  },
+  /** Hierarchy propagation (T-0506, FR-16): an epic change marks its children amber. */
+  hierarchy: {
+    audit: (roles: readonly string[], epicKey: string, v: number) =>
+      `${joinList(roles)} sign-off${roles.length === 1 ? '' : 's'} may be out of date: epic ${epicKey} changed (v${v})`,
+  },
   field: {
     summary: 'Summary',
     description: 'Description',
@@ -603,6 +679,9 @@ export const copy = {
     codeLane: 'Code',
     allCurrent: 'All sign-offs match the current story and code.',
     staleMarker: 'stale',
+    checkMarker: 'check',
+    currentMarker: 'current',
+    changedMarker: 'changed',
     minorChange: 'minor',
     changedAfterSignOff: 'changed after sign-off',
   },

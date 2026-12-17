@@ -1,6 +1,7 @@
 /** What operations need from the outside world. Features build the real ones; tests use fakes. */
 import type { JiraCommentsPort } from '../adapters/jira/comments';
 import type { JiraIssuesPort } from '../adapters/jira/issues';
+import type { JiraSearchPort } from '../adapters/jira/search';
 import type { ConfigStore } from '../adapters/storage/config';
 import type { EchoQueuePort } from '../adapters/queue/echo-queue';
 import type { EchoScanLog } from '../adapters/storage/echo-scans';
@@ -25,4 +26,9 @@ export interface TrackingDeps {
    * one search per version + removed values; the panel and agents only read stored echoes.
    */
   echoes?: { queue: EchoQueuePort; scans: EchoScanLog };
+  /**
+   * Hierarchy propagation (FR-16, T-0506): finds an epic's children (JQL as the app). Only the
+   * issue trigger path sets it; without it an epic change marks nothing on its children.
+   */
+  hierarchy?: { search: JiraSearchPort };
 }

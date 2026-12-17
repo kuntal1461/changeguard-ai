@@ -6,14 +6,21 @@ import {
   pay118Current,
 } from '../../../test/fixtures/records';
 import type { IssueRecord } from '../../core/types';
+import { TAB_ORDER } from './role';
 import {
   comparisonKey,
+  draftTestsFor,
   headlineFor,
   nudgeFor,
   panelView,
+  ROVO_AGENT,
   signOffControl,
+  STATUS_MARK,
   tabsFor,
+  timelineInput,
+  tourFor,
 } from './view-model';
+import { copy } from '../../shared/copy';
 
 const BANNED = /hash|baseline|evidence/i;
 
@@ -140,7 +147,7 @@ describe('tabs (T-0804)', () => {
           after: 'Maximum transaction amount is ₹50,000. Premium customers are exempt.',
           removed: ['1,00,000'],
           added: ['50,000', 'Premium customers are exempt.'],
-          numbers: 'Numbers changed: 100000 → 50000',
+          numbers: 'Numbers changed: 1,00,000 → 50,000',
         },
       ],
     });
@@ -406,5 +413,75 @@ describe('next steps, rule feedback and filters (T-1001 to T-1003, T-0603, T-090
       'Stale approvals',
       'Code changed after QA',
     ]);
+  });
+});
+
+describe('role-aware default tab (T-0806)', () => {
+  it('opens on Impact for the QA who signed off, What changed for the editor', () => {
+    expect(TAB_ORDER[panelView(pay102Assessed(), 0, 'qa-account').role.defaultTab]).toBe('impact');
+    expect(TAB_ORDER[panelView(pay102Assessed(), 0, 'po-account').role.defaultTab]).toBe(
+      'whatChanged',
+    );
+  });
+  it('a stored choice wins over what was worked out', () => {
+    const v = panelView(pay102Assessed(), 0, 'qa-account', [], { role: 'dev', tourDone: true });
+    expect(TAB_ORDER[v.role.defaultTab]).toBe('code');
+    expect(v.role.chosen).toBe(true);
+  });
+});
+
+describe('accessibility and first-run tour (T-0807)', () => {
+  it('every headline tone has an icon and a word, not only a colour', () => {
+    for (const tone of ['green', 'amber', 'red', 'grey'] as const) {
+      expect(STATUS_MARK[tone].glyph).toMatch(/^status-/);
+      expect(STATUS_MARK[tone].word.length).toBeGreaterThan(0);
+    }
+    expect(panelView(pay102Assessed()).mark).toEqual(STATUS_MARK.red);
+  });
+  it('shows the tour until the viewer finishes it; never without a viewer', () => {
+    expect(tourFor('me', false)?.steps).toHaveLength(4);
+    expect(tourFor('me', true)).toBeNull();
+    expect(tourFor(undefined, false)).toBeNull();
+    expect(panelView(pay102Assessed(), 0, 'me').tour).not.toBeNull();
+    expect(panelView(pay102Assessed(), 0, 'me', [], { tourDone: true }).tour).toBeNull();
+  });
+  it('tour, view and status text never say hash, baseline or evidence', () => {
+    const text = [
+      ...copy.tour.steps.flatMap((s) => [s.title, s.body]),
+      ...Object.values(copy.status),
+      copy.role.noteNone,
+      copy.role.noteInferred('QA', 'Impact', copy.role.because['sign-off']),
+      copy.draftTests.hint,
+      copy.draftTests.prompt('PAY-102'),
+      copy.hierarchy.audit(['QA'], 'PAY-1', 3),
+    ].join(' ');
+    expect(text).not.toMatch(BANNED);
+  });
+  it('an amber (possibly stale) sign-off is marked "check" on the timeline', () => {
+    const r = pay118Current();
+    r.evidence = r.evidence.map((e) =>
+      e.state === 'superseded' ? e : { ...e, state: 'possibly-stale', staleCause: 'requirement' },
+    );
+    const live = timelineInput(r).signOffs.filter((s) => s.check);
+    expect(live.length).toBeGreaterThan(0);
+    expect(headlineFor(r)).toMatchObject({ tone: 'amber', state: 'stale' });
+  });
+});
+
+describe('Draft test updates (T-1004)', () => {
+  it('offers the ChangeGuard agent a prepared request once the story changed', () => {
+    const r = pay102Assessed();
+    expect(draftTestsFor(r, tabsFor(r))).toEqual({
+      label: 'Draft test updates',
+      hint: copy.draftTests.hint,
+      prompt: copy.draftTests.prompt('PAY-102'),
+      agentKey: 'changeguard-agent',
+      agentName: 'ChangeGuard',
+    });
+    expect(ROVO_AGENT.key.length).toBeLessThanOrEqual(30);
+  });
+  it('is not offered while the story has only one version', () => {
+    const r = pay118Assessed();
+    expect(draftTestsFor(r, tabsFor(r))).toBeNull();
   });
 });

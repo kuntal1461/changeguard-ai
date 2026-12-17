@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Button,
   CodeBlock,
+  Icon,
   Inline,
   Label,
   Modal,
@@ -29,11 +30,13 @@ import ForgeReconciler, {
   Text,
   User,
 } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { invoke, rovo, router } from '@forge/bridge';
 import { copy } from '../../../shared/copy';
 import { collapse } from '../collapse';
 import type { ActionResponse, PanelResponse } from '../resolver';
+import type { RoleView } from '../role';
 import type {
+  DraftTestsView,
   FilterView,
   Headline as HeadlineModel,
   Nudge as NudgeModel,
@@ -42,6 +45,8 @@ import type {
   PanelView,
   RuleFeedbackView,
   SignOffControl,
+  StatusGlyph,
+  TourView,
 } from '../view-model';
 import { Timeline } from './Timeline';
 
@@ -57,11 +62,31 @@ const when = (iso: string) =>
 
 const APPEARANCE = { green: 'success', amber: 'warning', red: 'error' } as const;
 
-const Headline = ({ h }: { h: HeadlineModel }) => {
+/** Icon colours are design tokens, so they follow the light and dark themes. */
+const GLYPH_COLOR = {
+  'status-success': 'color.icon.success',
+  'status-warning': 'color.icon.warning',
+  'status-error': 'color.icon.danger',
+  'status-information': 'color.icon.subtle',
+} as const;
+
+/** A status is never colour alone: an icon (read out by screen readers) plus a word. */
+const Mark = ({ glyph, word }: { glyph: StatusGlyph; word: string }) => (
+  <Icon glyph={glyph} label={word} color={GLYPH_COLOR[glyph]} size="small" />
+);
+
+const Headline = ({
+  h,
+  mark,
+}: {
+  h: HeadlineModel;
+  mark: { glyph: StatusGlyph; word: string };
+}) => {
   if (h.tone === 'grey')
     return (
       <Stack space="space.050">
-        <Inline>
+        <Inline space="space.050" alignBlock="center">
+          <Mark glyph={mark.glyph} word={mark.word} />
           <Lozenge>{h.title}</Lozenge>
         </Inline>
         {h.lines.map((l, i) => (
@@ -82,7 +107,13 @@ const Headline = ({ h }: { h: HeadlineModel }) => {
   );
 };
 
-const Empty = ({ text }: { text: string }) => <Text>{text}</Text>;
+/** Empty state: an icon and one helpful sentence. */
+const Empty = ({ text }: { text: string }) => (
+  <Inline space="space.050" alignBlock="center">
+    <Icon glyph="information-circle" label="" color="color.icon.subtle" size="small" />
+    <Text>{text}</Text>
+  </Inline>
+);
 
 /** A list that shows 5 items, then "Show N more" (T-0804). */
 function More<T>({
@@ -218,7 +249,17 @@ const CodeTabView = ({ code }: { code: PanelTabs['code'] }) =>
                     )
                   ) : null}
                   <Lozenge>{c.minor ? copy.tabs.minor : copy.tabs.material}</Lozenge>
-                  {c.highRisk ? <Lozenge appearance="removed">{copy.tabs.highRisk}</Lozenge> : null}
+                  {c.highRisk ? (
+                    <Inline space="space.025" alignBlock="center">
+                      <Icon
+                        glyph="status-warning"
+                        label={copy.tabs.highRisk}
+                        color="color.icon.danger"
+                        size="small"
+                      />
+                      <Lozenge appearance="removed">{copy.tabs.highRisk}</Lozenge>
+                    </Inline>
+                  ) : null}
                 </Inline>
                 {c.files.length ? (
                   <Text>{c.files.join(', ')}</Text>
@@ -351,13 +392,17 @@ const PanelTabsView = ({
   feedback,
   busy,
   run,
+  selected,
+  onSelect,
 }: {
   tabs: PanelTabs;
   feedback: RuleFeedbackView;
   busy: boolean;
   run: Run;
+  selected: number;
+  onSelect: (index: number) => void;
 }) => (
-  <Tabs id="changeguard-tabs">
+  <Tabs id="changeguard-tabs" selected={selected} onChange={(index: number) => onSelect(index)}>
     <TabList>
       <Tab>{copy.tabs.whatChanged}</Tab>
       <Tab>{copy.tabs.code}</Tab>
@@ -641,19 +686,167 @@ const Filters = ({ filters, busy, run }: { filters: FilterView[]; busy: boolean;
   );
 };
 
-const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }) => (
-  <Stack space="space.150">
-    <Text>{copy.panel.versionLine(view.version.v, when(view.version.at), view.version.saves)}</Text>
-    {view.nudge ? <NudgeView nudge={view.nudge} busy={busy} run={run} /> : null}
-    <Timeline model={view.timeline} summary={false} />
-    <Headline h={view.headline} />
-    {view.signOff ? <SignOff control={view.signOff} busy={busy} run={run} /> : null}
-    {view.actions ? <NextSteps actions={view.actions} busy={busy} run={run} /> : null}
-    {view.hidden ? <Text>{copy.headline.hiddenItems(view.hidden)}</Text> : null}
-    <PanelTabsView tabs={view.tabs} feedback={view.ruleFeedback} busy={busy} run={run} />
-    <Filters filters={view.filters} busy={busy} run={run} />
-  </Stack>
-);
+/** "View as" picker (T-0806): the panel opens on the tab the chosen role needs. */
+const ViewAs = ({
+  role,
+  projectKey,
+  busy,
+  run,
+}: {
+  role: RoleView;
+  projectKey: string;
+  busy: boolean;
+  run: Run;
+}) => {
+  const value = role.chosen && role.role ? role.role : 'auto';
+  return (
+    <Stack space="space.050">
+      <Inline space="space.100" alignBlock="end" shouldWrap>
+        <Stack space="space.025">
+          <Label labelFor="cg-view-as">{copy.role.label}</Label>
+          <Select
+            inputId="cg-view-as"
+            options={role.options}
+            value={role.options.find((o) => o.value === value)}
+            isDisabled={busy}
+            onChange={(o: { value: string }) => {
+              if (o.value !== value) void run('chooseViewerRole', { role: o.value });
+            }}
+          />
+        </Stack>
+        {role.projectPage ? (
+          <Button
+            appearance="subtle"
+            iconBefore="graph-bar"
+            onClick={() =>
+              void router.navigate({ target: 'module', moduleKey: PROJECT_PAGE, projectKey })
+            }
+          >
+            {copy.role.projectPage}
+          </Button>
+        ) : null}
+      </Inline>
+      <Text size="small">{role.projectPage ? copy.role.projectPageHint : role.note}</Text>
+    </Stack>
+  );
+};
+
+/** The manifest key of the ChangeGuard project page (jira:projectPage). */
+const PROJECT_PAGE = 'changeguard-project';
+
+/** First-run tour (T-0807): a few steps, dismissible, remembered per user. Buttons only. */
+const Tour = ({ tour, busy, run }: { tour: TourView; busy: boolean; run: Run }) => {
+  const [i, setI] = useState(0);
+  const step = tour.steps[i]!;
+  const last = i === tour.steps.length - 1;
+  const finish = () => void run('setTourDone', { done: true });
+  return (
+    <SectionMessage appearance="discovery" title={copy.tour.title}>
+      <Stack space="space.100">
+        <Text size="small">{copy.tour.stepOf(i + 1, tour.steps.length)}</Text>
+        <Text weight="bold">{step.title}</Text>
+        <Text>{step.body}</Text>
+        <Inline space="space.100" shouldWrap>
+          {i > 0 ? (
+            <Button appearance="subtle" isDisabled={busy} onClick={() => setI(i - 1)}>
+              {copy.tour.back}
+            </Button>
+          ) : null}
+          <Button
+            appearance="primary"
+            isDisabled={busy}
+            onClick={() => (last ? finish() : setI(i + 1))}
+          >
+            {last ? copy.tour.done : copy.tour.next}
+          </Button>
+          {!last ? (
+            <Button appearance="subtle" isDisabled={busy} onClick={finish}>
+              {copy.tour.skip}
+            </Button>
+          ) : null}
+        </Inline>
+      </Stack>
+    </SectionMessage>
+  );
+};
+
+/** "Draft test updates" (T-1004): opens the ChangeGuard Rovo agent with a prepared request. */
+const DraftTests = ({ draft }: { draft: DraftTestsView }) => {
+  const [fallback, setFallback] = useState(false);
+  const open = async () => {
+    try {
+      // rovo.isEnabled() can say true on a site without Rovo, so a failed open also falls back.
+      if (!(await rovo.isEnabled())) throw new Error('Rovo is off');
+      await rovo.open({
+        type: 'forge',
+        agentKey: draft.agentKey,
+        agentName: draft.agentName,
+        prompt: draft.prompt,
+      });
+    } catch {
+      setFallback(true);
+    }
+  };
+  return (
+    <Stack space="space.050">
+      <Inline>
+        <Button iconBefore="lightbulb" onClick={() => void open()}>
+          {draft.label}
+        </Button>
+      </Inline>
+      <Text size="small">{draft.hint}</Text>
+      {fallback ? (
+        <Stack space="space.050">
+          <Text>{copy.draftTests.unavailable}</Text>
+          <CodeBlock text={draft.prompt} language="text" showLineNumbers={false} />
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+};
+
+const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }) => {
+  const [tab, setTab] = useState(view.role.defaultTab);
+  // A new view choice moves the tabs to that role's tab.
+  useEffect(() => setTab(view.role.defaultTab), [view.role.defaultTab]);
+  const projectKey = view.issueKey.split('-')[0] ?? '';
+  return (
+    <Stack space="space.150">
+      {view.tour ? <Tour tour={view.tour} busy={busy} run={run} /> : null}
+      <Text>
+        {copy.panel.versionLine(view.version.v, when(view.version.at), view.version.saves)}
+      </Text>
+      {view.nudge ? <NudgeView nudge={view.nudge} busy={busy} run={run} /> : null}
+      <Timeline model={view.timeline} summary={false} />
+      <Headline h={view.headline} mark={view.mark} />
+      {view.signOff ? <SignOff control={view.signOff} busy={busy} run={run} /> : null}
+      {view.actions ? <NextSteps actions={view.actions} busy={busy} run={run} /> : null}
+      {view.draftTests ? <DraftTests draft={view.draftTests} /> : null}
+      {view.hidden ? <Text>{copy.headline.hiddenItems(view.hidden)}</Text> : null}
+      <ViewAs role={view.role} projectKey={projectKey} busy={busy} run={run} />
+      <PanelTabsView
+        tabs={view.tabs}
+        feedback={view.ruleFeedback}
+        busy={busy}
+        run={run}
+        selected={tab}
+        onSelect={setTab}
+      />
+      <Filters filters={view.filters} busy={busy} run={run} />
+      {!view.tour ? (
+        <Inline>
+          <Button
+            appearance="subtle"
+            isDisabled={busy}
+            onClick={() => void run('setTourDone', { done: false })}
+          >
+            {copy.tour.again}
+          </Button>
+        </Inline>
+      ) : null}
+    </Stack>
+  );
+};
 
 const unwrap = <T,>(r: T | { body: T }): T =>
   // invoke returns the plain body unless response metadata was requested
@@ -678,7 +871,7 @@ const App = () => {
       const r = unwrap(await invoke<ActionResponse>(fn, payload));
       if (r.ok) {
         setRes({ ok: true, view: r.view });
-        setNote({ text: r.message, tone: r.tone });
+        setNote(r.message ? { text: r.message, tone: r.tone } : null);
       } else setNote({ text: r.message, tone: 'error' });
       return r.ok;
     } catch {

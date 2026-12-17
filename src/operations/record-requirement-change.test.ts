@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FakeJira } from '../adapters/jira/fake';
+import { FakeJira, FakeJiraSearch } from '../adapters/jira/fake';
 import type { IssueData } from '../adapters/jira/issues';
 import { createConfigStore } from '../adapters/storage/config';
 import { MemoryStore } from '../adapters/storage/memory';
@@ -384,6 +384,61 @@ describe('recordRequirementChange', () => {
       });
       expect(record.evidence[0]).toMatchObject({ version: 1, state: 'stale' });
       expect(record.versions.map((v) => v.v)).toEqual([1, 2]);
+    });
+  });
+
+  describe('epic changes (T-0506)', () => {
+    const epicIssue = (description: string): IssueData => ({
+      ...payIssue(description),
+      id: '10001',
+      key: 'PAY-1',
+      issueType: 'Epic',
+      links: [],
+      subtasks: [],
+    });
+
+    it("marks a child's sign-off possibly stale after a material epic edit, once", async () => {
+      const search = new FakeJiraSearch([
+        { id: '10102', key: 'PAY-102', summary: 'child', status: 'QA Approved', fixVersions: [] },
+      ]);
+      const app: TrackingDeps = { ...deps, hierarchy: { search } };
+      // The child is approved on v1.
+      jira.put(payIssue('Maximum transaction amount is ₹1,00,000.'));
+      await recordRequirementChange(app, { issueId: '10102', actor: 'po' });
+      clock = 5;
+      await recordRequirementChange(app, {
+        issueId: '10102',
+        actor: 'qa',
+        changelog: statusChange('In QA', 'QA Approved'),
+      });
+      // The epic is first seen (nothing to propagate), then changes materially.
+      clock = 10;
+      jira.put(epicIssue('All UPI payments are capped at ₹1,00,000.'));
+      await recordRequirementChange(app, { issueId: '10001', actor: 'po' });
+      expect(search.queries).toEqual([]);
+      clock = 20;
+      jira.put(epicIssue('All UPI payments are capped at ₹50,000.'));
+      const { outcome } = await recordRequirementChange(app, { issueId: '10001', actor: 'po' });
+      expect(outcome).toBe('new-version');
+      expect(search.queries).toEqual(['parent = "PAY-1"']);
+      const child = await deps.records.load('PAY', '10102');
+      expect(child!.evidence[0]).toMatchObject({ kind: 'qa', state: 'possibly-stale' });
+      expect(child!.audit.at(-1)!.detail).toBe(
+        'QA sign-off may be out of date: epic PAY-1 changed (v2)',
+      );
+      // A repeat of the same event marks nothing new.
+      const auditLength = child!.audit.length;
+      await recordRequirementChange(app, { issueId: '10001', actor: 'po' });
+      expect((await deps.records.load('PAY', '10102'))!.audit).toHaveLength(auditLength);
+    });
+
+    it('never searches for children without the hierarchy port (panel path)', async () => {
+      jira.put(epicIssue('All UPI payments are capped at ₹1,00,000.'));
+      await recordRequirementChange(deps, { issueId: '10001', actor: 'po' });
+      clock = 20;
+      jira.put(epicIssue('All UPI payments are capped at ₹50,000.'));
+      const { outcome } = await recordRequirementChange(deps, { issueId: '10001', actor: 'po' });
+      expect(outcome).toBe('new-version');
     });
   });
 });
