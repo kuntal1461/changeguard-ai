@@ -24,7 +24,12 @@ export async function codeWebhook(request: WebTriggerRequest): Promise<WebhookOu
     urlToken: process.env.WEBHOOK_URL_TOKEN,
   });
   if (!how) {
-    console.warn('ChangeGuard webhook: rejected a call with a missing or wrong signature or token');
+    const q = request.queryParameters?.['token'];
+    const token = Array.isArray(q) ? q[0] : q;
+    // Never log the token itself: only whether one came and its length.
+    console.warn(
+      `ChangeGuard webhook: rejected a call with a missing or wrong signature or token (token in URL: ${token ? `yes, ${token.length} chars` : 'no'})`,
+    );
     return { outputKey: 'rejected' };
   }
   try {
