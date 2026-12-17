@@ -68,7 +68,8 @@ There are three ways in for changes: the issue trigger for requirement edits, Bi
 | `trigger` on Bitbucket push and pull request events | Capture code activity for issues whose key appears in the branch, commit or PR (confirm event names, and whether one app can serve Jira and Bitbucket) |
 | `scheduledTrigger` | Sync code activity from Jira development information for GitHub and GitLab, and refresh panels when needed (confirm API access from Forge) |
 | `jira:issuePanel` (UI Kit) | The ChangeGuard panel, timeline and nudges in each issue |
-| `jira:issueContext` (UI Kit) | Status at a glance in the issue sidebar (FR-46) |
+| `jira:issueContext` (UI Kit) | Status at a glance in the issue sidebar (FR-46). Reads the stored record only, as the user (`operations/get-stored-record.ts`); it never records or re-assesses, so it cannot race the panel's catch-up |
+| `jira:projectSettingsPage` (UI Kit) | Per-project settings (FR-28), project admins only (T-1103) |
 | Bitbucket merge check module (name to confirm) | Issue-key and stale-approval warnings on PRs (FR-45) |
 | `jira:projectPage` (UI Kit) | Release readiness and stale evidence across a project |
 | `jira:workflowValidator` | Opt-in release gate (confirm that it can call a Forge function) |
@@ -136,7 +137,7 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
 | Key pattern | Holds | Written by |
 | --- | --- | --- |
 | `issue:{projectKey}:{issueId}` | The issue's ChangeGuard record (below) | Triggers, code sync, panel actions, agent actions |
-| `config:{projectKey}` | Status-to-evidence mapping, acceptance criteria field id, rule weights and feedback, minor and high-risk path patterns, release gate settings | First-run detection, settings, rule feedback |
+| `config:{projectKey}` | Status-to-evidence mapping, acceptance criteria field id, rule weights and feedback, minor and high-risk path patterns, release gate settings (`ProjectConfig`; read merged over `DEFAULT_PROJECT_CONFIG`) | First-run detection, settings page (`operations/update-project-settings.ts`, validated: status names ≤ 100 chars and one role each, AC field `customfield_N` or automatic, known rule ids with weights 0–2, ≤ 50 path patterns of ≤ 200 chars without spaces, non-empty gate status), rule feedback |
 | `config:global` | Defaults used when a project has no config | Install |
 | `codesync:cursor` | Last sync time per project for development information | Scheduled code sync |
 
@@ -376,6 +377,7 @@ The app asks for the smallest set of scopes that covers reading issues and devel
 - *Background triggers and scheduled code sync*: act as the app, because no user is present. They store snapshots and compute assessments, but never show data to anyone.
 - *Release gate validator*: runs during the transition and reads only stored state for that issue.
 - *Issue panel, project page, Rovo actions, MCP tools*: read, search and write as the signed-in user. A user who cannot see PAY-110, a Confluence page or a repository will not see it in an impact set, echo list or code tab, and tasks they create are created in their name. *(Implemented for linked issues, T-0801: `operations/get-change-impact.ts` checks every issue key in the impact set and echoes with one bulk fetch as the user (`POST /rest/api/3/issue/bulkfetch`, `read:jira-work`) and drops the ones not returned; if the check fails it shows no linked issues. Confluence pages are not checked yet.)*
+- *Project settings page*: reads and writes `config:{projectKey}` only for project admins. The resolver takes the project from the Forge context (never the payload) and `operations/update-project-settings.ts` checks `ADMINISTER_PROJECTS` as the user (`GET /rest/api/3/mypermissions`, `read:jira-work`, `adapters/jira/permissions.ts`) on every read and save; if the check fails it refuses.
 - *Evidence, reasons and dismissals* record the acting user's Atlassian account id, so the audit trail cannot be faked through the UI.
 
 **Loop and abuse protection**

@@ -93,6 +93,81 @@ export const copy = {
     'pr-updated': (pr?: number) => `updated PR #${pr ?? '?'}`,
     'pr-merged': (pr?: number) => `merged PR #${pr ?? '?'}`,
   },
+  /** Issue sidebar glance (T-0902, FR-46): a worded lozenge plus one line of cause. */
+  glance: {
+    loading: 'Checking…',
+    unavailable: 'ChangeGuard could not check this issue right now.',
+    lozenge: {
+      stale: 'Stale',
+      check: 'Check',
+      current: 'Current',
+      'not-approved': 'Not approved',
+    },
+    requirementCause: (role: string, from: number, to: number) =>
+      `${role} approved v${from}; the story is now v${to}.`,
+    codeCause: (role: string, commits: readonly string[]) =>
+      commits.length
+        ? `${role} approved before ${plural(commits.length, 'new commit')} (${someOf(commits, 2)}).`
+        : `${role} approved before new code landed.`,
+    designCause: (role: string) => `${role} approved an earlier design.`,
+    checkCause: (role: string, version: number) =>
+      `${role} approved v${version}; a parent item changed since. Check it still applies.`,
+    current: (roles: readonly string[]) =>
+      `${joinList(roles)} sign-off${roles.length === 1 ? ' matches' : 's match'} the current story and code.`,
+    notApproved: 'No sign-offs yet.',
+    notChecked: 'Not checked yet. Open the ChangeGuard panel to check it.',
+    more: (n: number) => `+${n} more in the ChangeGuard panel.`,
+    risk: (score: number, band: string) => `Risk ${score} (${band})`,
+  },
+  /** Project settings page (T-1103, FR-28). Project admins only. */
+  settings: {
+    title: 'ChangeGuard settings',
+    loading: 'Loading settings…',
+    unavailable: 'ChangeGuard could not load the settings right now. Try again.',
+    forbidden: 'Only project admins can change ChangeGuard settings.',
+    saved: 'Settings saved.',
+    saveFailed: 'Settings not saved. Fix the fields marked below.',
+    save: 'Save settings',
+    signOffs: {
+      heading: 'Sign-off statuses',
+      help: 'Moving an issue to one of these statuses records a sign-off for that role. Separate status names with commas.',
+      role: (role: string) => `${role} sign-off statuses`,
+    },
+    acField: {
+      heading: 'Acceptance criteria field',
+      help: 'The field that holds the acceptance criteria. Leave it on automatic to use the field found by name.',
+      automatic: (name: string | null) => (name ? `Automatic (${name})` : 'Automatic (none found)'),
+    },
+    weights: {
+      heading: 'Rule weights',
+      help: 'How much each rule counts towards the risk score: 1 is normal, 0 turns the rule off, 2 doubles it.',
+      rule: (id: string, summary: string) => `${id}: ${summary}`,
+    },
+    paths: {
+      heading: 'Code paths',
+      minor: 'Minor paths',
+      minorHelp:
+        'Changes that touch only these paths (tests, docs, CI) never make a sign-off stale. One pattern per line, e.g. **/test/**.',
+      highRisk: 'High-risk paths',
+      highRiskHelp:
+        'Changes after sign-off that touch these paths raise the risk score. One pattern per line, e.g. src/payment/**.',
+    },
+    gate: {
+      heading: 'Release gate',
+      enabled: 'Block moving an issue on while High or Critical sign-offs are stale',
+      targetStatus: 'Status the gate protects',
+      allowOverride: 'Let project admins override the gate with a reason',
+    },
+    errors: {
+      'status-map':
+        'Each status can count for one role only, and names must be under 100 characters.',
+      'ac-field': 'Choose a custom field, or leave it on automatic.',
+      'rule-weight': 'Each weight must be a number from 0 to 2.',
+      'minor-paths': 'Use up to 50 patterns of at most 200 characters each.',
+      'high-risk-paths': 'Use up to 50 patterns of at most 200 characters each.',
+      'target-status': 'Enter the status name the gate protects (under 100 characters).',
+    } as Record<string, string>,
+  },
   timeline: {
     storyLane: 'Story',
     signOffLane: 'Sign-offs',

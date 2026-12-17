@@ -2,3 +2,5 @@
 export { panelResolver } from './features/issue-panel/resolver';
 export { issueTrigger } from './features/tracking/issue-trigger';
 export { codeWebhook } from './features/tracking/code-webhook';
+export { glanceResolver } from './features/glance/resolver';
+export { settingsResolver } from './features/project-settings/resolver';
