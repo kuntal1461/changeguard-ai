@@ -76,3 +76,17 @@ Details:
 - Merge commits ("Merge pull request #N", "Merged in … (pull request #N)") and squash commits ("… (#N)") of a PR already linked to the issue are skipped; the PR's own merged event (with its head commit) stands for them.
 - Only project keys ChangeGuard has already tracked are linked, so "UTF-8" or "SHA-256" in a message never match.
 - Forge also offers platform-checked HMAC web triggers (`forge webtrigger create --readSecretKey`); we verify ourselves because GitHub and Bitbucket use different headers.
+
+## Amendment (Dec 17, 2026): URL token for Bitbucket Cloud
+
+**What happened.** On the dev site, every signed Bitbucket Cloud delivery failed HMAC verification. The checks we ran:
+
+- The body reached the app intact: its byte count matched Content-Length, and it was already compact JSON, the form Atlassian's own verification sample hashes.
+- The app's check accepted a request we signed with the stored secret.
+- With a throwaway key typed into Bitbucket, no common re-encoding of the received body reproduced Bitbucket's signature (Python-style spacing, sorted keys, ASCII escaping, trailing newline), and neither did common key typos.
+
+Either Bitbucket's edit form does not store the typed secret (it shows the field empty even when a secret is set), or the body is altered behind the Forge web trigger in a way we cannot reproduce.
+
+**Decision.** A delivery is accepted when its HMAC signature verifies (GitHub, and Bitbucket if it ever does) **or** when the webhook URL carries `?token=<WEBHOOK_SECRET>`, compared in constant time. The web trigger URL is already a long, unguessable Forge address, so the token is a second secret on top of it.
+
+**Trade-offs.** The token is visible to repository admins in Bitbucket's webhook settings and may appear in Bitbucket's request logs. That is acceptable for this app: a forged delivery can only add code events, which ChangeGuard shows for people to judge, and it cannot write to Jira. Rotate the secret by setting a new `WEBHOOK_SECRET` (then redeploy) and updating the URL. The signature path stays first, so GitHub keeps full HMAC protection.
