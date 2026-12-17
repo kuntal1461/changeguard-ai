@@ -90,3 +90,20 @@ Either Bitbucket's edit form does not store the typed secret (it shows the field
 **Decision.** A delivery is accepted when its HMAC signature verifies (GitHub, and Bitbucket if it ever does) **or** when the webhook URL carries `?token=<WEBHOOK_URL_TOKEN>`. The comparison hashes both sides and compares in constant time, so it leaks neither content nor length. The URL token is a **separate** encrypted variable from the signing secret `WEBHOOK_SECRET`, so a token seen in Bitbucket's settings cannot be used to forge GitHub signatures. The web trigger URL is already a long, unguessable Forge address, so the token is a second secret on top of it.
 
 **Trade-offs.** The token is visible to repository admins in Bitbucket's webhook settings and may appear in Bitbucket's request logs. A forged delivery could add fake code events. Those can mark sign-offs stale through code drift and update the `changeguard` issue property (so `changeguardStale` JQL results), but they cannot change issue fields, statuses or comments, and every flag names the commit for people to check. To rotate, set a new `WEBHOOK_URL_TOKEN`, redeploy, and update the URL. The signature path stays first, and GitHub keeps full HMAC protection because its secret is never in a URL.
+
+## Amendment 2 (Dec 17, 2026): file lists from the Bitbucket API
+
+**Problem.** Bitbucket push webhooks carry no file lists, so every Bitbucket commit counted as material. That included comment-only commits: PAY-2 went from 55 to 75 on one. The high-risk-path rule (R14) could never fire, so worked example B could not name `src/payment/Rounding.java` or reach 76 High.
+
+**Decision (the user's choice).** For each commit that links to a tracked issue, the webhook fetches the changed files from `GET api.bitbucket.org/2.0/repositories/{workspace}/{repo}/diffstat/{sha}`:
+
+- It uses a read-only repository access token stored as the encrypted Forge variable `BITBUCKET_TOKEN`, and declares `api.bitbucket.org` as an external fetch host in the manifest.
+- It is capped at 3 pages, 100 files per commit and 20 commits per delivery.
+- The repository name and SHA are validated before they go into the URL, and `next` links are followed only on the same API host.
+- If the token is not set or the call fails, files stay unknown and the commit counts as material, as before.
+
+**Trade-offs.**
+- The app makes outbound calls, so it is **no longer eligible for "Runs on Atlassian"**.
+- The manifest permission change needed `forge install --upgrade` on the dev site.
+- One more secret must be rotated: a repository access token with **Repositories: Read** only.
+- GitHub is unchanged: its payloads include file lists.

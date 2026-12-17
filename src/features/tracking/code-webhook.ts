@@ -6,7 +6,8 @@
  * carries `?token=<WEBHOOK_URL_TOKEN>`
  * (Bitbucket Cloud: its signature never verified behind the web trigger, see ADR-0002).
  */
-import type { WebTriggerRequest } from '@forge/api';
+import { fetch, type WebTriggerRequest } from '@forge/api';
+import { createBitbucketCommitFiles } from '../../adapters/code-hosts/commit-files';
 import { authenticate } from '../../adapters/code-hosts/signature';
 import { parseDelivery } from '../../adapters/code-hosts/webhook-payloads';
 import { createDeliveryLog } from '../../adapters/storage/deliveries';
@@ -34,7 +35,13 @@ export async function codeWebhook(request: WebTriggerRequest): Promise<WebhookOu
   }
   try {
     await recordCodeDelivery(
-      { ...productionDeps('app'), deliveries: createDeliveryLog(forgeKvs) },
+      {
+        ...productionDeps('app'),
+        deliveries: createDeliveryLog(forgeKvs),
+        ...(process.env.BITBUCKET_TOKEN
+          ? { commitFiles: createBitbucketCommitFiles(process.env.BITBUCKET_TOKEN, fetch) }
+          : {}),
+      },
       parseDelivery(headers, body),
     );
     return { outputKey: 'accepted' };

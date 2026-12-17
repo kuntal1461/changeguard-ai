@@ -153,6 +153,47 @@ describe('recordCodeDelivery', () => {
     expect(jira.properties.get('10118')).toMatchObject({ stale: 'true', drift: ['code'] });
   });
 
+  it('fetches file lists for Bitbucket commits that link to an issue (no files in the payload)', async () => {
+    const asked: string[] = [];
+    const delivery = push('PAY-118-rounding', [
+      { sha: REFACTOR, message: 'Refactor limit rounding' },
+    ]);
+    if (delivery.kind === 'push') (delivery as { host: string }).host = 'bitbucket';
+    await recordCodeDelivery(
+      {
+        ...deps,
+        commitFiles: {
+          filesFor: async (repo, sha) => {
+            asked.push(`${repo}@${sha}`);
+            return ['src/payment/Rounding.java', 'src/payment/LimitValidator.java'];
+          },
+        },
+      },
+      delivery,
+    );
+    expect(asked).toEqual([`changeguard-demo/payment-service@${REFACTOR}`]);
+    expect((await load()).code.events.at(-1)).toMatchObject({
+      sha: REFACTOR,
+      files: ['src/payment/Rounding.java', 'src/payment/LimitValidator.java'],
+      class: 'material',
+      highRisk: true,
+    });
+  });
+
+  it('keeps files unknown (material) when the file lookup fails', async () => {
+    const delivery = push('PAY-118-rounding', [
+      { sha: REFACTOR, message: 'Refactor limit rounding' },
+    ]);
+    (delivery as { host: string }).host = 'bitbucket';
+    await recordCodeDelivery(
+      { ...deps, commitFiles: { filesFor: async () => Promise.reject(new Error('403')) } },
+      delivery,
+    );
+    const event = (await load()).code.events.at(-1)!;
+    expect(event.files).toBeUndefined();
+    expect(event.class).toBe('material');
+  });
+
   it('ignores a repeated delivery', async () => {
     const d = push(
       'PAY-118-rounding',

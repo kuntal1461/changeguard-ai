@@ -318,6 +318,10 @@ app:
   id: ari:cloud:ecosystem::app/d5a087ef-39a4-4d75-b5e1-090700284c88
 
 permissions:
+  external:
+    fetch:
+      backend:
+        - api.bitbucket.org # commit file lists (ADR-0002 amendment, Dec 17)
   scopes:
     - read:jira-work
     - write:jira-work # the changeguard issue property

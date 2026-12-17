@@ -4,7 +4,7 @@
 
 ## System architecture
 
-ChangeGuard is a single Forge app with no external servers. Every entry point calls one shared change engine, so the triggers, the panel, the project page, the release gate, Rovo and MCP always give the same answer.
+ChangeGuard is a single Forge app with no external servers of its own (its only outbound call is to the Bitbucket API for commit file lists). Every entry point calls one shared change engine, so the triggers, the panel, the project page, the release gate, Rovo and MCP always give the same answer.
 
 ```mermaid
 flowchart TB
@@ -418,7 +418,7 @@ The app asks for the smallest set of scopes that covers reading issues and devel
 - Functions have a run-time limit, so each trigger handles one issue or one code event and stays short. Echo search and code sync run as separate, cached steps, and the project page and validator read stored records instead of recomputing.
 - Storage values have a size limit, which is why history, code events and echoes are capped.
 - Forge LLM is not used, because Rovo covers the language tasks.
-- "Runs on Atlassian" eligibility: no external egress keeps the Marketplace security review simple.
+- "Runs on Atlassian": **given up on Dec 17** for Bitbucket commit file lists (one external host, `api.bitbucket.org`, read-only repository access token `BITBUCKET_TOKEN`; ADR-0002 amendment 2).
 
 ---
 
