@@ -20,3 +20,6 @@ coverage/
 
 # unrelated local folder that was already here
 .dist/
+
+# Agent worktrees
+.claude/worktrees/
