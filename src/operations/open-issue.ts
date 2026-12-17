@@ -43,7 +43,11 @@ export function panelStatus(record: IssueRecord): PanelStatus {
   };
 }
 
-export async function openIssue(deps: TrackingDeps, issueId: string): Promise<PanelStatus> {
+/**
+ * The issue's record, brought up to date: recorded on first sight, caught up when an edit was
+ * missed, assessed when it never was. Shared by the panel status and the change impact.
+ */
+export async function currentRecord(deps: TrackingDeps, issueId: string): Promise<IssueRecord> {
   const global = await ensureSetup(deps);
   const issue = await deps.jira.getIssue(issueId, global.acFieldId);
   let record = await deps.records.load(issue.projectKey, issue.id);
@@ -60,5 +64,9 @@ export async function openIssue(deps: TrackingDeps, issueId: string): Promise<Pa
       await deps.config.getProject(issue.projectKey),
     );
   }
-  return panelStatus(record);
+  return record;
+}
+
+export async function openIssue(deps: TrackingDeps, issueId: string): Promise<PanelStatus> {
+  return panelStatus(await currentRecord(deps, issueId));
 }

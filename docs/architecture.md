@@ -375,7 +375,7 @@ The app asks for the smallest set of scopes that covers reading issues and devel
 
 - *Background triggers and scheduled code sync*: act as the app, because no user is present. They store snapshots and compute assessments, but never show data to anyone.
 - *Release gate validator*: runs during the transition and reads only stored state for that issue.
-- *Issue panel, project page, Rovo actions, MCP tools*: read, search and write as the signed-in user. A user who cannot see PAY-110, a Confluence page or a repository will not see it in an impact set, echo list or code tab, and tasks they create are created in their name.
+- *Issue panel, project page, Rovo actions, MCP tools*: read, search and write as the signed-in user. A user who cannot see PAY-110, a Confluence page or a repository will not see it in an impact set, echo list or code tab, and tasks they create are created in their name. *(Implemented for linked issues, T-0801: `operations/get-change-impact.ts` checks every issue key in the impact set and echoes with one bulk fetch as the user (`POST /rest/api/3/issue/bulkfetch`, `read:jira-work`) and drops the ones not returned; if the check fails it shows no linked issues. Confluence pages are not checked yet.)*
 - *Evidence, reasons and dismissals* record the acting user's Atlassian account id, so the audit trail cannot be faked through the UI.
 
 **Loop and abuse protection**

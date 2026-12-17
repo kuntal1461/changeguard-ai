@@ -72,7 +72,8 @@ function LaneRow({ name, lane, columns }: { name: string; lane: Lane; columns: C
   );
 }
 
-export function Timeline({ model }: { model: TimelineModel }) {
+/** `summary={false}` when the panel's headline already says what is stale. */
+export function Timeline({ model, summary = true }: { model: TimelineModel; summary?: boolean }) {
   return (
     <Stack space="space.100">
       <Stack space="space.050">
@@ -80,7 +81,7 @@ export function Timeline({ model }: { model: TimelineModel }) {
         <LaneRow name={copy.timeline.signOffLane} lane="signoff" columns={model.columns} />
         <LaneRow name={copy.timeline.codeLane} lane="code" columns={model.columns} />
       </Stack>
-      {model.staleSummary ? (
+      {!summary ? null : model.staleSummary ? (
         <SectionMessage appearance="error">
           <Text>{model.staleSummary}</Text>
         </SectionMessage>
