@@ -12,6 +12,8 @@ import type { TrackingDeps } from './deps';
 import { assessConfigFor } from './engine-config';
 import { issueFacts } from './issue-facts';
 import { applySeverityPolicy } from './severity-policy';
+import { designDocsSafely } from './sync-design-docs';
+import type { DesignDoc } from '../core/design/design-docs';
 
 const CAUSE: Record<string, string> = {
   requirement: 'the requirement changed',
@@ -25,9 +27,15 @@ export async function refreshIssue(
   issue: IssueData,
   project: ProjectConfig,
   extraAudit: AuditEntry[] = [],
+  /** Design docs already synced by the caller; otherwise synced here when deps.design is set. */
+  designDocs?: readonly DesignDoc[],
 ): Promise<IssueRecord> {
+  const docs =
+    designDocs ??
+    (deps.design ? (await designDocsSafely(deps, issue.id, record.code.events)).docs : []);
   const now = deps.now();
-  const result = assess(record, issueFacts(issue, record), assessConfigFor(project), now);
+  const facts = { ...issueFacts(issue, record), ...(docs.length ? { designDocs: docs } : {}) };
+  const result = assess(record, facts, assessConfigFor(project), now);
 
   const audit = [...record.audit, ...extraAudit];
   for (const e of result.evidence) {

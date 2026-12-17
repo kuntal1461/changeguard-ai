@@ -14,6 +14,12 @@ import { createRemediationTasks } from '../../operations/create-remediation-task
 import { getChangeImpact } from '../../operations/get-change-impact';
 import { notifyApprovers } from '../../operations/notify-approvers';
 import {
+  getDesignDocs,
+  linkDesignDoc,
+  suggestDesignDocs,
+} from '../../operations/suggest-design-docs';
+import {
+  designLinkDeps,
   filterDeps,
   notifyDeps,
   panelDeps,
@@ -33,6 +39,12 @@ import { isSignOffRole, signOffVersion } from '../../operations/sign-off-version
 import { roleLabel } from '../../core/summary/property-summary';
 import { copy } from '../../shared/copy';
 import { panelView, type PanelView } from './view-model';
+import {
+  designCardView,
+  suggestionRows,
+  type DesignCardView,
+  type SuggestionRow,
+} from './design-model';
 
 export type PanelResponse = { ok: true; view: PanelView } | { ok: false };
 
@@ -247,6 +259,54 @@ resolver.define('saveFilter', async ({ context, payload }): Promise<ActionRespon
     return r.outcome === 'created'
       ? { message: copy.filters.created(r.filter.name), tone: 'success' }
       : { message: copy.filters.exists(r.filter.name), tone: 'information' };
+  });
+});
+
+export type DesignCardResponse = { ok: true; card: DesignCardView } | { ok: false };
+export type SuggestionsResponse =
+  { ok: true; rows: SuggestionRow[]; message?: string } | { ok: false; message: string };
+
+/** Design docs card: the tracked docs as stored by the panel's sync, read as the user. */
+resolver.define('getDesignDocs', async ({ context }): Promise<DesignCardResponse> => {
+  const issueId = issueIdFrom(context);
+  if (!issueId) return { ok: false };
+  try {
+    const state = await getDesignDocs(designLinkDeps(), issueId);
+    return { ok: true, card: designCardView(state.docs, state.evidence) };
+  } catch (err) {
+    console.error(`ChangeGuard panel: design docs not loaded for ${issueId}`, err);
+    return { ok: false };
+  }
+});
+
+/** CQL suggestions (reads only, as the user). */
+resolver.define('suggestDesignDocs', async ({ context }): Promise<SuggestionsResponse> => {
+  const issueId = issueIdFrom(context);
+  if (!issueId) return { ok: false, message: copy.design.suggestionsFailed };
+  try {
+    const r = await suggestDesignDocs(designLinkDeps(), issueId);
+    if (r.outcome === 'nothing-to-search')
+      return { ok: true, rows: [], message: copy.design.nothingToSearch };
+    return r.suggestions.length
+      ? { ok: true, rows: suggestionRows(r.suggestions) }
+      : { ok: true, rows: [], message: copy.design.noSuggestions };
+  } catch (err) {
+    console.error(`ChangeGuard panel: design suggestions failed for ${issueId}`, err);
+    return { ok: false, message: copy.design.suggestionsFailed };
+  }
+});
+
+/** Called only after the user confirmed: adds a remote link to the page as the user. */
+resolver.define('linkDesignDoc', async ({ context, payload }): Promise<ActionResponse> => {
+  const w = who(context);
+  const pageId = (payload as { pageId?: unknown } | undefined)?.pageId;
+  if (!w || typeof pageId !== 'string' || !/^\d{1,20}$/.test(pageId))
+    return { ok: false, message: copy.design.linkFailed };
+  return act(w.issueId, w.accountId, copy.design.linkFailed, async () => {
+    const r = await linkDesignDoc(designLinkDeps(), { ...w, pageId, confirm: true });
+    return r.outcome === 'linked'
+      ? { message: copy.design.linked(r.title), tone: 'success' }
+      : { message: copy.design.alreadyLinked(r.title), tone: 'information' };
   });
 });
 

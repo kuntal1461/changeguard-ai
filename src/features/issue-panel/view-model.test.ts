@@ -277,7 +277,7 @@ describe('tabs (T-0804)', () => {
 });
 
 describe('sign-off button (T-0503)', () => {
-  it('"Sign off this version" while not yet approved, with QA, Product, UAT and Dev', () => {
+  it('"Sign off this version" while not yet approved, with QA, Product, UAT, Dev and Design', () => {
     const r = pay102NotApproved();
     expect(signOffControl(headlineFor(r), r)).toEqual({
       label: 'Sign off this version',
@@ -286,6 +286,7 @@ describe('sign-off button (T-0503)', () => {
         { value: 'product', label: 'Product' },
         { value: 'uat', label: 'UAT' },
         { value: 'dev-start', label: 'Dev' },
+        { value: 'design-review', label: 'Design' },
       ],
       defaultRole: 'qa',
     });

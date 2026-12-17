@@ -41,6 +41,14 @@ export const DEFAULT_MINOR_PATHS = [
 /** No high-risk paths by default; projects add e.g. "src/payment/**" (rule R14). */
 export const DEFAULT_HIGH_RISK_PATHS: string[] = [];
 
+/** Repo files that are design artifacts (FR-36): tracked with their commits like linked pages. */
+export const DESIGN_FILE_PATTERNS = [
+  '**/*.puml',
+  '**/*.mmd',
+  '**/*.drawio',
+  'docs/architecture/**',
+];
+
 /** Condition words whose addition or removal makes a change material (classifier rule 3). */
 export const CONDITION_WORDS = [
   'if',

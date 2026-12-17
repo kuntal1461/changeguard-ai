@@ -43,6 +43,7 @@ import type {
   RuleFeedbackView,
   SignOffControl,
 } from '../view-model';
+import { DesignDocs } from './DesignDocs';
 import { Timeline } from './Timeline';
 
 const when = (iso: string) =>
@@ -652,6 +653,7 @@ const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }
     {view.hidden ? <Text>{copy.headline.hiddenItems(view.hidden)}</Text> : null}
     <PanelTabsView tabs={view.tabs} feedback={view.ruleFeedback} busy={busy} run={run} />
     <Filters filters={view.filters} busy={busy} run={run} />
+    <DesignDocs busy={busy} run={run} />
   </Stack>
 );
 

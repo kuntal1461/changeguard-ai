@@ -11,6 +11,7 @@ import type { TrackingDeps } from './deps';
 import { recordRequirementChange } from './record-requirement-change';
 import { refreshIssue } from './refresh-issue';
 import { ensureSetup, rememberProject } from './setup';
+import { designDocsSafely } from './sync-design-docs';
 
 export interface PanelStatus {
   issueKey: string;
@@ -58,13 +59,20 @@ export async function currentRecord(deps: TrackingDeps, issueId: string): Promis
 
   if (!record || !latest || latest.hash !== current.hash) {
     record = (await recordRequirementChange(deps, { issueId })).record;
-  } else if (!record.assessment) {
-    record = await refreshIssue(
-      deps,
-      record,
-      issue,
-      await deps.config.getProject(issue.projectKey),
-    );
+  } else {
+    // A design page edit sends no Jira event: check linked design docs on open (T-1202).
+    const design = deps.design
+      ? await designDocsSafely(deps, issue.id, record.code.events)
+      : undefined;
+    if (!record.assessment || design?.changed)
+      record = await refreshIssue(
+        deps,
+        record,
+        issue,
+        await deps.config.getProject(issue.projectKey),
+        [],
+        design?.docs,
+      );
   }
   return record;
 }

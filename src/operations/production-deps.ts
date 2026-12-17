@@ -1,15 +1,18 @@
 /** Real dependencies for Forge functions. `app` only in triggers, webhooks and the validator. */
 import { randomUUID } from 'node:crypto';
 import { jiraAs, type Who } from '../adapters/jira/client';
+import { createConfluencePages } from '../adapters/confluence/pages';
 import { createJiraComments } from '../adapters/jira/comments';
 import { createJiraFilters } from '../adapters/jira/filters';
 import { createJiraIssues } from '../adapters/jira/issues';
+import { createRemoteLinks } from '../adapters/jira/remote-links';
 import { createJiraTasks } from '../adapters/jira/tasks';
 import { createProjectPermissions } from '../adapters/jira/permissions';
 import { createJiraSearch } from '../adapters/jira/search';
 import { createStatusNames } from '../adapters/jira/statuses';
 import { createIssueVisibility } from '../adapters/jira/visibility';
 import { createConfigStore } from '../adapters/storage/config';
+import { createDesignStore } from '../adapters/storage/design-docs';
 import { createGateOverrideStore } from '../adapters/storage/gate-overrides';
 import { forgeKvs } from '../adapters/storage/kv';
 import { createNotificationLog } from '../adapters/storage/notifications';
@@ -28,6 +31,7 @@ import type { VersionExportDeps } from './get-version-export';
 import type { OverrideDeps } from './override-release-gate';
 import type { RuleFeedbackDeps } from './rule-feedback';
 import type { FilterDeps } from './saved-filters';
+import type { DesignLinkDeps } from './suggest-design-docs';
 
 /**
  * As the app (triggers, webhook), the severity policy may add one High/Critical comment
@@ -41,6 +45,12 @@ export function productionDeps(who: Who): TrackingDeps {
     now: () => new Date().toISOString(),
     newId: () => randomUUID(),
     log: (message) => console.log(message),
+    // Linked design pages (T-1201): remote links and page versions, read as the same caller.
+    design: {
+      store: createDesignStore(forgeKvs),
+      links: createRemoteLinks(jiraAs(who)),
+      pages: createConfluencePages(who),
+    },
     ...(who === 'app'
       ? {
           autoNotify: {
@@ -146,6 +156,19 @@ export function releaseGateDeps(): ReleaseGateDeps {
     overrides: createGateOverrideStore(forgeKvs),
     statuses: createStatusNames(jiraAs('app')),
     log: (message) => console.log(message),
+  };
+}
+
+/** Panel design docs: reads, CQL suggestions and the confirmed link, all as the viewing user. */
+export function designLinkDeps(): DesignLinkDeps {
+  const deps = productionDeps('user');
+  return {
+    ...deps,
+    design: {
+      store: createDesignStore(forgeKvs),
+      links: createRemoteLinks(jiraAs('user')),
+      pages: createConfluencePages('user'),
+    },
   };
 }
 

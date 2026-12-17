@@ -4,6 +4,8 @@
  * release gate) goes through this, so they always agree. Pure: time comes in as `now`.
  */
 import { codeDriftFor, CODE_SENSITIVE, type CodeDrift, type PathSettings } from './code/code-drift';
+import type { DesignDoc } from './design/design-docs';
+import { designDriftFor, designDriftReason } from './design/design-drift';
 import { applyDrift, coveredVersion } from './evidence/lifecycle';
 import { buildImpactSet, type ImpactSources } from './impact/impact-set';
 import { classifyAll, type ClassifyConfig } from './requirement/classify';
@@ -38,6 +40,8 @@ export interface IssueFacts {
   echoes: readonly Echo[];
   names?: Readonly<Record<string, string>>;
   designDrift?: { reason: string };
+  /** Linked design docs with their versions (FR-36); drives design drift and R16 (FR-37). */
+  designDocs?: readonly DesignDoc[];
   deploymentDrift?: { shas: readonly string[] };
   /** Linked tests, sub-tasks, children, dependents, pages and PR files for the impact set. */
   related?: Omit<ImpactSources, 'changedAcIds'>;
@@ -131,6 +135,7 @@ export function assess(
           since: { sha: code.first.sha, at: code.first.at },
         },
       },
+      facts.designDocs?.length ? designDriftFor(e, facts.designDocs) : null,
     ].filter((c): c is NonNullable<typeof c> => Boolean(c));
     candidates.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     return candidates.reduce((acc, c) => applyDrift(acc, c.drift), e);
@@ -160,6 +165,10 @@ export function assess(
     return { evidence: updated, drift: codeDriftFor(updated, record.code.events, cfg) };
   });
 
+  // 4. Design drift (R16): design changes after sign-offs, or the story changed after design review.
+  const designReason =
+    facts.designDrift?.reason ?? designDriftReason(evidence, facts.designDocs ?? [], currentV);
+
   const context: RiskContext = {
     currentVersion: currentV,
     status: facts.status,
@@ -178,7 +187,7 @@ export function assess(
     codeDrift,
     highRiskPaths: cfg.highRiskPaths,
     mergedOnOlderVersion,
-    ...(facts.designDrift ? { designDrift: facts.designDrift } : {}),
+    ...(designReason ? { designDrift: { reason: designReason } } : {}),
     ...(facts.deploymentDrift ? { deploymentDrift: facts.deploymentDrift } : {}),
   };
 
@@ -186,8 +195,16 @@ export function assess(
   const changedAcIds = requirementChanges
     .filter((c) => c.diff.acId && c.diff.class !== 'cosmetic')
     .map((c) => c.diff.acId!);
+  // A material story change lists the linked design docs as "Update" (FR-37).
+  const designs = requirementChanges.some((c) => c.diff.class === 'material')
+    ? (facts.designDocs ?? []).map((d) =>
+        d.kind === 'page' ? { pageId: d.ref, title: d.title } : { path: d.title, title: d.title },
+      )
+    : [];
   const impact =
-    scored.rules.length && facts.related ? buildImpactSet({ ...facts.related, changedAcIds }) : [];
+    scored.rules.length && (facts.related || designs.length)
+      ? buildImpactSet({ ...facts.related, designs, changedAcIds })
+      : [];
   const drift = new Set<DriftType>();
   for (const e of evidence) if (e.state !== 'superseded' && e.staleCause) drift.add(e.staleCause);
 
