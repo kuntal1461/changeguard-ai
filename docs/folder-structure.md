@@ -89,7 +89,7 @@ ChangeGuardAI /
 │   │   ├── context.ts               Deps passed in: { jira, confluence, code, store, now, asUser }
 │   │   ├── record-requirement-change.ts   record-code-event.ts   record-evidence.ts
 │   │   ├── get-change-impact.ts     list-stale-approvals.ts   get-requirement-history.ts
-│   │   ├── get-code-activity.ts     get-retest-plan.ts        find-echoes.ts
+│   │   ├── get-code-activity.ts     get-retest-plan.ts        find-echoes.ts   scan-echoes.ts
 │   │   ├── draft-test-updates.ts    create-remediation-tasks.ts
 │   │   └── index.ts
 │   │
@@ -99,7 +99,9 @@ ChangeGuardAI /
 │   │   ├── confluence/              cql.ts, pages.ts
 │   │   ├── code-hosts/              webhook-payloads.ts (Bitbucket + GitHub), signature.ts  (ADR-0002)
 │   │   ├── teamwork-graph/          graph.ts                            (added in M6)
-│   │   └── storage/                 kv.ts (Forge KVS), memory.ts (tests), records.ts, config.ts
+│   │   ├── queue/                   echo-queue.ts (Forge async events, @forge/events)
+│   │   └── storage/                 kv.ts (Forge KVS), memory.ts (tests), records.ts, config.ts,
+│   │                                echo-scans.ts
 │   │
 │   ├── features/                    📦 One folder per feature
 │   │   ├── tracking/                issue-trigger.ts, code-webhook.ts (ADR-0002), echo-worker.ts

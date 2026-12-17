@@ -81,6 +81,13 @@ modules:
             contentType: application/json
             body: '{"ok":false,"error":"not recorded"}'
 
+  # Echo search (T-0703): the issue trigger queues one job per requirement version with removed
+  # values; the worker searches other issues (JQL text ~) as the app and stores up to 10 echoes.
+  consumer:
+    - key: echo-consumer
+      queue: echo-scan
+      function: echoWorker
+
   jira:entityProperty:
     - key: changeguard-index
       entityType: issue
@@ -269,6 +276,9 @@ modules:
       handler: index.issueTrigger # src/features/tracking/issue-trigger.ts
     - key: codeWebhook
       handler: index.codeWebhook # src/features/tracking/code-webhook.ts
+    - key: echoWorker
+      handler: index.echoWorker # src/features/tracking/echo-worker.ts
+      timeoutSeconds: 60
     - key: glanceResolver
       handler: index.glanceResolver # src/features/glance/resolver.ts
     - key: settingsResolver

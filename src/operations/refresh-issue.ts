@@ -3,15 +3,87 @@
  * evidence that just went stale, and the `changeguard` issue property (only when it changed).
  * Used by the issue trigger, the code webhook and the panel. When the caller is a background
  * path (deps.autoNotify set), the severity policy may then add one comment (T-0903).
+ *
+ * Echoes (T-0703): stored echoes are kept only while their value is still one the requirement
+ * removed. When the background paths (deps.echoes set) see a new version + removed values, they
+ * queue one echo search; the echo worker stores what it finds through `options.echoes`.
  */
 import type { IssueData } from '../adapters/jira/issues';
-import { assess } from '../core/assess';
+import { assess, type AssessResult } from '../core/assess';
+import {
+  echoChanges,
+  echoSignature,
+  echoValues,
+  keepCurrentEchoes,
+  type EchoValue,
+} from '../core/impact/echo-values';
 import { propertySummary, roleLabel } from '../core/summary/property-summary';
-import type { AuditEntry, IssueRecord, ProjectConfig } from '../core/types';
+import type { AuditEntry, Echo, IsoTime, IssueRecord, ProjectConfig } from '../core/types';
 import type { TrackingDeps } from './deps';
 import { assessConfigFor } from './engine-config';
 import { issueFacts } from './issue-facts';
 import { applySeverityPolicy } from './severity-policy';
+
+/** A queued search that never finished is queued again after this long. */
+const REQUEUE_AFTER_MS = 15 * 60 * 1000;
+
+/** The values the current requirement removed, from an assessment's explained changes. */
+export function echoValuesOf(record: IssueRecord, result: AssessResult): EchoValue[] {
+  const live = result.evidence.some((e) => e.state !== 'superseded');
+  const latest = record.versions[record.versions.length - 1];
+  return echoValues(echoChanges(result.context.requirementChanges, latest, live));
+}
+
+/** Assess, keeping only echoes of values that are still removed. */
+export function assessWithEchoes(
+  record: IssueRecord,
+  issue: IssueData,
+  project: ProjectConfig,
+  now: IsoTime,
+  echoes?: readonly Echo[],
+): { result: AssessResult; values: EchoValue[] } {
+  const cfg = assessConfigFor(project);
+  const facts = issueFacts(issue, record, echoes);
+  const first = assess(record, facts, cfg, now);
+  const values = echoValuesOf(record, first);
+  const kept = keepCurrentEchoes(facts.echoes, values);
+  const result =
+    kept.length === facts.echoes.length
+      ? first
+      : assess(record, { ...facts, echoes: kept }, cfg, now);
+  return { result, values };
+}
+
+/** Queue one echo search per version + removed values (background paths only). */
+async function queueEchoSearch(
+  deps: TrackingDeps,
+  record: IssueRecord,
+  values: readonly EchoValue[],
+): Promise<void> {
+  if (!deps.echoes || values.length === 0) return;
+  const version = record.versions[record.versions.length - 1]?.v ?? 0;
+  const signature = echoSignature(version, values);
+  const now = deps.now();
+  try {
+    const mark = await deps.echoes.scans.get(record.issueId);
+    const fresh =
+      mark?.signature === signature &&
+      (mark.state === 'done' || Date.parse(now) - Date.parse(mark.at) < REQUEUE_AFTER_MS);
+    if (fresh) return;
+    await deps.echoes.queue.push({
+      issueId: record.issueId,
+      projectKey: record.projectKey,
+      version,
+      signature,
+    });
+    await deps.echoes.scans.set(record.issueId, { signature, state: 'queued', at: now });
+  } catch (err) {
+    // Echoes are extra: a queue failure must not fail the trigger (the next edit retries).
+    deps.log?.(
+      `ChangeGuard ${record.issueKey}: echo search not queued (${err instanceof Error ? err.message : String(err)})`,
+    );
+  }
+}
 
 const CAUSE: Record<string, string> = {
   requirement: 'the requirement changed',
@@ -25,9 +97,10 @@ export async function refreshIssue(
   issue: IssueData,
   project: ProjectConfig,
   extraAudit: AuditEntry[] = [],
+  options: { echoes?: readonly Echo[] } = {},
 ): Promise<IssueRecord> {
   const now = deps.now();
-  const result = assess(record, issueFacts(issue, record), assessConfigFor(project), now);
+  const { result, values } = assessWithEchoes(record, issue, project, now, options.echoes);
 
   const audit = [...record.audit, ...extraAudit];
   for (const e of result.evidence) {
@@ -61,5 +134,6 @@ export async function refreshIssue(
       );
     }
   }
+  if (!options.echoes) await queueEchoSearch(deps, saved, values);
   return applySeverityPolicy(deps, saved, project);
 }

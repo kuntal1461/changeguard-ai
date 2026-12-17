@@ -55,6 +55,24 @@ describe('buildImpactSet', () => {
     ]);
   });
 
+  it('puts the files of PRs merged on an older requirement version first, for review (R15)', () => {
+    const items = buildImpactSet({
+      prs: [
+        { id: 7, files: ['web/a.ts'] },
+        { id: 9, files: ['src/limit.ts'] },
+      ],
+      mergedOnOlderVersion: [
+        { pr: 9, version: 1 },
+        { pr: 12, version: 2, files: ['src/old.ts', 'src/limit.ts'] },
+      ],
+    });
+    expect(items).toEqual([
+      { kind: 'file', path: 'src/limit.ts', pr: 9, action: 'Review' },
+      { kind: 'file', path: 'src/old.ts', pr: 12, action: 'Review' },
+      { kind: 'file', path: 'web/a.ts', pr: 7, action: 'Review' },
+    ]);
+  });
+
   it('is empty when nothing is linked', () => {
     expect(buildImpactSet({})).toEqual([]);
   });

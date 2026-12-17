@@ -137,6 +137,12 @@ export const CAPS = {
   filesPerPr: 100,
 } as const;
 
+/**
+ * Echo search in Confluence (T-0703). Off until the manifest has `search:confluence` (and
+ * `read:confluence-content.summary`) and the app is installed on Confluence; then switch on.
+ */
+export const ECHO_SEARCH_CONFLUENCE = false;
+
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   statusMap: DEFAULT_STATUS_MAP,
   ruleWeights: Object.fromEntries(RULES.map((r) => [r.id, 1])),

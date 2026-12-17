@@ -1,7 +1,7 @@
 /** Issue data from Jira + the stored record → the facts the engine reads at assessment time. */
 import type { IssueData } from '../adapters/jira/issues';
 import type { IssueFacts } from '../core/assess';
-import type { IssueRecord } from '../core/types';
+import type { Echo, IssueRecord } from '../core/types';
 
 const isTest = (l: IssueData['links'][number]) =>
   /test/i.test(l.issueType) || /test/i.test(l.relation);
@@ -9,7 +9,12 @@ const isTest = (l: IssueData['links'][number]) =>
 const isDependent = (l: IssueData['links'][number]) =>
   /^(blocks|is depended on by|is required by)$/i.test(l.relation.trim());
 
-export function issueFacts(issue: IssueData, record: IssueRecord): IssueFacts {
+/** `echoes` replaces the stored echoes (the echo worker passes what it just found). */
+export function issueFacts(
+  issue: IssueData,
+  record: IssueRecord,
+  echoes: readonly Echo[] = record.assessment?.echoes ?? [],
+): IssueFacts {
   const tests = issue.links
     .filter(isTest)
     .map((l) => ({ key: l.key, ...(l.title ? { title: l.title } : {}) }));
@@ -20,7 +25,7 @@ export function issueFacts(issue: IssueData, record: IssueRecord): IssueFacts {
     status: issue.status,
     fixVersions: issue.fixVersions,
     linkedTests: tests,
-    echoes: record.assessment?.echoes ?? [],
+    echoes: [...echoes],
     related: {
       tests,
       subtasks: issue.subtasks,
