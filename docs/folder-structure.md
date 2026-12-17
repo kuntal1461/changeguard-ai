@@ -109,7 +109,8 @@ ChangeGuardAI /
 │   │   │   └── ui/                  Panel.tsx, Headline.tsx, Timeline.tsx, Nudge.tsx,
 │   │   │                            tabs/WhatChanged.tsx, Code.tsx, Impact.tsx, Echoes.tsx, Risk.tsx, History.tsx
 │   │   ├── glance/                  resolver.ts, ui/Glance.tsx
-│   │   ├── project-page/            resolver.ts, ui/Readiness.tsx, StaleTable.tsx, Settings.tsx, export-csv.ts
+│   │   ├── project-page/            resolver.ts, ui/Readiness.tsx, StaleTable.tsx, export-csv.ts
+│   │   ├── project-settings/        resolver.ts, form-model.ts, ui/index.tsx (jira:projectSettingsPage, admins only)
 │   │   ├── remediation/             actions.ts (retest tasks, re-approve, dismiss, undo)
 │   │   ├── release-gate/            validator.ts
 │   │   ├── agents/                  rovo-actions.ts, prompt.txt          (MCP reuses the same actions)

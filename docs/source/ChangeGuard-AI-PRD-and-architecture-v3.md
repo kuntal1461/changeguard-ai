@@ -895,3 +895,5 @@ Each of the five judging criteria (20% each) maps to something a judge can see i
 
 
 > **Difference (2026-12-17):** the issue panel hides linked issues the viewing user cannot open (one bulk Jira call as the user; linked Confluence pages are not filtered yet). See docs/architecture.md, security section.
+
+> **Difference (2026-12-17):** the build adds a project settings page (`jira:projectSettingsPage`, project admins only, checked on the server), a sidebar glance that only reads the stored record, panel actions (sign off, save a change reason, notify approvers with one Jira comment per version and code, stored under `notified:{issueId}`). See docs/architecture.md.

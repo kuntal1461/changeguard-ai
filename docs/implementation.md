@@ -134,6 +134,12 @@ modules:
       resolver: { function: glanceResolver }
       title: ChangeGuard
       label: ChangeGuard
+  jira:projectSettingsPage:
+    - key: changeguard-settings
+      resource: settings
+      render: native
+      resolver: { function: settingsResolver }
+      title: ChangeGuard
   jira:projectPage:
     - key: changeguard-project
       resource: project

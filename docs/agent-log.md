@@ -20,6 +20,26 @@ Entry format:
 
 
 
+
+## 2026-12-17 — Claude (lead) + build/review agents — M2 webhook, M3 panel, T-1103, T-1603
+**Done:**
+- Bitbucket signatures never verified behind the Forge web trigger, so the webhook also accepts a separate URL token (ADR-0002 amended).
+- A review agent's findings on the history logic are fixed.
+- Build agents delivered, and the lead merged, checked (519 tests) and deployed to development:
+  - T-0801 and T-0802: panel data and headlines.
+  - T-0503, T-0804 and T-0805: sign-off button, tabs and nudges.
+  - T-0902: glance.
+  - T-1103: settings.
+  - T-1603: seed script.
+- No scope changes, so no reinstall was needed.
+
+**Blocked / open (user):**
+- Set `WEBHOOK_URL_TOKEN` and the Bitbucket URL.
+- Fix the Atlassian API token (Confluence 401 in `seed --check`).
+- Create a Bitbucket repository access token for the seed.
+- Look at the panel, glance and settings live.
+- Set `src/payment/**` as a high-risk path in PAY settings before seeding.
+
 ## 2026-12-16 — Claude — M2 live checks (T-0207, T-0502, T-0901, T-1601, T-0108)
 **Done:** the PAY-2 retest passed. QA's sign-off was flagged on v1 after the limit changed to ₹50,000 (Risk 55, Medium: R1 +25, R4 +20, R7 +10), and `changeguardStale = "true"` returned PAY-2. The logs confirm the UPI edit was a quick save merged into v1 before QA approved, so binding the sign-off to v1 is correct. The panel line said "first seen" with the merged save's time; it now says "last changed …" once saves are merged or the story is past v1. The sample timeline is removed from the panel. T-0108 is closed with UI Kit, recorded in implementation.md. Deployed 3.4.0.
 **Blocked / open:** T-0206's "within 10 s" check isn't measured yet. Steps 3–4 (webhook secret, Bitbucket webhook, test commit) are next for T-0405/T-0504. The T-1603 seed script comes after.
