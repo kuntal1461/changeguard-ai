@@ -152,3 +152,20 @@ describe('mergeOfPr', () => {
     expect(mergeOfPr(message)).toBe(pr);
   });
 });
+
+describe('PR descriptions (link suggestions, T-1302)', () => {
+  it('keeps a shortened PR description from either host', () => {
+    const g = gh('pull_request', {
+      ...GITHUB_PR_MERGED,
+      pull_request: { ...GITHUB_PR_MERGED.pull_request, body: `Fixes pay-118 ${'x'.repeat(2000)}` },
+    });
+    expect(g.kind === 'pr' && g.pr.description?.length).toBe(1000);
+    const b = bb('pullrequest:fulfilled', {
+      ...BITBUCKET_PR_FULFILLED,
+      pullrequest: { ...BITBUCKET_PR_FULFILLED.pullrequest, description: 'See PAY 118' },
+    });
+    expect(b.kind === 'pr' && b.pr.description).toBe('See PAY 118');
+    const none = gh('pull_request', GITHUB_PR_MERGED);
+    expect(none.kind === 'pr' && 'description' in none.pr).toBe(false);
+  });
+});

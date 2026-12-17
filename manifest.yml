@@ -31,7 +31,8 @@ modules:
         function: settingsResolver
       title: ChangeGuard
 
-  # Project page (T-1101, T-1102, T-1105, T-1106): readiness, stale table, history, CSV export.
+  # Project page (T-1101, T-1102, T-1105, T-1106, T-1204, T-1205, T-1301, T-1302): readiness, stale
+  # table, history, CSV export, sign-off pack, release notes draft, code connection and link suggestions.
   jira:projectPage:
     - key: changeguard-project
       resource: project

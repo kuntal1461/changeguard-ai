@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsv, giveOverride, loadAudit, projectKeyFrom } from './resolver';
+import {
+  buildCsv,
+  buildSignOffPack,
+  decideLink,
+  draftNotes,
+  giveOverride,
+  loadAudit,
+  loadConnection,
+  projectKeyFrom,
+} from './resolver';
 
 describe('project page resolver', () => {
   it('takes the project from the Forge context only', () => {
@@ -18,5 +27,11 @@ describe('project page resolver', () => {
       ok: false,
       reason: 'unavailable',
     });
+    expect(await buildSignOffPack(ctx, { version: '' })).toEqual({ ok: false });
+    expect(await draftNotes({}, { version: '2.4' })).toEqual({ ok: false });
+    expect(await loadConnection({})).toEqual({ ok: false });
+    expect(
+      await decideLink({ extension: { project: { key: 'PAY' } } }, { sha: 'abc1234' }, 'confirm'),
+    ).toEqual({ ok: false, reason: 'invalid' });
   });
 });

@@ -9,7 +9,12 @@ const isTest = (l: IssueData['links'][number]) =>
 const isDependent = (l: IssueData['links'][number]) =>
   /^(blocks|is depended on by|is required by)$/i.test(l.relation.trim());
 
-export function issueFacts(issue: IssueData, record: IssueRecord): IssueFacts {
+/** `likelyAreas`: code areas from the component-to-code map, for an issue with no linked code (T-1303). */
+export function issueFacts(
+  issue: IssueData,
+  record: IssueRecord,
+  likelyAreas: readonly string[] = [],
+): IssueFacts {
   const tests = issue.links
     .filter(isTest)
     .map((l) => ({ key: l.key, ...(l.title ? { title: l.title } : {}) }));
@@ -28,6 +33,7 @@ export function issueFacts(issue: IssueData, record: IssueRecord): IssueFacts {
       prs: record.code.prs
         .filter((p) => p.state !== 'DECLINED')
         .map((p) => ({ id: p.id, ...(p.files ? { files: p.files } : {}) })),
+      ...(likelyAreas.length ? { likelyAreas: [...likelyAreas] } : {}),
     },
   };
 }

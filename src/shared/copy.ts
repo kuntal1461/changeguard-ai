@@ -21,6 +21,10 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export const csvFileName = (version: string): string =>
   `changeguard-audit-${version.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'version'}.csv`;
 
+/** "changeguard-signoffs-2.4.csv". */
+export const packFileName = (version: string): string =>
+  csvFileName(version).replace(/^changeguard-audit-/, 'changeguard-signoffs-');
+
 export const copy = {
   appName: 'ChangeGuard',
   panel: {
@@ -496,6 +500,151 @@ export const copy = {
       'possibly-stale': 'may be out of date',
       superseded: 'replaced',
     } as Record<string, string>,
+  },
+  /** Project page tabs (T-1301 to T-1303, T-1204, T-1205). */
+  projectTabs: {
+    releases: 'Releases',
+    code: 'Code connection',
+    exports: 'Exports',
+  },
+  /** Code connection card (T-1301, FR-42) and link suggestions (T-1302, FR-43). */
+  connection: {
+    heading: 'Code connection',
+    loading: 'Checking the code connection…',
+    unavailable: 'ChangeGuard could not check the code connection right now. Try again.',
+    connected: 'Connected: repositories sent changes to ChangeGuard in the last 7 days.',
+    stale: 'No repository has sent changes to ChangeGuard in the last 7 days.',
+    never:
+      'Not connected yet. Add the ChangeGuard webhook to a Bitbucket or GitHub repository (steps below). Changes are tracked from the moment the webhook is added.',
+    share: (linked: number, total: number, pct: number) =>
+      `${pct}% of recent commits name an issue (${linked} of ${total}). Target: 90%.`,
+    shareMet: 'Commits that name an issue meet the 90% target.',
+    shareLow:
+      'Ask developers to put the issue key in the branch name or commit message, or confirm the suggestions below.',
+    repoColumns: {
+      repo: 'Repository',
+      host: 'Host',
+      last: 'Last change received',
+      commits: 'Recent commits',
+      linked: 'Name an issue',
+    },
+    hosts: { bitbucket: 'Bitbucket', github: 'GitHub' } as Record<string, string>,
+    active: 'active',
+    quiet: 'quiet',
+    pct: (share: number | undefined) => (share === undefined ? '—' : `${Math.round(share * 100)}%`),
+    setupHeading: 'Set up a repository',
+    setupAdminOnly:
+      'A project admin sees the webhook address here. Ask one to add it to your repositories.',
+    setupUrlLabel: 'Webhook address (add the URL token at the end)',
+    setupUrl: (url: string) => `${url}?token=<URL token>`,
+    setupUrlMissing:
+      'The webhook address could not be read right now. Reload the page to try again.',
+    tokenWhere:
+      'The URL token is not shown here. It is the WEBHOOK_URL_TOKEN value that whoever deployed ChangeGuard set with "forge variables set --encrypt WEBHOOK_URL_TOKEN". Ask them for it, and keep the full address out of screenshots.',
+    bitbucketSteps: [
+      'Bitbucket: open the repository, then Repository settings > Webhooks > Add webhook.',
+      'Title: ChangeGuard. URL: the webhook address above, with ?token= and the URL token at the end.',
+      'Triggers: Repository push, and Pull request created, updated, merged and declined. Save.',
+      'Push a commit whose branch or message names an issue, such as PAY-118. It shows on the issue within a minute.',
+    ],
+    githubSteps: [
+      'GitHub: open the repository, then Settings > Webhooks > Add webhook.',
+      'Payload URL: the webhook address above. Content type: application/json.',
+      'Secret: the WEBHOOK_SECRET value that whoever deployed ChangeGuard set. Ask them for it.',
+      'Events: pushes and pull requests. Save.',
+    ],
+    suggestionsHeading: 'Commits and pull requests without an issue key',
+    suggestionsHelp:
+      'ChangeGuard suggests the likely issue. Confirm to link it (ChangeGuard adds a link on the issue and tracks the code there), or reject to stop the suggestion.',
+    noSuggestions:
+      'Nothing to suggest: every recent commit names an issue, or none matches an issue here.',
+    unlinkedOther: (n: number) =>
+      `${n} recent ${n === 1 ? 'change has' : 'changes have'} no issue key and no likely issue in this project.`,
+    change: (kind: 'commit' | 'pr', short: string, title: string, prId?: number) =>
+      kind === 'pr' ? `PR #${prId ?? ''} ${title}` : `${short} ${title}`,
+    onBranch: (branch: string, repo: string) => `on ${branch} in ${repo}`,
+    openOnHost: 'Open',
+    confidence: {
+      high: 'High confidence',
+      medium: 'Medium confidence',
+      low: 'Low confidence',
+    } as Record<string, string>,
+    signals: {
+      branch: 'branch name',
+      description: 'PR description names it',
+      'in-progress': 'author was working on it',
+      files: 'same files as its earlier changes',
+      message: 'message matches the summary',
+    } as Record<string, string>,
+    why: (signals: readonly string[]) => `Why: ${joinList(signals)}`,
+    confirm: 'Confirm link',
+    reject: 'Not this issue',
+    confirmTitle: (key: string) => `Link to ${key}?`,
+    confirmBody: (change: string, key: string) =>
+      `ChangeGuard will add a link to ${change} on ${key} as you, and track it as code for ${key}. If ${key} was signed off, its sign-off may go stale.`,
+    cancel: 'Cancel',
+    confirmed: (key: string) => `Linked to ${key}.`,
+    rejected: (key: string) => `ChangeGuard will not suggest ${key} for this change again.`,
+    errors: {
+      invalid: 'That change or issue could not be read. Reload the page and try again.',
+      'not-found': 'That change or issue is no longer available. Reload the page.',
+      forbidden: 'You need permission to edit this issue to link code to it.',
+      unavailable: 'The link could not be saved right now. Try again.',
+    } as Record<string, string>,
+  },
+  /** Release sign-off pack per fix version (T-1204, FR-39). Never "evidence" in the UI. */
+  releasePack: {
+    heading: 'Release sign-off pack',
+    help: 'One row per issue in the fix version: the story version that was approved, the code QA tested, every sign-off and anything that changed since. Built from what ChangeGuard recorded; nothing is written to Jira.',
+    build: 'Build sign-off pack',
+    ready: (n: number, name: string) =>
+      `${plural(n, 'issue')} in ${name}. Copy the text below into a file named ${packFileName(name)} and open it in a spreadsheet.`,
+    failed: 'The sign-off pack could not be built. Try again.',
+    columns: [
+      'Issue',
+      'Summary',
+      'Status',
+      'Ready for release',
+      'Approved story version',
+      'Current story version',
+      'Approved by (role)',
+      'Approved by (account id)',
+      'Approved at',
+      'Code QA tested',
+      'All sign-offs',
+      'Tests to rerun',
+      'Design page version',
+      'Changed since sign-off',
+      'Risk score',
+      'Risk band',
+    ],
+    yes: 'yes',
+    no: 'no',
+    none: 'none',
+    notApproved: 'not approved',
+    notTracked: 'not checked yet',
+    designPage: (pageId: string, v: number) => `page ${pageId} v${v}`,
+    signOff: (role: string, v: number, state: string) => `${role} v${v} ${state}`,
+  },
+  /** Release notes draft (T-1205, FR-40). */
+  releaseNotes: {
+    heading: 'Release notes draft',
+    help: 'Built from the story versions and the reasons people gave for each change. Edit the draft, then copy the final text into your release page or announcement.',
+    build: 'Draft release notes',
+    failed: 'The draft could not be built. Try again.',
+    editLabel: 'Draft (edit before publishing)',
+    publish: 'Get final text',
+    published:
+      'Final text. Copy it into your release page or announcement; ChangeGuard posts nothing.',
+    title: (name: string) => `Release ${name}`,
+    empty: 'No issues in this fix version.',
+    issueLine: (key: string, summary: string, v?: number) =>
+      `${key} ${summary}${v ? ` (story v${v})` : ''}`,
+    reasonLine: (v: number, reason: string) => `- v${v}: ${reason}`,
+    noReason: '- No change reasons recorded.',
+    checkHeading: 'Check before publishing',
+    checkLine: (key: string, roles: string) => `- ${key}: ${roles} sign-off is out of date`,
+    truncated: (n: number) => `Only the first ${n} issues are included.`,
   },
   /** Release gate (T-1104, FR-25): workflow validator message and project page override. */
   gate: {

@@ -6,6 +6,8 @@
  */
 import type { CommitFilesPort } from '../adapters/code-hosts/commit-files';
 import type { Delivery, ParsedCommit, PushChange } from '../adapters/code-hosts/webhook-payloads';
+import { codeHostUrl } from '../adapters/code-hosts/webhook-url';
+import type { StoredUnlinked } from '../adapters/storage/code-connection';
 import type { DeliveryLog } from '../adapters/storage/deliveries';
 import { captureBaseline } from '../core/code/baseline';
 import { findIssueKeys, issueKeysFor } from '../core/code/link-matcher';
@@ -22,6 +24,7 @@ import type {
 import type { TrackingDeps } from './deps';
 import { recordRequirementChange } from './record-requirement-change';
 import { refreshIssue } from './refresh-issue';
+import { componentsOf, noteActivity, type DeliveryActivity } from './code-connection';
 import { ensureSetup } from './setup';
 
 export interface CodeDeps extends TrackingDeps {
@@ -33,31 +36,33 @@ export interface CodeDeps extends TrackingDeps {
 /** At most this many commits per delivery get their files fetched (a push lists at most 5). */
 const MAX_FILE_LOOKUPS = 20;
 
-/** Fill in missing file lists for the commits that link to tracked issues. */
+/**
+ * Fill in missing file lists: first for the commits that link to tracked issues, then (within
+ * the same budget) for unlinked ones, which link suggestions compare by file (T-1302).
+ */
 async function withFiles(
   deps: CodeDeps,
   repo: string,
   byKey: Map<string, Array<{ change: PushChange; commits: ParsedCommit[] }>>,
+  unlinked: Array<{ change: PushChange; commit: ParsedCommit }>,
 ): Promise<void> {
   if (!deps.commitFiles) return;
-  const missing = new Map<string, ParsedCommit[]>();
+  const missing: string[] = [];
   for (const entries of byKey.values())
-    for (const e of entries)
-      for (const c of e.commits)
-        if (!c.files) missing.set(c.sha, [...(missing.get(c.sha) ?? []), c]);
+    for (const e of entries) for (const c of e.commits) if (!c.files) missing.push(c.sha);
+  for (const u of unlinked) if (!u.commit.files) missing.push(u.commit.sha);
   const found = new Map<string, string[]>();
-  for (const sha of [...missing.keys()].slice(0, MAX_FILE_LOOKUPS)) {
+  for (const sha of [...new Set(missing)].slice(0, MAX_FILE_LOOKUPS)) {
     try {
       found.set(sha, await deps.commitFiles.filesFor(repo, sha));
     } catch (err) {
       deps.log?.(`ChangeGuard webhook: files for ${sha.slice(0, 7)} unknown (${String(err)})`);
     }
   }
-  for (const entries of byKey.values())
-    for (const e of entries)
-      e.commits = e.commits.map((c) =>
-        c.files || !found.has(c.sha) ? c : { ...c, files: found.get(c.sha)! },
-      );
+  const fill = (c: ParsedCommit) =>
+    c.files || !found.has(c.sha) ? c : { ...c, files: found.get(c.sha)! };
+  for (const entries of byKey.values()) for (const e of entries) e.commits = e.commits.map(fill);
+  for (const u of unlinked) u.commit = fill(u.commit);
 }
 
 export interface CodeOutcome {
@@ -89,7 +94,7 @@ function keysForPush(changes: readonly PushChange[], projects: readonly string[]
   return byKey;
 }
 
-function applyPush(
+export function applyPush(
   record: IssueRecord,
   items: Array<{ change: PushChange; commits: ParsedCommit[] }>,
   project: ProjectConfig,
@@ -133,7 +138,7 @@ const PR_EVENT: Record<string, CodeEventType | undefined> = {
   declined: undefined,
 };
 
-function applyPr(
+export function applyPr(
   record: IssueRecord,
   d: Extract<Delivery, { kind: 'pr' }>,
   project: ProjectConfig,
@@ -210,6 +215,83 @@ function applyPr(
   return { record: next, audit };
 }
 
+/** Push commits that named no tracked issue (merge commits left out). */
+function unlinkedOf(
+  changes: readonly PushChange[],
+  byKey: Map<string, Array<{ change: PushChange; commits: ParsedCommit[] }>>,
+) {
+  const linked = new Set<string>();
+  for (const entries of byKey.values())
+    for (const e of entries) for (const c of e.commits) linked.add(c.sha);
+  return changes.flatMap((change) =>
+    change.commits
+      .filter((c) => c.mergeOfPr === undefined && !linked.has(c.sha))
+      .map((commit) => ({ change, commit })),
+  );
+}
+
+function activityOf(
+  delivery: Extract<Delivery, { kind: 'push' | 'pr' }>,
+  byKey: Map<string, Array<{ change: PushChange; commits: ParsedCommit[] }>>,
+  unlinked: Array<{ change: PushChange; commit: ParsedCommit }>,
+  linkedKeys: number,
+  now: string,
+): DeliveryActivity {
+  const base = { repo: delivery.repo, host: delivery.host, at: now, learned: [] };
+  if (delivery.kind === 'pr') {
+    const { pr, action } = delivery;
+    const url = pr.url ?? codeHostUrl(delivery.host, delivery.repo, { prId: pr.id });
+    return {
+      ...base,
+      commits: [],
+      unlinked:
+        linkedKeys || action === 'declined' || !pr.headSha
+          ? []
+          : [
+              {
+                repo: delivery.repo,
+                host: delivery.host,
+                sha: pr.headSha,
+                at: iso(pr.at, now),
+                message: pr.title,
+                branch: pr.branch,
+                prId: pr.id,
+                ...(pr.description ? { prDescription: pr.description } : {}),
+                ...(url ? { url } : {}),
+                pr: { id: pr.id, title: pr.title, state: pr.state, action },
+              },
+            ],
+    };
+  }
+  const commits = new Map<string, { sha: string; at: string; linked: boolean }>();
+  for (const entries of byKey.values())
+    for (const e of entries)
+      for (const c of e.commits)
+        if (c.mergeOfPr === undefined)
+          commits.set(c.sha, { sha: c.sha, at: iso(c.at, now), linked: true });
+  for (const { commit } of unlinked)
+    if (!commits.has(commit.sha))
+      commits.set(commit.sha, { sha: commit.sha, at: iso(commit.at, now), linked: false });
+  return {
+    ...base,
+    commits: [...commits.values()],
+    unlinked: unlinked.map(({ change, commit }): StoredUnlinked => {
+      const url = codeHostUrl(delivery.host, delivery.repo, { sha: commit.sha });
+      return {
+        repo: delivery.repo,
+        host: delivery.host,
+        sha: commit.sha,
+        at: iso(commit.at, now),
+        message: commit.message,
+        branch: change.branch,
+        ...(commit.author ? { author: commit.author } : {}),
+        ...(commit.files ? { files: commit.files } : {}),
+        ...(url ? { url } : {}),
+      };
+    }),
+  };
+}
+
 export async function recordCodeDelivery(deps: CodeDeps, delivery: Delivery): Promise<CodeOutcome> {
   if (delivery.kind === 'ping' || delivery.kind === 'ignored')
     return { status: 'ignored', issues: [] };
@@ -218,13 +300,16 @@ export async function recordCodeDelivery(deps: CodeDeps, delivery: Delivery): Pr
 
   const global = await ensureSetup(deps);
   const projects = global.projectKeys ?? [];
-  const pushByKey = delivery.kind === 'push' ? keysForPush(delivery.changes, projects) : new Map();
+  const pushByKey: ReturnType<typeof keysForPush> =
+    delivery.kind === 'push' ? keysForPush(delivery.changes, projects) : new Map();
+  const unlinked = delivery.kind === 'push' ? unlinkedOf(delivery.changes, pushByKey) : [];
   if (delivery.kind === 'push' && delivery.host === 'bitbucket')
-    await withFiles(deps, delivery.repo, pushByKey);
+    await withFiles(deps, delivery.repo, pushByKey, deps.codeConnection ? unlinked : []);
   const keys =
     delivery.kind === 'push'
       ? [...pushByKey.keys()]
       : issueKeysFor({ branch: delivery.pr.branch, prTitle: delivery.pr.title }, projects);
+  const activity = activityOf(delivery, pushByKey, unlinked, keys.length, deps.now());
 
   const done: string[] = [];
   for (const key of keys) {
@@ -247,7 +332,18 @@ export async function recordCodeDelivery(deps: CodeDeps, delivery: Delivery): Pr
     record = applied.record;
     await refreshIssue(deps, record, issue, project, applied.audit);
     done.push(issue.key);
+    if (delivery.kind === 'push') {
+      const files = (pushByKey.get(key) ?? []).flatMap((e) =>
+        e.commits.flatMap((c) => c.files ?? []),
+      );
+      activity.learned.push({
+        projectKey: issue.projectKey,
+        components: componentsOf(record, issue.tracked.components),
+        files: [...new Set(files)],
+      });
+    }
   }
+  if (deps.codeConnection) await noteActivity(deps.codeConnection, activity, deps.log);
   if (delivery.deliveryId) await deps.deliveries.remember(delivery.deliveryId);
   deps.log?.(
     `ChangeGuard webhook (${delivery.host} ${delivery.kind}): ${done.join(', ') || 'no linked issues'}`,

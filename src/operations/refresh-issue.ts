@@ -9,6 +9,7 @@ import { assess } from '../core/assess';
 import { propertySummary, roleLabel } from '../core/summary/property-summary';
 import type { AuditEntry, IssueRecord, ProjectConfig } from '../core/types';
 import type { TrackingDeps } from './deps';
+import { likelyAreasFor } from './code-connection';
 import { assessConfigFor } from './engine-config';
 import { issueFacts } from './issue-facts';
 import { applySeverityPolicy } from './severity-policy';
@@ -27,7 +28,8 @@ export async function refreshIssue(
   extraAudit: AuditEntry[] = [],
 ): Promise<IssueRecord> {
   const now = deps.now();
-  const result = assess(record, issueFacts(issue, record), assessConfigFor(project), now);
+  const areas = await likelyAreasFor(deps.codeConnection, record, deps.log);
+  const result = assess(record, issueFacts(issue, record, areas), assessConfigFor(project), now);
 
   const audit = [...record.audit, ...extraAudit];
   for (const e of result.evidence) {

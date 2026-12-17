@@ -2,6 +2,8 @@
  * Impact set (FR-13, pure part): what may need work after a change — linked tests (retest),
  * sub-tasks and child issues (review), dependent issues (check), linked Confluence pages
  * (update) and the files of linked PRs (review). Tests covering a changed AC item come first.
+ * An issue with no linked code files gets its likely code areas instead (FR-44, T-1303): file
+ * items without a PR, to check.
  * Adapters gather the links; this only orders, de-duplicates and assigns actions. Pure.
  */
 import type { ImpactItem } from '../types';
@@ -20,6 +22,8 @@ export interface ImpactSources {
   /** Linked PRs (not declined) with their file lists, when known. */
   prs?: ReadonlyArray<{ id: number; files?: readonly string[] }>;
   changedAcIds?: readonly string[];
+  /** Likely code areas from the component-to-code map; used only when no PR file is known. */
+  likelyAreas?: readonly string[];
 }
 
 const withTitle = (title?: string) => (title ? { title } : {});
@@ -59,5 +63,8 @@ export function buildImpactSet(src: ImpactSources): ImpactItem[] {
       items.push({ kind: 'file', path, pr: pr.id, action: 'Review' });
     }
   }
+  if (!seenFiles.size)
+    for (const path of new Set(src.likelyAreas ?? []))
+      items.push({ kind: 'file', path, action: 'Check' });
   return items;
 }

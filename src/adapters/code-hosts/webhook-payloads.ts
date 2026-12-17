@@ -29,7 +29,13 @@ export interface ParsedPr {
   branch: string;
   url?: string;
   at: string;
+  /** PR description, shortened; read only for link suggestions (T-1302). */
+  description?: string;
 }
+
+const MAX_DESCRIPTION = 1000;
+const desc = (d: unknown) =>
+  typeof d === 'string' && d.trim() ? { description: d.slice(0, MAX_DESCRIPTION) } : {};
 
 /** One branch updated by a push (Bitbucket can send several in one delivery). */
 export interface PushChange {
@@ -78,6 +84,7 @@ interface GhBody {
   pull_request?: {
     number: number;
     title?: string;
+    body?: string | null;
     merged?: boolean;
     head?: { sha?: string; ref?: string };
     html_url?: string;
@@ -165,6 +172,7 @@ function parseGitHub(event: string | undefined, body: GhBody, deliveryId?: strin
         branch: p.head?.ref ?? '',
         ...(p.html_url ? { url: p.html_url } : {}),
         at: p.merged_at ?? p.closed_at ?? p.updated_at ?? p.created_at ?? '',
+        ...desc(p.body),
       },
     };
   }
@@ -192,6 +200,7 @@ interface BbBody {
   pullrequest?: {
     id: number;
     title?: string;
+    description?: string;
     state?: string;
     source?: { commit?: { hash?: string }; branch?: { name?: string } };
     links?: { html?: { href?: string } };
@@ -256,6 +265,7 @@ function parseBitbucket(event: string, body: BbBody, deliveryId?: string): Deliv
         branch: p.source?.branch?.name ?? '',
         ...(p.links?.html?.href ? { url: p.links.html.href } : {}),
         at: p.updated_on ?? p.created_on ?? '',
+        ...desc(p.description),
       },
     };
   }

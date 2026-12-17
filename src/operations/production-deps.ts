@@ -9,6 +9,9 @@ import { createProjectPermissions } from '../adapters/jira/permissions';
 import { createJiraSearch } from '../adapters/jira/search';
 import { createStatusNames } from '../adapters/jira/statuses';
 import { createIssueVisibility } from '../adapters/jira/visibility';
+import { codeWebhookUrl } from '../adapters/code-hosts/webhook-url';
+import { createJiraRemoteLinks } from '../adapters/jira/remote-links';
+import { createCodeConnectionStore } from '../adapters/storage/code-connection';
 import { createConfigStore } from '../adapters/storage/config';
 import { createGateOverrideStore } from '../adapters/storage/gate-overrides';
 import { forgeKvs } from '../adapters/storage/kv';
@@ -28,6 +31,8 @@ import type { VersionExportDeps } from './get-version-export';
 import type { OverrideDeps } from './override-release-gate';
 import type { RuleFeedbackDeps } from './rule-feedback';
 import type { FilterDeps } from './saved-filters';
+import type { CodeConnectionDeps } from './get-code-connection';
+import type { LinkDecisionDeps } from './decide-link';
 
 /**
  * As the app (triggers, webhook), the severity policy may add one High/Critical comment
@@ -41,6 +46,7 @@ export function productionDeps(who: Who): TrackingDeps {
     now: () => new Date().toISOString(),
     newId: () => randomUUID(),
     log: (message) => console.log(message),
+    codeConnection: createCodeConnectionStore(forgeKvs),
     ...(who === 'app'
       ? {
           autoNotify: {
@@ -151,3 +157,28 @@ export function releaseGateDeps(): ReleaseGateDeps {
 
 /** Read-only: the viewer's rule feedback list for the panel's undo buttons. */
 export const ruleFeedbackLog = () => createRuleFeedbackLog(forgeKvs);
+
+/** Project page "Code connection": health, suggestions and the admin check as the viewing user. */
+export function codeConnectionDeps(): CodeConnectionDeps {
+  const jira = jiraAs('user');
+  return {
+    search: createJiraSearch(jira),
+    records: createRecordStore(forgeKvs),
+    codeConnection: createCodeConnectionStore(forgeKvs),
+    permissions: createProjectPermissions(jira),
+    webhookUrl: codeWebhookUrl,
+    now: () => new Date().toISOString(),
+    log: (message) => console.log(message),
+  };
+}
+
+/** Project page "Confirm link" / "Not this issue": the remote link and permission check as the user. */
+export function linkDecisionDeps(): LinkDecisionDeps {
+  const jira = jiraAs('user');
+  return {
+    ...productionDeps('user'),
+    codeConnection: createCodeConnectionStore(forgeKvs),
+    remoteLinks: createJiraRemoteLinks(jira),
+    permissions: createProjectPermissions(jira),
+  };
+}

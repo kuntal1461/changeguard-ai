@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeJira } from '../adapters/jira/fake';
 import type { IssueData } from '../adapters/jira/issues';
 import type { Delivery } from '../adapters/code-hosts/webhook-payloads';
+import { createCodeConnectionStore } from '../adapters/storage/code-connection';
 import { createConfigStore } from '../adapters/storage/config';
 import { createDeliveryLog } from '../adapters/storage/deliveries';
 import { MemoryStore } from '../adapters/storage/memory';
@@ -259,5 +260,100 @@ describe('recordCodeDelivery', () => {
       status: 'ignored',
       issues: [],
     });
+  });
+});
+
+describe('code connection bookkeeping (T-1301 to T-1303)', () => {
+  const withStore = () => ({ ...deps, codeConnection: createCodeConnectionStore(kv) });
+
+  it('records repository health, keeps unlinked commits for suggestions and learns code areas', async () => {
+    jira.put({
+      ...issue('QA Approved'),
+      tracked: { ...issue('x').tracked, components: [{ name: 'Payments' }] },
+    });
+    const d = withStore();
+    await recordCodeDelivery(
+      d,
+      push('PAY-118-rounding', [
+        { sha: REFACTOR, message: 'Refactor limit rounding', files: ['src/payment/Rounding.java'] },
+      ]),
+    );
+    await recordCodeDelivery(
+      d,
+      push('feature/118-cleanup', [
+        {
+          sha: 'c'.repeat(40),
+          message: 'Tidy rounding helper',
+          files: ['src/payment/Rounding.java'],
+        },
+        { sha: 'd'.repeat(40), message: 'Merge pull request #9 from x', mergeOfPr: 9 },
+      ]),
+    );
+    const repos = await d.codeConnection.repos();
+    expect(repos).toHaveLength(1);
+    expect(repos[0]).toMatchObject({ repo: 'changeguard-demo/payment-service', deliveries: 2 });
+    expect(repos[0]!.recent.map((c) => [c.sha.slice(0, 4), c.linked])).toEqual([
+      ['7a8b', true],
+      ['cccc', false],
+    ]);
+    const unlinked = await d.codeConnection.unlinked();
+    expect(unlinked).toEqual([
+      expect.objectContaining({
+        sha: 'c'.repeat(40),
+        branch: 'feature/118-cleanup',
+        files: ['src/payment/Rounding.java'],
+        url: `https://github.com/changeguard-demo/payment-service/commit/${'c'.repeat(40)}`,
+      }),
+    ]);
+    expect(await d.codeConnection.areas('PAY')).toEqual({
+      Payments: { 'payment-service/src/payment/': 1 },
+    });
+  });
+
+  it('keeps a PR without an issue key as an unlinked suggestion source', async () => {
+    const d = withStore();
+    await recordCodeDelivery(d, {
+      kind: 'pr',
+      host: 'bitbucket',
+      deliveryId: 'pr-x',
+      repo: 'changeguard-demo/payment-service',
+      action: 'opened',
+      pr: {
+        id: 60,
+        title: 'Round limit checks again',
+        state: 'OPEN',
+        headSha: 'f'.repeat(12),
+        branch: 'feature/rounding',
+        at: '2026-12-15T10:00:00Z',
+        description: 'Follow-up for pay-118',
+      },
+    });
+    expect(await d.codeConnection.unlinked()).toEqual([
+      expect.objectContaining({
+        sha: 'f'.repeat(12),
+        prId: 60,
+        prDescription: 'Follow-up for pay-118',
+        url: 'https://bitbucket.org/changeguard-demo/payment-service/pull-requests/60',
+        pr: { id: 60, title: 'Round limit checks again', state: 'OPEN', action: 'opened' },
+      }),
+    ]);
+  });
+
+  it('fetches Bitbucket files for unlinked commits too, after the linked ones', async () => {
+    const asked: string[] = [];
+    const delivery = push('main', [{ sha: 'e'.repeat(40), message: 'No key here' }]);
+    if (delivery.kind === 'push') (delivery as { host: string }).host = 'bitbucket';
+    const d = {
+      ...withStore(),
+      commitFiles: {
+        filesFor: async (_repo: string, sha: string) => {
+          asked.push(sha);
+          return ['src/a.ts'];
+        },
+      },
+    };
+    await recordCodeDelivery(d, delivery);
+    expect(asked).toEqual(['e'.repeat(40)]);
+    expect((await d.codeConnection.unlinked())[0]!.files).toEqual(['src/a.ts']);
   });
 });

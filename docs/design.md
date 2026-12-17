@@ -51,6 +51,9 @@ Below the headline are six tabs:
 - **Release readiness**: one card per unreleased fix version, with counts by band, by drift type (requirement or code) and by stale role, e.g. "Release 2.4: 3 stale approvals (2 requirement, 1 code), 2 Critical".
 - **Stale evidence table**: key, summary, stale roles, drift type, risk score and band, last change, the editor's reason and assignee. Filters by version, band, role and drift type, and each row opens the issue.
 - **Audit export**: a CSV for a fix version.
+- **Tabs** (implemented Dec 17): *Releases* (cards, table, history, overrides), *Code connection* and *Exports*.
+- **Code connection** (FR-42, FR-43): connected or not (a webhook delivery in the last 7 days), each repository's last delivery and share of recent commits that name an issue, against the 90% target; link suggestions for commits and PRs without an issue key, each with a confidence lozenge, the issue, and "Why: branch name, message matches the summary"; "Confirm link" asks first ("ChangeGuard will add a link to 7a8b9cd … on PAY-118 as you"), "Not this issue" is remembered; setup steps for Bitbucket and GitHub with the webhook address ending `?token=<URL token>` (project admins only; the token value is never shown).
+- **Exports**: the audit CSV, the **release sign-off pack** (one row per issue: approved story version, code QA tested, sign-offs, tests to rerun, design page version, what changed since; CSV to copy) and the **release notes draft** (issues with their story version and change reasons, then what to check before publishing), edited in a text area and copied out; nothing is posted.
 
 **3. Workflow release gate (opt-in)**
 

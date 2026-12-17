@@ -35,6 +35,16 @@ describe('jira search adapter', () => {
     expect(toVersions([{ id: 1, name: '2.4', released: false }, { id: 2 }])).toEqual([
       { id: '1', name: '2.4', released: false, archived: false },
     ]);
+    expect(
+      toSearchedIssue({
+        id: '1',
+        key: 'PAY-1',
+        fields: {
+          status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } },
+          assignee: { displayName: 'Dev', accountId: 'acc-1' },
+        },
+      }),
+    ).toMatchObject({ assigneeAccountId: 'acc-1', statusCategory: 'indeterminate' });
   });
 
   it('follows page tokens up to the limit', async () => {
