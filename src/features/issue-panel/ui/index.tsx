@@ -1,11 +1,14 @@
 /**
  * Issue panel UI (UI Kit). The two-lane timeline, the headline (T-0802), the sign-off button
- * (T-0503), the six tabs (T-0804) and the editor/committer nudge (T-0805). Everything shown
- * comes from view-model.ts; text comes from shared/copy.ts only.
+ * (T-0503), the six tabs (T-0804), the editor/committer nudge (T-0805), next steps (T-1001 to
+ * T-1003), "Not relevant here" on each rule (T-0603) and ready-made filters (T-0904). Every action
+ * that writes to Jira asks for confirmation first. Everything shown comes from view-model.ts;
+ * text comes from shared/copy.ts only.
  */
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Button,
+  CodeBlock,
   Inline,
   Label,
   Modal,
@@ -31,10 +34,13 @@ import { copy } from '../../../shared/copy';
 import { collapse } from '../collapse';
 import type { ActionResponse, PanelResponse } from '../resolver';
 import type {
+  FilterView,
   Headline as HeadlineModel,
   Nudge as NudgeModel,
+  PanelActions,
   PanelTabs,
   PanelView,
+  RuleFeedbackView,
   SignOffControl,
 } from '../view-model';
 import { Timeline } from './Timeline';
@@ -227,7 +233,130 @@ const CodeTabView = ({ code }: { code: PanelTabs['code'] }) =>
     </Stack>
   );
 
-const PanelTabsView = ({ tabs }: { tabs: PanelTabs }) => (
+type Run = (fn: string, payload?: Record<string, unknown>) => Promise<boolean>;
+
+/** A confirmation dialog: nothing is written until the user clicks `confirm`. */
+const Confirm = ({
+  title,
+  body,
+  confirm,
+  busy,
+  canConfirm = true,
+  onConfirm,
+  onClose,
+  children,
+}: {
+  title: string;
+  body: string;
+  confirm: string;
+  busy: boolean;
+  canConfirm?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+  children?: React.ReactNode;
+}) => (
+  <Modal onClose={onClose}>
+    <ModalHeader>
+      <ModalTitle>{title}</ModalTitle>
+    </ModalHeader>
+    <ModalBody>
+      <Stack space="space.100">
+        <Text>{body}</Text>
+        {children}
+      </Stack>
+    </ModalBody>
+    <ModalFooter>
+      <Button appearance="subtle" onClick={onClose}>
+        {copy.actions.cancel}
+      </Button>
+      <Button appearance="primary" isDisabled={busy || !canConfirm} onClick={onConfirm}>
+        {confirm}
+      </Button>
+    </ModalFooter>
+  </Modal>
+);
+
+/** Risk tab: each fired rule with "Not relevant here" (T-0603), and undo for the viewer's own. */
+const RiskTab = ({
+  risk,
+  feedback,
+  busy,
+  run,
+}: {
+  risk: PanelTabs['risk'];
+  feedback: RuleFeedbackView;
+  busy: boolean;
+  run: Run;
+}) => {
+  const [asking, setAsking] = useState<string | null>(null);
+  const can = new Set(feedback.rules);
+  return (
+    <Stack space="space.100">
+      {risk.rules.length ? (
+        <Stack space="space.050">
+          <Text weight="bold">{copy.panel.riskLine(risk.score, risk.band)}</Text>
+          <More
+            items={risk.rules}
+            render={(r) => (
+              <Inline key={r.id} space="space.100" alignBlock="center" shouldWrap>
+                <Text>{copy.panel.ruleLine(r.reason, r.points)}</Text>
+                {can.has(r.id) ? (
+                  <Button appearance="subtle" isDisabled={busy} onClick={() => setAsking(r.id)}>
+                    {copy.ruleFeedback.button}
+                  </Button>
+                ) : null}
+              </Inline>
+            )}
+          />
+        </Stack>
+      ) : (
+        <Empty text={copy.tabs.noRisk} />
+      )}
+      {feedback.undo.length ? (
+        <Inline space="space.100" shouldWrap>
+          {feedback.undo.map((f) => (
+            <Button
+              key={f.id}
+              appearance="subtle"
+              isDisabled={busy}
+              onClick={() => void run('undoRuleFeedback', { feedbackId: f.id })}
+            >
+              {f.label}
+            </Button>
+          ))}
+        </Inline>
+      ) : null}
+      <ModalTransition>
+        {asking ? (
+          <Confirm
+            title={copy.ruleFeedback.confirmTitle}
+            body={copy.ruleFeedback.confirmBody(asking)}
+            confirm={copy.ruleFeedback.confirm}
+            busy={busy}
+            onClose={() => setAsking(null)}
+            onConfirm={() => {
+              const rule = asking;
+              setAsking(null);
+              void run('markRuleNotRelevant', { rule });
+            }}
+          />
+        ) : null}
+      </ModalTransition>
+    </Stack>
+  );
+};
+
+const PanelTabsView = ({
+  tabs,
+  feedback,
+  busy,
+  run,
+}: {
+  tabs: PanelTabs;
+  feedback: RuleFeedbackView;
+  busy: boolean;
+  run: Run;
+}) => (
   <Tabs id="changeguard-tabs">
     <TabList>
       <Tab>{copy.tabs.whatChanged}</Tab>
@@ -276,17 +405,7 @@ const PanelTabsView = ({ tabs }: { tabs: PanelTabs }) => (
       )}
     </TabPanel>
     <TabPanel>
-      {tabs.risk.rules.length ? (
-        <Stack space="space.050">
-          <Text weight="bold">{copy.panel.riskLine(tabs.risk.score, tabs.risk.band)}</Text>
-          <More
-            items={tabs.risk.rules}
-            render={(r) => <Text key={r.id}>{copy.panel.ruleLine(r.reason, r.points)}</Text>}
-          />
-        </Stack>
-      ) : (
-        <Empty text={copy.tabs.noRisk} />
-      )}
+      <RiskTab risk={tabs.risk} feedback={feedback} busy={busy} run={run} />
     </TabPanel>
     <TabPanel>
       {tabs.history.length ? (
@@ -300,8 +419,6 @@ const PanelTabsView = ({ tabs }: { tabs: PanelTabs }) => (
     </TabPanel>
   </Tabs>
 );
-
-type Run = (fn: string, payload?: Record<string, unknown>) => Promise<boolean>;
 
 const SignOff = ({ control, busy, run }: { control: SignOffControl; busy: boolean; run: Run }) => {
   const options: Option[] = control.roles.map((r) => ({ label: r.label, value: r.value }));
@@ -395,6 +512,135 @@ const NudgeView = ({ nudge, busy, run }: { nudge: NudgeModel; busy: boolean; run
   );
 };
 
+type Asking = 'retest' | 'reapproval' | 'dismiss' | null;
+
+/** Next steps after a sign-off went stale (T-1001 to T-1003). */
+const NextSteps = ({ actions, busy, run }: { actions: PanelActions; busy: boolean; run: Run }) => {
+  const [asking, setAsking] = useState<Asking>(null);
+  const [reason, setReason] = useState('');
+  const close = () => setAsking(null);
+  const go = (fn: string, payload?: Record<string, unknown>) => {
+    setAsking(null);
+    void run(fn, payload).then((ok) => {
+      if (ok) setReason('');
+    });
+  };
+  return (
+    <Stack space="space.050">
+      <Text weight="bold">{copy.actions.heading}</Text>
+      <Inline space="space.100" shouldWrap>
+        {actions.retest ? (
+          <Button isDisabled={busy} onClick={() => setAsking('retest')}>
+            {actions.retest.label}
+          </Button>
+        ) : null}
+        {actions.reapproval ? (
+          <Button isDisabled={busy} onClick={() => setAsking('reapproval')}>
+            {copy.reapproval.button}
+          </Button>
+        ) : null}
+        {actions.dismiss ? (
+          <Button isDisabled={busy} onClick={() => setAsking('dismiss')}>
+            {copy.decisions.dismissButton}
+          </Button>
+        ) : null}
+        {actions.undoReapproval ? (
+          <Button appearance="subtle" isDisabled={busy} onClick={() => void run('undoReapproval')}>
+            {copy.decisions.undoReapprove}
+          </Button>
+        ) : null}
+        {actions.undoDismissal ? (
+          <Button appearance="subtle" isDisabled={busy} onClick={() => void run('undoNotMaterial')}>
+            {copy.decisions.undoDismiss}
+          </Button>
+        ) : null}
+      </Inline>
+      <ModalTransition>
+        {asking === 'retest' && actions.retest ? (
+          <Confirm
+            title={copy.remediation.confirmTitle}
+            body={copy.remediation.confirmBody(actions.retest.tests)}
+            confirm={copy.remediation.confirm}
+            busy={busy}
+            onClose={close}
+            onConfirm={() => go('createRetestTasks')}
+          />
+        ) : null}
+        {asking === 'reapproval' && actions.reapproval ? (
+          <Confirm
+            title={copy.nudge.confirmTitle}
+            body={copy.nudge.confirmBody(actions.reapproval.roles)}
+            confirm={copy.nudge.confirm}
+            busy={busy}
+            onClose={close}
+            onConfirm={() => go('notifyApprovers')}
+          />
+        ) : null}
+        {asking === 'dismiss' && actions.dismiss ? (
+          <Confirm
+            title={copy.decisions.dismissTitle}
+            body={copy.decisions.dismissBody(actions.dismiss.roles)}
+            confirm={copy.decisions.dismissConfirm}
+            busy={busy}
+            canConfirm={reason.trim().length > 0}
+            onClose={close}
+            onConfirm={() => go('markNotMaterial', { reason })}
+          >
+            <Label labelFor="cg-dismiss-reason">{copy.decisions.reasonLabel}</Label>
+            <TextArea
+              id="cg-dismiss-reason"
+              value={reason}
+              maxLength={300}
+              minimumRows={2}
+              placeholder={copy.decisions.reasonPlaceholder}
+              onChange={(e) => setReason(String(e.target.value ?? ''))}
+            />
+          </Confirm>
+        ) : null}
+      </ModalTransition>
+    </Stack>
+  );
+};
+
+/** Ready-made filters (T-0904): the JQL to paste, and "Save as filter" after confirming. */
+const Filters = ({ filters, busy, run }: { filters: FilterView[]; busy: boolean; run: Run }) => {
+  const [asking, setAsking] = useState<FilterView | null>(null);
+  if (!filters.length) return null;
+  return (
+    <Stack space="space.100">
+      <Text weight="bold">{copy.filters.heading}</Text>
+      <Text size="small">{copy.filters.help}</Text>
+      {filters.map((f) => (
+        <Stack key={f.id} space="space.050">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Text>{f.label}</Text>
+            <Button appearance="subtle" isDisabled={busy} onClick={() => setAsking(f)}>
+              {copy.filters.save}
+            </Button>
+          </Inline>
+          <CodeBlock text={f.jql} language="text" showLineNumbers={false} />
+        </Stack>
+      ))}
+      <ModalTransition>
+        {asking ? (
+          <Confirm
+            title={copy.filters.confirmTitle}
+            body={copy.filters.confirmBody(asking.name)}
+            confirm={copy.filters.confirm}
+            busy={busy}
+            onClose={() => setAsking(null)}
+            onConfirm={() => {
+              const id = asking.id;
+              setAsking(null);
+              void run('saveFilter', { filter: id });
+            }}
+          />
+        ) : null}
+      </ModalTransition>
+    </Stack>
+  );
+};
+
 const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }) => (
   <Stack space="space.150">
     <Text>{copy.panel.versionLine(view.version.v, when(view.version.at), view.version.saves)}</Text>
@@ -402,8 +648,10 @@ const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }
     <Timeline model={view.timeline} summary={false} />
     <Headline h={view.headline} />
     {view.signOff ? <SignOff control={view.signOff} busy={busy} run={run} /> : null}
+    {view.actions ? <NextSteps actions={view.actions} busy={busy} run={run} /> : null}
     {view.hidden ? <Text>{copy.headline.hiddenItems(view.hidden)}</Text> : null}
-    <PanelTabsView tabs={view.tabs} />
+    <PanelTabsView tabs={view.tabs} feedback={view.ruleFeedback} busy={busy} run={run} />
+    <Filters filters={view.filters} busy={busy} run={run} />
   </Stack>
 );
 

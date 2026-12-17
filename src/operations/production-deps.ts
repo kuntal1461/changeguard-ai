@@ -2,18 +2,29 @@
 import { randomUUID } from 'node:crypto';
 import { jiraAs, type Who } from '../adapters/jira/client';
 import { createJiraComments } from '../adapters/jira/comments';
+import { createJiraFilters } from '../adapters/jira/filters';
 import { createJiraIssues } from '../adapters/jira/issues';
+import { createJiraTasks } from '../adapters/jira/tasks';
 import { createProjectPermissions } from '../adapters/jira/permissions';
 import { createIssueVisibility } from '../adapters/jira/visibility';
 import { createConfigStore } from '../adapters/storage/config';
 import { forgeKvs } from '../adapters/storage/kv';
 import { createNotificationLog } from '../adapters/storage/notifications';
 import { createRecordStore } from '../adapters/storage/records';
+import { createRemediationLog } from '../adapters/storage/remediations';
+import { createRuleFeedbackLog } from '../adapters/storage/rule-feedback';
+import type { RemediationDeps } from './create-remediation-tasks';
 import type { TrackingDeps } from './deps';
 import type { ChangeImpactDeps } from './get-change-impact';
 import type { SettingsDeps } from './update-project-settings';
 import type { NotifyDeps } from './notify-approvers';
+import type { RuleFeedbackDeps } from './rule-feedback';
+import type { FilterDeps } from './saved-filters';
 
+/**
+ * As the app (triggers, webhook), the severity policy may add one High/Critical comment
+ * (T-0903, when the project switched it on); as the user it never comments on its own.
+ */
 export function productionDeps(who: Who): TrackingDeps {
   return {
     jira: createJiraIssues(jiraAs(who)),
@@ -22,6 +33,14 @@ export function productionDeps(who: Who): TrackingDeps {
     now: () => new Date().toISOString(),
     newId: () => randomUUID(),
     log: (message) => console.log(message),
+    ...(who === 'app'
+      ? {
+          autoNotify: {
+            comments: createJiraComments(jiraAs('app')),
+            notifications: createNotificationLog(forgeKvs),
+          },
+        }
+      : {}),
   };
 }
 
@@ -49,3 +68,34 @@ export function notifyDeps(): NotifyDeps {
     notifications: createNotificationLog(forgeKvs),
   };
 }
+
+/** Panel "Create retest tasks": tasks and links are created as the viewing user. */
+export function remediationDeps(): RemediationDeps {
+  return {
+    ...panelDeps(),
+    tasks: createJiraTasks(jiraAs('user')),
+    remediations: createRemediationLog(forgeKvs),
+  };
+}
+
+/** Panel "Not relevant here": the edit/admin check runs as the viewing user. */
+export function ruleFeedbackDeps(): RuleFeedbackDeps {
+  return {
+    ...productionDeps('user'),
+    permissions: createProjectPermissions(jiraAs('user')),
+    feedback: createRuleFeedbackLog(forgeKvs),
+  };
+}
+
+/** Panel "Save as filter": the filter is created as, and owned by, the viewing user. */
+export function filterDeps(): FilterDeps {
+  const jira = jiraAs('user');
+  return {
+    jira: createJiraIssues(jira),
+    filters: createJiraFilters(jira),
+    log: (message) => console.log(message),
+  };
+}
+
+/** Read-only: the viewer's rule feedback list for the panel's undo buttons. */
+export const ruleFeedbackLog = () => createRuleFeedbackLog(forgeKvs);

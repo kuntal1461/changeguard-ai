@@ -8,11 +8,12 @@ import type { ProjectPermissionsPort } from '../adapters/jira/permissions';
 import type { ConfigStore } from '../adapters/storage/config';
 import type { EvidenceKind, ProjectConfig } from '../core/types';
 import { RULES } from '../shared/config/defaults';
+import type { ProjectConfigWithPolicy } from './severity-policy';
 
 export interface SettingsDeps {
   config: ConfigStore;
   /** Must act as the viewing user (asUser). */
-  permissions: ProjectPermissionsPort;
+  permissions: Pick<ProjectPermissionsPort, 'canAdministerProject'>;
   /** Must act as the viewing user (asUser); used to list fields for the AC field choice. */
   jira: Pick<JiraIssuesPort, 'getFields'>;
   log?(message: string): void;
@@ -29,11 +30,19 @@ export interface ProjectSettingsInput {
   minorPaths?: string[];
   highRiskPaths?: string[];
   releaseGate?: { enabled?: boolean; targetStatus?: string; allowOverride?: boolean };
+  /** Severity policy (T-0903): comment automatically on High/Critical. Default off. */
+  autoCommentHighRisk?: boolean;
 }
 
 /** Field codes; the UI maps each to a sentence in copy.settings.errors. */
 export type SettingsField =
-  'status-map' | 'ac-field' | 'rule-weight' | 'minor-paths' | 'high-risk-paths' | 'target-status';
+  | 'status-map'
+  | 'ac-field'
+  | 'rule-weight'
+  | 'minor-paths'
+  | 'high-risk-paths'
+  | 'target-status'
+  | 'auto-comment';
 
 export const SETTINGS_LIMITS = {
   statuses: 50,
@@ -106,7 +115,7 @@ function cleanWeights(
 /** Check the form against the current settings and return the settings to store. Pure. */
 export function validateProjectSettings(input: unknown, current: ProjectConfig): Validated {
   const errors: SettingsField[] = [];
-  const next: ProjectConfig = {
+  const next: ProjectConfigWithPolicy = {
     ...current,
     releaseGate: { ...current.releaseGate },
   };
@@ -155,6 +164,12 @@ export function validateProjectSettings(input: unknown, current: ProjectConfig):
         else errors.push('target-status');
       }
     }
+  }
+
+  if (form.autoCommentHighRisk !== undefined) {
+    if (typeof form.autoCommentHighRisk === 'boolean')
+      next.autoCommentHighRisk = form.autoCommentHighRisk;
+    else errors.push('auto-comment');
   }
 
   return errors.length ? { ok: false, errors } : { ok: true, config: next };

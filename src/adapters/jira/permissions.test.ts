@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasProjectAdmin } from './permissions';
+import { hasEditOrAdmin, hasProjectAdmin } from './permissions';
 
 describe('hasProjectAdmin', () => {
   it('reads ADMINISTER_PROJECTS from mypermissions', () => {
@@ -14,5 +14,21 @@ describe('hasProjectAdmin', () => {
   it('is false when Jira leaves the permission out', () => {
     expect(hasProjectAdmin({})).toBe(false);
     expect(hasProjectAdmin({ permissions: {} })).toBe(false);
+  });
+});
+
+describe('hasEditOrAdmin', () => {
+  it('is true with EDIT_ISSUES or ADMINISTER_PROJECTS', () => {
+    expect(hasEditOrAdmin({ permissions: { EDIT_ISSUES: { havePermission: true } } })).toBe(true);
+    expect(
+      hasEditOrAdmin({
+        permissions: {
+          EDIT_ISSUES: { havePermission: false },
+          ADMINISTER_PROJECTS: { havePermission: true },
+        },
+      }),
+    ).toBe(true);
+    expect(hasEditOrAdmin({ permissions: { EDIT_ISSUES: { havePermission: false } } })).toBe(false);
+    expect(hasEditOrAdmin({})).toBe(false);
   });
 });

@@ -11,6 +11,10 @@ vi.mock('@forge/resolver', () => ({
 vi.mock('../../operations/production-deps', () => ({
   panelDeps: () => ({}),
   notifyDeps: () => ({}),
+  remediationDeps: () => ({}),
+  ruleFeedbackDeps: () => ({}),
+  filterDeps: () => ({}),
+  ruleFeedbackLog: () => ({ list: async () => [] }),
 }));
 
 const { accountIdFrom, issueIdFrom } = await import('./resolver');

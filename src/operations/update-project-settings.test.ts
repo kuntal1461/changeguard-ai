@@ -37,6 +37,14 @@ describe('validateProjectSettings', () => {
     expect(valid(undefined)).toEqual({ ok: true, config: DEFAULT_PROJECT_CONFIG });
   });
 
+  it('accepts the severity comment switch (T-0903) only as true or false', () => {
+    expect(valid({ autoCommentHighRisk: true })).toMatchObject({
+      ok: true,
+      config: { autoCommentHighRisk: true },
+    });
+    expect(valid({ autoCommentHighRisk: 'yes' })).toEqual({ ok: false, errors: ['auto-comment'] });
+  });
+
   it('cleans path patterns: trimmed, no blanks, no duplicates', () => {
     const r = valid({ highRiskPaths: [' src/payment/** ', '', 'src/payment/**'] });
     expect(r).toMatchObject({ ok: true, config: { highRiskPaths: ['src/payment/**'] } });

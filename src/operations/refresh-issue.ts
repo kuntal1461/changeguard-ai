@@ -1,7 +1,8 @@
 /**
  * Re-assess an issue and store the result: evidence states, assessment, audit entries for
  * evidence that just went stale, and the `changeguard` issue property (only when it changed).
- * Used by the issue trigger, the code webhook and the panel.
+ * Used by the issue trigger, the code webhook and the panel. When the caller is a background
+ * path (deps.autoNotify set), the severity policy may then add one comment (T-0903).
  */
 import type { IssueData } from '../adapters/jira/issues';
 import { assess } from '../core/assess';
@@ -10,6 +11,7 @@ import type { AuditEntry, IssueRecord, ProjectConfig } from '../core/types';
 import type { TrackingDeps } from './deps';
 import { assessConfigFor } from './engine-config';
 import { issueFacts } from './issue-facts';
+import { applySeverityPolicy } from './severity-policy';
 
 const CAUSE: Record<string, string> = {
   requirement: 'the requirement changed',
@@ -59,5 +61,5 @@ export async function refreshIssue(
       );
     }
   }
-  return saved;
+  return applySeverityPolicy(deps, saved, project);
 }
