@@ -5,10 +5,11 @@
  * should catch up a missed edit.
  */
 import type { IssueRecord } from '../core/types';
-import type { TrackingDeps } from './deps';
+import type { JiraIssuesPort } from '../adapters/jira/issues';
+import type { RecordStore } from '../adapters/storage/records';
 
 export async function getStoredRecord(
-  deps: Pick<TrackingDeps, 'jira' | 'records'>,
+  deps: { jira: Pick<JiraIssuesPort, 'getIssue'>; records: Pick<RecordStore, 'load'> },
   issueId: string,
 ): Promise<IssueRecord | undefined> {
   const issue = await deps.jira.getIssue(issueId);

@@ -4,8 +4,11 @@ import { jiraAs, type Who } from '../adapters/jira/client';
 import { createJiraComments } from '../adapters/jira/comments';
 import { createJiraIssues } from '../adapters/jira/issues';
 import { createProjectPermissions } from '../adapters/jira/permissions';
+import { createJiraSearch } from '../adapters/jira/search';
+import { createStatusNames } from '../adapters/jira/statuses';
 import { createIssueVisibility } from '../adapters/jira/visibility';
 import { createConfigStore } from '../adapters/storage/config';
+import { createGateOverrideStore } from '../adapters/storage/gate-overrides';
 import { forgeKvs } from '../adapters/storage/kv';
 import { createNotificationLog } from '../adapters/storage/notifications';
 import { createRecordStore } from '../adapters/storage/records';
@@ -13,6 +16,10 @@ import type { TrackingDeps } from './deps';
 import type { ChangeImpactDeps } from './get-change-impact';
 import type { SettingsDeps } from './update-project-settings';
 import type { NotifyDeps } from './notify-approvers';
+import type { ReleaseGateDeps } from './check-release-gate';
+import type { ReadinessDeps } from './get-release-readiness';
+import type { VersionExportDeps } from './get-version-export';
+import type { OverrideDeps } from './override-release-gate';
 
 export function productionDeps(who: Who): TrackingDeps {
   return {
@@ -47,5 +54,31 @@ export function notifyDeps(): NotifyDeps {
     ...productionDeps('user'),
     comments: createJiraComments(jiraAs('user')),
     notifications: createNotificationLog(forgeKvs),
+  };
+}
+
+/** Project page: search, admin check and issue reads as the viewing user; records from storage. */
+export function projectPageDeps(): ReadinessDeps & VersionExportDeps & OverrideDeps {
+  const jira = jiraAs('user');
+  return {
+    search: createJiraSearch(jira),
+    jira: createJiraIssues(jira),
+    permissions: createProjectPermissions(jira),
+    records: createRecordStore(forgeKvs),
+    config: createConfigStore(forgeKvs),
+    overrides: createGateOverrideStore(forgeKvs),
+    now: () => new Date().toISOString(),
+    log: (message) => console.log(message),
+  };
+}
+
+/** Release gate validator: stored state, plus the target status name read as the app. */
+export function releaseGateDeps(): ReleaseGateDeps {
+  return {
+    records: createRecordStore(forgeKvs),
+    config: createConfigStore(forgeKvs),
+    overrides: createGateOverrideStore(forgeKvs),
+    statuses: createStatusNames(jiraAs('app')),
+    log: (message) => console.log(message),
   };
 }

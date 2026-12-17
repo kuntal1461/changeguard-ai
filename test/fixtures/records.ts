@@ -128,3 +128,11 @@ export function pay102NotApproved(): IssueRecord {
   r.evidence = [];
   return assessed(r, { ...PAY_102_FACTS, status: 'In Progress' }, []);
 }
+
+/** PAY-102 with QA and Product both stale on the requirement (the release 2.4 demo story). */
+export function pay102TwoStale(): IssueRecord {
+  const r = pay102Assessed();
+  const qa = r.evidence.find((e) => e.kind === 'qa')!;
+  r.evidence.push({ ...qa, id: 'e3', kind: 'product', by: 'po-account' });
+  return r;
+}

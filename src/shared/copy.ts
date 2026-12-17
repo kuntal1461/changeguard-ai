@@ -17,6 +17,10 @@ const someOf = (items: readonly string[], max = 3): string =>
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** "changeguard-audit-2.4.csv": version names may hold any character, so keep a safe subset. */
+export const csvFileName = (version: string): string =>
+  `changeguard-audit-${version.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'version'}.csv`;
+
 export const copy = {
   appName: 'ChangeGuard',
   panel: {
@@ -239,6 +243,188 @@ export const copy = {
       'minor-paths': 'Use up to 50 patterns of at most 200 characters each.',
       'high-risk-paths': 'Use up to 50 patterns of at most 200 characters each.',
       'target-status': 'Enter the status name the gate protects (under 100 characters).',
+    } as Record<string, string>,
+  },
+  /** Project page (T-1101, T-1102, T-1105, T-1106; FR-20, FR-26, FR-27). */
+  project: {
+    title: 'ChangeGuard',
+    loading: 'Checking this project…',
+    unavailable: 'ChangeGuard could not load this project right now. Try again.',
+    truncated: (n: number) =>
+      `Showing the first ${n} issues with stale sign-offs. Narrow the filters in Jira search to see the rest.`,
+    readinessHeading: 'Release readiness',
+    noVersions: 'This project has no unreleased fix versions.',
+    /** "Release 2.4: 3 stale approvals (2 requirement, 1 code), 2 Critical" */
+    cardHeadline: (
+      name: string,
+      stale: number,
+      byDrift: ReadonlyArray<[string, number]>,
+      severe: ReadonlyArray<[string, number]>,
+    ) => {
+      if (!stale) return `Release ${name}: no stale approvals`;
+      const drift = byDrift.filter(([, n]) => n > 0).map(([d, n]) => `${n} ${d}`);
+      const bands = severe.filter(([, n]) => n > 0).map(([b, n]) => `${n} ${b}`);
+      return `Release ${name}: ${plural(stale, 'stale approval')}${drift.length ? ` (${drift.join(', ')})` : ''}${bands.length ? `, ${bands.join(', ')}` : ''}`;
+    },
+    cardIssues: (n: number) => `${plural(n, 'issue')} affected`,
+    cardReady: 'Every sign-off in this release matches the current story and code.',
+    cardRoles: (parts: ReadonlyArray<[string, number]>) =>
+      `By role: ${parts.map(([r, n]) => `${r} ${n}`).join(', ')}`,
+    cardBands: (parts: ReadonlyArray<[string, number]>) =>
+      `By risk: ${parts.map(([b, n]) => `${b} ${n}`).join(', ')}`,
+    releaseDate: (date: string) => `Release date ${date}`,
+    tableHeading: 'Issues with stale sign-offs',
+    noStale: 'No issue in this project has a stale sign-off.',
+    noMatch: 'No issue matches these filters.',
+    filters: {
+      version: 'Fix version',
+      band: 'Risk',
+      role: 'Role',
+      drift: 'What changed',
+      any: 'Any',
+      noVersion: 'No fix version',
+    },
+    columns: {
+      issue: 'Issue',
+      roles: 'Stale sign-offs',
+      drift: 'What changed',
+      risk: 'Risk',
+      lastChange: 'Last change',
+      reason: 'Reason given',
+      assignee: 'Assignee',
+      actions: '',
+    },
+    risk: (score: number, band: string) => `${score} (${band})`,
+    unassigned: 'Unassigned',
+    noReason: '—',
+    drift: { requirement: 'story', code: 'code', design: 'design' } as Record<string, string>,
+    /** Card wording uses "requirement", as in the design ("2 requirement, 1 code"). */
+    cardDrift: { requirement: 'requirement', code: 'code', design: 'design' } as Record<
+      string,
+      string
+    >,
+    historyButton: 'History',
+    gateOn: (status: string) =>
+      `Release gate on: moving an issue to "${status}" is blocked while a High or Critical sign-off is stale.`,
+    gateOff: 'Release gate off. A project admin can switch it on in the ChangeGuard settings.',
+    blocksRelease: 'Blocks release',
+    overridden: 'Override given',
+  },
+  /** Audit history per issue (T-1105, FR-26). */
+  audit: {
+    title: (key: string) => `${key} history`,
+    loading: 'Loading history…',
+    unavailable: 'ChangeGuard could not load this history right now.',
+    empty: 'Nothing recorded yet.',
+    close: 'Close',
+    kind: {
+      version: 'Story change',
+      'sign-off': 'Sign-off',
+      stale: 'Out of date',
+      dismissal: 'Not material',
+      remediation: 'Follow-up',
+      code: 'Code',
+      override: 'Gate override',
+      other: 'Note',
+    } as Record<string, string>,
+    versionSeen: (v: number) => `Story v${v} first seen`,
+    versionChanged: (v: number, saves: number) =>
+      `Story changed to v${v}${saves > 1 ? ` (${saves} quick saves merged)` : ''}`,
+    reason: (reason: string) => `Reason given: ${reason}`,
+    signOff: (role: string, v: number, code: string | null, how: string, state: string) =>
+      `${role} signed off v${v}${code ? ` on ${code}` : ''} (${how}); ${state}`,
+    signOffState: {
+      valid: 'still current',
+      stale: 'now stale',
+      'possibly-stale': 'may be out of date',
+      superseded: 'replaced by a newer sign-off',
+    } as Record<string, string>,
+    dismissed: (role: string, v: number, reason: string) =>
+      `${role} sign-off kept: changes up to v${v} marked not material. Reason: ${reason}`,
+    by: (who: string) => `by ${who}`,
+  },
+  /** CSV audit export per fix version (T-1106, FR-27). */
+  csv: {
+    heading: 'Audit export',
+    help: 'One row per sign-off for every issue in the fix version you choose. Issues without a sign-off get one row.',
+    version: 'Fix version',
+    build: 'Build CSV',
+    ready: (n: number, name: string) =>
+      `${plural(n, 'row')} for ${name}. Copy the text below into a file named ${csvFileName(name)} and open it in a spreadsheet.`,
+    truncated: (n: number) => `Only the first ${n} issues are included.`,
+    failed: 'The export could not be built. Try again.',
+    pickVersion: 'Choose a fix version first.',
+    columns: [
+      'Issue',
+      'Summary',
+      'Status',
+      'Fix versions',
+      'Role',
+      'Signed off by (account id)',
+      'Signed off at',
+      'How',
+      'Story version approved',
+      'Current story version',
+      'Code approved',
+      'Sign-off state',
+      'What changed',
+      'Not material reason',
+      'Latest change reason',
+      'Risk score',
+      'Risk band',
+    ],
+    notApproved: 'not approved',
+    notTracked: 'not checked yet',
+    state: {
+      valid: 'current',
+      stale: 'stale',
+      'possibly-stale': 'may be out of date',
+      superseded: 'replaced',
+    } as Record<string, string>,
+  },
+  /** Release gate (T-1104, FR-25): workflow validator message and project page override. */
+  gate: {
+    /** "ChangeGuard: QA sign-off covers v2 at a1b2c3, but the requirement is now v3 and 2 commits have landed since. Re-approve or dismiss first." */
+    blocked: (
+      role: string,
+      from: number,
+      sha: string | undefined,
+      now: number,
+      commits: number,
+      others: number,
+      canOverride: boolean,
+    ) => {
+      const parts = [
+        ...(now > from ? [`the requirement is now v${now}`] : []),
+        ...(commits > 0
+          ? [`${plural(commits, 'commit')} ${commits === 1 ? 'has' : 'have'} landed since`]
+          : []),
+      ];
+      const what = parts.length ? parts.join(' and ') : 'something changed since';
+      const more = others
+        ? ` ${plural(others, 'other sign-off')} ${others === 1 ? 'is' : 'are'} also stale.`
+        : '';
+      const override = canOverride
+        ? ' A project admin can allow it, with a reason, on the ChangeGuard project page.'
+        : '';
+      return `ChangeGuard: ${role} sign-off covers v${from}${sha ? ` at ${sha}` : ''}, but ${what}. Re-approve or dismiss first.${more}${override}`;
+    },
+    overrideButton: 'Allow release anyway',
+    overrideTitle: 'Allow this issue past the release gate?',
+    overrideBody: (status: string) =>
+      `The issue can move to "${status}" while these sign-offs stay stale. The override lasts until the story or a sign-off changes, and it is recorded with your name and reason.`,
+    overrideReason: 'Reason (required)',
+    overrideConfirm: 'Allow release',
+    cancel: 'Cancel',
+    overrideAudit: (roles: readonly string[], v: number, reason: string) =>
+      `Release gate override on v${v} for stale ${joinList(roles)} sign-off${roles.length === 1 ? '' : 's'}. Reason: ${reason}`,
+    overrideDone: 'Override recorded. The issue can now move past the release gate.',
+    overrideErrors: {
+      forbidden: 'Only project admins can allow an issue past the release gate.',
+      'gate-off': 'Overrides are switched off in the ChangeGuard settings.',
+      'not-blocked': 'This issue is not blocked by the release gate.',
+      'invalid-reason': 'Enter a reason of up to 500 characters.',
+      unavailable: 'The override was not saved. Try again.',
     } as Record<string, string>,
   },
   timeline: {

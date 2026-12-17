@@ -1,6 +1,6 @@
 # ChangeGuard AI — Forge manifest.
 # M2: issue panel, issue trigger and the changeguard issue property index. M3: sidebar glance.
-# M4: project settings page (project admins only). Modules are added feature by feature (see docs/implementation.md §5).
+# M4: project settings page (project admins only), project page, release gate validator. Modules are added feature by feature (see docs/implementation.md §5).
 # `app.id` is written by `forge register` (run it once after `forge login`).
 modules:
   jira:issuePanel:
@@ -30,6 +30,26 @@ modules:
       resolver:
         function: settingsResolver
       title: ChangeGuard
+
+  # Project page (T-1101, T-1102, T-1105, T-1106): readiness, stale table, history, CSV export.
+  jira:projectPage:
+    - key: changeguard-project
+      resource: project
+      render: native
+      resolver:
+        function: projectResolver
+      title: ChangeGuard
+
+  # Release gate (T-1104, FR-25). Opt-in: switched on and pointed at a status in the project
+  # settings; a Jira admin adds it to the transition in the workflow editor. Reads stored state.
+  jira:workflowValidator:
+    - key: changeguard-release-gate
+      name: ChangeGuard release gate
+      description: Blocks the transition while a High or Critical sign-off is stale. Switch it on and choose the status in the ChangeGuard project settings.
+      function: releaseGate
+      projectTypes:
+        - company-managed
+        - team-managed
 
   trigger:
     - key: issue-trigger
@@ -90,6 +110,10 @@ modules:
       handler: index.glanceResolver # src/features/glance/resolver.ts
     - key: settingsResolver
       handler: index.settingsResolver # src/features/project-settings/resolver.ts
+    - key: projectResolver
+      handler: index.projectResolver # src/features/project-page/resolver.ts
+    - key: releaseGate
+      handler: index.releaseGate # src/features/release-gate/validator.ts
 
 resources:
   - key: panel
@@ -98,6 +122,8 @@ resources:
     path: src/features/glance/ui/index.tsx
   - key: settings
     path: src/features/project-settings/ui/index.tsx
+  - key: project
+    path: src/features/project-page/ui/index.tsx
 
 app:
   runtime:
