@@ -1,6 +1,7 @@
 /** In-memory JiraIssuesPort for operation tests. */
 import type { IssueHistory } from '../../core/evidence/history';
 import type { IssuePropertySummary } from '../../core/types';
+import type { CommentPart, JiraCommentsPort } from './comments';
 import type { FieldInfo, IssueData, JiraIssuesPort } from './issues';
 
 export class FakeJira implements JiraIssuesPort {
@@ -42,5 +43,15 @@ export class FakeJira implements JiraIssuesPort {
   async setProperty(idOrKey: string, value: IssuePropertySummary): Promise<void> {
     this.propertyWrites++;
     this.properties.set(idOrKey, structuredClone(value));
+  }
+}
+
+/** In-memory JiraCommentsPort for operation tests. */
+export class FakeJiraComments implements JiraCommentsPort {
+  readonly comments: Array<{ issue: string; paragraphs: CommentPart[][] }> = [];
+
+  async addComment(idOrKey: string, paragraphs: CommentPart[][]): Promise<{ id: string }> {
+    this.comments.push({ issue: idOrKey, paragraphs: structuredClone(paragraphs) });
+    return { id: String(this.comments.length) };
   }
 }

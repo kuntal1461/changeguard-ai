@@ -8,9 +8,12 @@ vi.mock('@forge/resolver', () => ({
     }
   },
 }));
-vi.mock('../../operations/production-deps', () => ({ panelDeps: () => ({}) }));
+vi.mock('../../operations/production-deps', () => ({
+  panelDeps: () => ({}),
+  notifyDeps: () => ({}),
+}));
 
-const { issueIdFrom } = await import('./resolver');
+const { accountIdFrom, issueIdFrom } = await import('./resolver');
 
 describe('issue panel resolver', () => {
   it('reads the issue id Jira passes to the panel', () => {
@@ -20,5 +23,11 @@ describe('issue panel resolver', () => {
   it('is undefined outside an issue', () => {
     expect(issueIdFrom({ extension: {} })).toBeUndefined();
     expect(issueIdFrom(undefined)).toBeUndefined();
+  });
+
+  it('reads the signed-in user from the context, never the payload', () => {
+    expect(accountIdFrom({ accountId: 'qa-account' })).toBe('qa-account');
+    expect(accountIdFrom({})).toBeUndefined();
+    expect(accountIdFrom({ accountId: '' })).toBeUndefined();
   });
 });
