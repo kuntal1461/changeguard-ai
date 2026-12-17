@@ -234,7 +234,7 @@ The top of the panel is a **two-lane timeline**:
 
 Under the timeline, one of three headline states appears as a coloured section message:
 
-- *Green, "Evidence current"*: each piece of evidence with role, person, date, requirement version and code baseline (for example "QA · v2 · PR #41 at a1b2c3").
+- *Green, "Sign-offs current"* (was "Evidence current"; the UI never says "evidence"): each piece of evidence with role, person, date, requirement version and code baseline (for example "QA · v2 · PR #41 at a1b2c3").
 - *Amber or red, "QA sign-off is stale"*, followed by the cause:
   - "requirement changed: v2 → v3" (with the editor's reason), or
   - "code changed: 2 commits after sign-off, touching `payment/LimitValidator.java`".
@@ -892,3 +892,6 @@ Each of the five judging criteria (20% each) maps to something a judge can see i
 - [ ] Bonus entries with evidence: Rovo agent (manifest excerpt), MCP (tool list and client demo), Teamwork Graph (query and result), Marketplace (listing or review ticket link)
 - [ ] Explanation of how the app uses Forge, Jira, Confluence, Bitbucket or Jira development information, Rovo, MCP and Teamwork Graph
 - [ ] Devpost form complete before Dec 22, 2026, 3:00pm EST
+
+
+> **Difference (2026-12-17):** the issue panel hides linked issues the viewing user cannot open (one bulk Jira call as the user; linked Confluence pages are not filtered yet). See docs/architecture.md, security section.

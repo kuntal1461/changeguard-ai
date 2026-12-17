@@ -17,7 +17,7 @@ The top of the panel is a **two-lane timeline**:
 
 Under the timeline, one of three headline states appears as a coloured section message:
 
-- *Green, "Evidence current"*: each piece of evidence with role, person, date, requirement version and code baseline (for example "QA · v2 · PR #41 at a1b2c3").
+- *Green, "Sign-offs current"* (was "Evidence current"; the UI never says "evidence"): each piece of evidence with role, person, date, requirement version and code baseline (for example "QA · v2 · PR #41 at a1b2c3").
 - *Amber or red, "QA sign-off is stale"*, followed by the cause:
   - "requirement changed: v2 → v3" (with the editor's reason), or
   - "code changed: 2 commits after sign-off, touching `payment/LimitValidator.java`".
