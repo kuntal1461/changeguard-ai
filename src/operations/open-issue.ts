@@ -10,7 +10,7 @@ import { AC_MATCH_SIMILARITY } from '../shared/config/defaults';
 import type { TrackingDeps } from './deps';
 import { recordRequirementChange } from './record-requirement-change';
 import { refreshIssue } from './refresh-issue';
-import { ensureSetup } from './setup';
+import { ensureSetup, rememberProject } from './setup';
 
 export interface PanelStatus {
   issueKey: string;
@@ -50,6 +50,8 @@ export function panelStatus(record: IssueRecord): PanelStatus {
 export async function currentRecord(deps: TrackingDeps, issueId: string): Promise<IssueRecord> {
   const global = await ensureSetup(deps);
   const issue = await deps.jira.getIssue(issueId, global.acFieldId);
+  // Self-heal: a project whose issues are open in the panel is tracked for code links too.
+  await rememberProject(deps, global, issue.projectKey);
   let record = await deps.records.load(issue.projectKey, issue.id);
   const latest = record?.versions[record.versions.length - 1];
   const current = snapshot(normaliseFields(issue.tracked), latest?.acItems, AC_MATCH_SIMILARITY);

@@ -28,7 +28,7 @@ import {
 } from '../shared/config/defaults';
 import type { TrackingDeps } from './deps';
 import { refreshIssue } from './refresh-issue';
-import { ensureSetup } from './setup';
+import { ensureSetup, rememberProject } from './setup';
 
 export interface IssueEvent {
   issueId: string;
@@ -207,13 +207,7 @@ export async function recordRequirementChange(
     record = { ...record, lastHistoryId: newest };
 
   const saved = await refreshIssue(deps, record, issue, project, audit);
-  if (!global.projectKeys?.includes(issue.projectKey)) {
-    const latestGlobal = (await deps.config.getGlobal()) ?? global;
-    await deps.config.setGlobal({
-      ...latestGlobal,
-      projectKeys: [...(latestGlobal.projectKeys ?? []), issue.projectKey],
-    });
-  }
+  await rememberProject(deps, global, issue.projectKey);
   deps.log?.(
     `ChangeGuard ${issue.key}: ${outcome}, v${last(saved.versions)?.v ?? 0}, risk ${saved.assessment?.score ?? 0}`,
   );

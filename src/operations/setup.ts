@@ -16,7 +16,23 @@ export async function ensureSetup(
     return saved;
   const fields = await deps.jira.getFields();
   const ac = fields.find((f) => AC_FIELD_NAMES.includes(f.name.trim().toLowerCase()));
-  const next: GlobalConfig = { ...(ac ? { acFieldId: ac.id } : {}), detectedAt: now };
+  // Keep everything else (e.g. projectKeys): this only refreshes the field detection.
+  const next: GlobalConfig = { ...saved, ...(ac ? { acFieldId: ac.id } : {}), detectedAt: now };
   await deps.config.setGlobal(next);
   return next;
+}
+
+/** Remember a project as tracked, so code deliveries for its issue keys are linked (idempotent). */
+export async function rememberProject(
+  deps: Pick<TrackingDeps, 'config'>,
+  global: GlobalConfig,
+  projectKey: string,
+): Promise<void> {
+  if (global.projectKeys?.includes(projectKey)) return;
+  const latest = (await deps.config.getGlobal()) ?? global;
+  if (latest.projectKeys?.includes(projectKey)) return;
+  await deps.config.setGlobal({
+    ...latest,
+    projectKeys: [...(latest.projectKeys ?? []), projectKey],
+  });
 }
