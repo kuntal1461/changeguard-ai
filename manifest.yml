@@ -321,7 +321,7 @@ permissions:
   external:
     fetch:
       backend:
-        - api.bitbucket.org # commit file lists (ADR-0002 amendment, Dec 17)
+        - address: api.bitbucket.org # commit file lists (ADR-0002 amendment 2, Dec 17)
   scopes:
     - read:jira-work
     - write:jira-work # the changeguard issue property
