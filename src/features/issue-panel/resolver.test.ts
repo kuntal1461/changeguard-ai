@@ -8,7 +8,7 @@ vi.mock('@forge/resolver', () => ({
     }
   },
 }));
-vi.mock('../../operations/production-deps', () => ({ productionDeps: () => ({}) }));
+vi.mock('../../operations/production-deps', () => ({ panelDeps: () => ({}) }));
 
 const { issueIdFrom } = await import('./resolver');
 
