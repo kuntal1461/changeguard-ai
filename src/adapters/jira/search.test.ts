@@ -8,7 +8,7 @@ describe('jira search adapter', () => {
     expect(jqlString('a"b\\c')).toBe('"a\\"b\\\\c"');
   });
 
-  it('maps issues and versions', () => {
+  it("maps issues (with each fix version's released flag) and versions", () => {
     expect(
       toSearchedIssue({
         id: '10102',
@@ -16,7 +16,7 @@ describe('jira search adapter', () => {
         fields: {
           summary: 'Limit',
           status: { name: 'QA Approved' },
-          fixVersions: [{ name: '2.4' }],
+          fixVersions: [{ name: '2.4' }, { name: '2.3', released: true }],
           assignee: { displayName: 'Dev One' },
         },
       }),
@@ -25,7 +25,11 @@ describe('jira search adapter', () => {
       key: 'PAY-102',
       summary: 'Limit',
       status: 'QA Approved',
-      fixVersions: ['2.4'],
+      fixVersions: ['2.4', '2.3'],
+      fixVersionDetails: [
+        { name: '2.4', released: false },
+        { name: '2.3', released: true },
+      ],
       assignee: 'Dev One',
     });
     expect(toVersions([{ id: 1, name: '2.4', released: false }, { id: 2 }])).toEqual([

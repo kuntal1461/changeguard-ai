@@ -6,6 +6,9 @@ import type { JiraFiltersPort, SavedFilter } from './filters';
 import type { JiraTasksPort, NewTask } from './tasks';
 import type { FieldInfo, IssueData, JiraIssuesPort } from './issues';
 
+/** The in-memory search port lives next to its adapter; re-exported so fakes come from one place. */
+export { FakeJiraSearch } from './search';
+
 export class FakeJira implements JiraIssuesPort {
   readonly issues = new Map<string, IssueData>();
   readonly properties = new Map<string, IssuePropertySummary>();
