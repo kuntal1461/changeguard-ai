@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBitbucketCommitFiles, type FetchLike } from './commit-files';
 
+const TOKEN = 'ATCTT3xFfGN0abcdefghijklmnop';
 const page = (body: unknown, ok = true, status = 200) => ({ ok, status, json: async () => body });
 
 describe('createBitbucketCommitFiles', () => {
@@ -18,7 +19,7 @@ describe('createBitbucketCommitFiles', () => {
           })
         : page({ values: [{ new: { path: 'src/payment/LimitValidator.java' } }] });
     };
-    const files = await createBitbucketCommitFiles('tok', fetchFn).filesFor('ws/repo', '7a8b9c0');
+    const files = await createBitbucketCommitFiles(TOKEN, fetchFn).filesFor('ws/repo', '7a8b9c0');
     expect(files).toEqual([
       'src/payment/Rounding.java',
       'old/Gone.java',
@@ -26,12 +27,12 @@ describe('createBitbucketCommitFiles', () => {
     ]);
     expect(calls[0]).toEqual({
       url: 'https://api.bitbucket.org/2.0/repositories/ws/repo/diffstat/7a8b9c0?pagelen=100',
-      auth: 'Bearer tok',
+      auth: `Bearer ${TOKEN}`,
     });
   });
 
   it('rejects odd repository names or SHAs, and does not follow next links to other hosts', async () => {
-    const port = createBitbucketCommitFiles('tok', async () =>
+    const port = createBitbucketCommitFiles(TOKEN, async () =>
       page({ values: [{ new: { path: 'a.java' } }], next: 'https://evil.example/x' }),
     );
     await expect(port.filesFor('ws/repo?x=1', 'abcdef1')).rejects.toThrow();
@@ -40,7 +41,24 @@ describe('createBitbucketCommitFiles', () => {
   });
 
   it('throws on an HTTP error', async () => {
-    const port = createBitbucketCommitFiles('tok', async () => page({}, false, 403));
+    const port = createBitbucketCommitFiles(TOKEN, async () => page({}, false, 403));
     await expect(port.filesFor('ws/repo', 'abcdef1')).rejects.toThrow('403');
+  });
+
+  it('refuses a token that is not one line of printable text, without echoing it', async () => {
+    const port = createBitbucketCommitFiles('cd "/Users/x/repo "\nforge deploy', async () =>
+      page({}),
+    );
+    const err = await port.filesFor('ws/repo', 'abcdef1').catch((e: Error) => e);
+    expect(String(err)).toContain('not a valid access token');
+    expect(String(err)).not.toContain('Users');
+  });
+
+  it('does not pass on fetch errors, which may echo headers', async () => {
+    const port = createBitbucketCommitFiles(TOKEN, async () => {
+      throw new TypeError(`Headers.append: "Bearer ${TOKEN}" is invalid`);
+    });
+    const err = await port.filesFor('ws/repo', 'abcdef1').catch((e: Error) => e);
+    expect(String(err)).not.toContain(TOKEN);
   });
 });

@@ -27,9 +27,15 @@ const REPO = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const SHA = /^[0-9a-f]{7,40}$/i;
 const MAX_PAGES = 3;
 
+/** Access tokens are one line of printable characters; anything else was set by mistake. */
+const TOKEN = /^[\x21-\x7e]{20,}$/;
+
 export function createBitbucketCommitFiles(token: string, fetchFn: FetchLike): CommitFilesPort {
+  const ok = TOKEN.test(token.trim());
   return {
     async filesFor(repo, sha) {
+      // Never put the token (or text derived from it) into an error message: errors are logged.
+      if (!ok) throw new Error('BITBUCKET_TOKEN is not a valid access token (set it again)');
       if (!REPO.test(repo) || !SHA.test(sha))
         throw new Error(`Bad repository or commit: ${repo}@${sha}`);
       const files: string[] = [];
@@ -37,9 +43,15 @@ export function createBitbucketCommitFiles(token: string, fetchFn: FetchLike): C
       for (let page = 0; url && page < MAX_PAGES && files.length < MAX_FILES; page++) {
         // Only follow "next" links on the same API host.
         if (!url.startsWith(`${API}/`)) break;
-        const res = await fetchFn(url, {
-          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-        });
+        let res: Awaited<ReturnType<FetchLike>>;
+        try {
+          res = await fetchFn(url, {
+            headers: { Authorization: `Bearer ${token.trim()}`, Accept: 'application/json' },
+          });
+        } catch {
+          // The underlying error can echo request headers, so it is not passed on.
+          throw new Error(`Bitbucket request failed for ${repo}@${sha.slice(0, 7)}`);
+        }
         if (!res.ok) throw new Error(`Bitbucket diffstat ${res.status} for ${repo}@${sha}`);
         const body = (await res.json()) as DiffstatPage;
         for (const v of body.values ?? []) {
