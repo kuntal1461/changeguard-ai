@@ -1,5 +1,6 @@
 # ChangeGuard AI — Forge manifest.
-# M2: issue panel, issue trigger and the changeguard issue property index. Modules are added feature by feature (see docs/implementation.md §5).
+# M2: issue panel, issue trigger and the changeguard issue property index. M3: sidebar glance.
+# M4: project settings page (project admins only). Modules are added feature by feature (see docs/implementation.md §5).
 # `app.id` is written by `forge register` (run it once after `forge login`).
 modules:
   jira:issuePanel:
@@ -10,6 +11,25 @@ modules:
         function: panelResolver
       title: ChangeGuard
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  # Sidebar glance (T-0902, FR-46): a worded lozenge plus one line of cause.
+  jira:issueContext:
+    - key: changeguard-glance
+      resource: glance
+      render: native
+      resolver:
+        function: glanceResolver
+      title: ChangeGuard
+      label: ChangeGuard
+
+  # Project settings (T-1103, FR-28). Jira shows it to project admins; the resolver checks again.
+  jira:projectSettingsPage:
+    - key: changeguard-settings
+      resource: settings
+      render: native
+      resolver:
+        function: settingsResolver
+      title: ChangeGuard
 
   trigger:
     - key: issue-trigger
@@ -66,10 +86,18 @@ modules:
       handler: index.issueTrigger # src/features/tracking/issue-trigger.ts
     - key: codeWebhook
       handler: index.codeWebhook # src/features/tracking/code-webhook.ts
+    - key: glanceResolver
+      handler: index.glanceResolver # src/features/glance/resolver.ts
+    - key: settingsResolver
+      handler: index.settingsResolver # src/features/project-settings/resolver.ts
 
 resources:
   - key: panel
     path: src/features/issue-panel/ui/index.tsx
+  - key: glance
+    path: src/features/glance/ui/index.tsx
+  - key: settings
+    path: src/features/project-settings/ui/index.tsx
 
 app:
   runtime:
