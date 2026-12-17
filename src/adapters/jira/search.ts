@@ -1,7 +1,8 @@
 /**
  * JQL search and project versions, made as the caller (the project page passes an asUser
  * requester), so a user only ever sees issues they can open (T-1101, T-1106). Uses the
- * enhanced search endpoint and the existing read:jira-work scope.
+ * enhanced search endpoint and the existing read:jira-work scope. Also used by the Rovo / MCP
+ * stale-approvals list (T-1402), which needs each fix version's released flag.
  */
 import { route } from '@forge/api';
 import type { JiraRequester } from './client';
@@ -12,6 +13,8 @@ export interface SearchedIssue {
   summary: string;
   status: string;
   fixVersions: string[];
+  /** The fix versions with their released flag, in the same order (set by the live adapter). */
+  fixVersionDetails?: Array<{ name: string; released: boolean }>;
   /** Display name, when the issue has an assignee. */
   assignee?: string;
 }
@@ -48,7 +51,7 @@ interface RawSearchIssue {
   fields?: {
     summary?: string;
     status?: { name?: string };
-    fixVersions?: Array<{ name?: string }>;
+    fixVersions?: Array<{ name?: string; released?: boolean }>;
     assignee?: { displayName?: string } | null;
   };
 }
@@ -67,6 +70,9 @@ export function toSearchedIssue(raw: RawSearchIssue): SearchedIssue {
     summary: f.summary ?? '',
     status: f.status?.name ?? '',
     fixVersions: (f.fixVersions ?? []).flatMap((v) => (v.name ? [v.name] : [])),
+    fixVersionDetails: (f.fixVersions ?? []).flatMap((v) =>
+      v.name ? [{ name: v.name, released: Boolean(v.released) }] : [],
+    ),
     ...(f.assignee?.displayName ? { assignee: f.assignee.displayName } : {}),
   };
 }
@@ -125,11 +131,14 @@ export function createJiraSearch(jira: JiraRequester): JiraSearchPort {
   };
 }
 
-/** In-memory port for tests: JQL is not parsed; `match` decides which issues a query returns. */
+/**
+ * In-memory port for tests: JQL is not parsed; `match` decides which issues a query returns.
+ * `issues` may be replaced between calls.
+ */
 export class FakeJiraSearch implements JiraSearchPort {
   readonly queries: string[] = [];
   constructor(
-    private readonly issues: SearchedIssue[],
+    public issues: SearchedIssue[] = [],
     private readonly versions: ProjectVersion[] = [],
     private readonly match: (jql: string, issue: SearchedIssue) => boolean = () => true,
   ) {}

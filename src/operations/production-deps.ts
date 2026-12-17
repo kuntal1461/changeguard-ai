@@ -19,6 +19,7 @@ import { createRuleFeedbackLog } from '../adapters/storage/rule-feedback';
 import type { RemediationDeps } from './create-remediation-tasks';
 import type { TrackingDeps } from './deps';
 import type { ChangeImpactDeps } from './get-change-impact';
+import type { StaleListDeps } from './list-stale-approvals';
 import type { SettingsDeps } from './update-project-settings';
 import type { NotifyDeps } from './notify-approvers';
 import type { ReleaseGateDeps } from './check-release-gate';
@@ -91,9 +92,28 @@ export function projectPageDeps(): ReadinessDeps & VersionExportDeps & OverrideD
   };
 }
 
+/** Rovo actions and MCP tools: every Jira call as the user who asked (asUser). */
+export function agentDeps(): ChangeImpactDeps {
+  return panelDeps();
+}
+
+/** "Which approvals are stale in PAY?": the JQL search runs as the user. */
+export function staleListDeps(): StaleListDeps {
+  return {
+    search: createJiraSearch(jiraAs('user')),
+    records: createRecordStore(forgeKvs),
+    log: (message) => console.log(message),
+  };
+}
+
+/**
+ * Panel and Rovo "Create retest tasks": tasks, links and the optional re-approval comment are
+ * written as the user.
+ */
 export function remediationDeps(): RemediationDeps {
   return {
-    ...panelDeps(),
+    ...notifyDeps(),
+    visibility: createIssueVisibility(jiraAs('user')),
     tasks: createJiraTasks(jiraAs('user')),
     remediations: createRemediationLog(forgeKvs),
   };

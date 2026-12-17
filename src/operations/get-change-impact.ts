@@ -2,9 +2,21 @@
  * What changed for one issue, as the viewing user may see it (T-0801, FR-17). Brings the record
  * up to date (openIssue's catch-up), then removes impact items and echoes that point at issues
  * the user cannot open. The panel, Rovo and MCP all read the issue through here.
+ * `getChangeImpactReport` is the same read as citable plain data for Rovo and MCP (T-1401).
  */
 import type { IssueVisibilityPort } from '../adapters/jira/visibility';
-import type { Assessment, IssueRecord } from '../core/types';
+import type { Assessment, Echo, ImpactItem, IssueRecord } from '../core/types';
+import {
+  changeCitations,
+  codeEventCitation,
+  issueRef,
+  issueState,
+  latestVersion,
+  materialCodeAfterStale,
+  oldestStaleVersion,
+  signOffCitations,
+  textChangesSince,
+} from './citations';
 import type { TrackingDeps } from './deps';
 import { currentRecord } from './open-issue';
 
@@ -59,4 +71,82 @@ export async function getChangeImpact(
     }
   }
   return withoutHidden(record, visible);
+}
+
+// ---------------------------------------------------------------- agent view (Rovo, MCP)
+
+/** One impact item, as the agent cites it. */
+export function impactCitation(i: ImpactItem, siteUrl?: string) {
+  return {
+    action: i.action,
+    kind: i.kind,
+    ...(i.key ? issueRef(i.key, siteUrl) : {}),
+    ...(i.title ? { title: i.title } : {}),
+    ...(i.path ? { path: i.path } : {}),
+    ...(i.pageId ? { pageId: i.pageId } : {}),
+    ...(i.pr !== undefined ? { pullRequest: i.pr } : {}),
+    ...(i.covers?.length ? { covers: i.covers } : {}),
+  };
+}
+
+/** One echo (an issue or page that still has a removed value), as the agent cites it. */
+export function echoCitation(e: Echo, siteUrl?: string) {
+  return {
+    kind: e.kind,
+    ...(e.key ? issueRef(e.key, siteUrl) : {}),
+    ...(e.title ? { title: e.title } : {}),
+    ...(e.pageId ? { pageId: e.pageId } : {}),
+    stillMentions: e.value,
+    ...(e.line ? { line: e.line } : {}),
+  };
+}
+
+/** The change impact as plain data with citations (issue keys, versions, commits, rule ids). Pure. */
+export function changeImpactReport({ record, hidden }: ChangeImpact, siteUrl?: string) {
+  const a = record.assessment;
+  const latest = latestVersion(record);
+  const since = oldestStaleVersion(record);
+  return {
+    issue: issueRef(record.issueKey, siteUrl),
+    state: issueState(record),
+    currentVersion: latest?.v ?? 0,
+    ...(latest
+      ? {
+          latestChange: {
+            version: latest.v,
+            at: latest.capturedAt,
+            by: latest.by,
+            ...(latest.reason ? { reason: latest.reason } : {}),
+            changes: changeCitations(latest.diffFromPrevious),
+          },
+        }
+      : {}),
+    signOffs: signOffCitations(record),
+    ...(since !== undefined
+      ? {
+          requirementChangesSinceSignOff: {
+            fromVersion: since,
+            changes: textChangesSince(record, since) ?? [],
+          },
+        }
+      : {}),
+    codeAfterSignOff: materialCodeAfterStale(record).map(codeEventCitation),
+    risk: a
+      ? { score: a.score, band: a.band, drift: a.drift, rules: a.rules.map((r) => ({ ...r })) }
+      : { score: 0, band: 'Low' as const, drift: [], rules: [] },
+    impact: (a?.impact ?? []).map((i) => impactCitation(i, siteUrl)),
+    echoes: (a?.echoes ?? []).map((e) => echoCitation(e, siteUrl)),
+    hiddenItems: hidden,
+    ...(a ? { checkedAt: a.computedAt } : {}),
+  };
+}
+
+export type ChangeImpactReport = ReturnType<typeof changeImpactReport>;
+
+/** getChangeImpact for an agent: by issue key, as the user, returned as citable data. */
+export async function getChangeImpactReport(
+  deps: ChangeImpactDeps,
+  input: { issueKey: string; siteUrl?: string },
+): Promise<ChangeImpactReport> {
+  return changeImpactReport(await getChangeImpact(deps, input.issueKey), input.siteUrl);
 }

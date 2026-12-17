@@ -6,3 +6,13 @@ export { glanceResolver } from './features/glance/resolver';
 export { settingsResolver } from './features/project-settings/resolver';
 export { projectResolver } from './features/project-page/resolver';
 export { releaseGate } from './features/release-gate/validator';
+export {
+  getChangeImpactAction,
+  listStaleApprovalsAction,
+  getRequirementHistoryAction,
+  getCodeActivityAction,
+  getRetestPlanAction,
+  findEchoesAction,
+  draftTestUpdatesAction,
+  createRemediationTasksAction,
+} from './features/agents/rovo-actions';
