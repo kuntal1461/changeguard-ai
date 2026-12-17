@@ -69,11 +69,29 @@ function seedersFor(config: SeedConfig): Seeders {
 async function preflight(seeders: Seeders): Promise<boolean> {
   const errors: string[] = [];
   const warnings: string[] = [];
-  for (const s of [seeders.jira, seeders.confluence, seeders.bitbucket]) {
+  const systems = [
+    ['Jira', seeders.jira],
+    ['Confluence', seeders.confluence],
+    ['Bitbucket', seeders.bitbucket],
+  ] as const;
+  for (const [name, s] of systems) {
     if (!s) continue;
-    const r = await s.preflight();
-    errors.push(...r.errors);
-    warnings.push(...r.warnings);
+    try {
+      const r = await s.preflight();
+      errors.push(...r.errors);
+      warnings.push(...r.warnings);
+      log(`${name}: ${r.errors.length ? `${r.errors.length} problem(s)` : 'ok'}`);
+    } catch (err) {
+      // One system failing (e.g. 401) must not hide the others' results.
+      const text = err instanceof Error ? err.message : String(err);
+      const short = text
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 200);
+      errors.push(`${name}: ${short}`);
+      log(`${name}: failed`);
+    }
   }
   for (const w of warnings) log(`warning: ${w}`);
   for (const e of errors) log(`error: ${e}`);
