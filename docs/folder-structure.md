@@ -98,13 +98,14 @@ ChangeGuardAI /
 │   │   │                            comments.ts, properties.ts, dev-info.ts, adf.ts
 │   │   ├── confluence/              cql.ts, pages.ts
 │   │   ├── code-hosts/              webhook-payloads.ts (Bitbucket + GitHub), signature.ts  (ADR-0002)
-│   │   ├── teamwork-graph/          graph.ts                            (added in M6)
+│   │   ├── teamwork-graph/          client.ts (reads, asUser), connector.ts (graph:connector writes, T-1502)  (M6)
 │   │   ├── queue/                   echo-queue.ts (Forge async events, @forge/events)
 │   │   └── storage/                 kv.ts (Forge KVS), memory.ts (tests), records.ts, config.ts,
 │   │                                echo-scans.ts
 │   │
 │   ├── features/                    📦 One folder per feature
-│   │   ├── tracking/                issue-trigger.ts, code-webhook.ts (ADR-0002), echo-worker.ts
+│   │   ├── tracking/                issue-trigger.ts, code-webhook.ts (ADR-0002), echo-worker.ts,
+│   │   │                            graph-connector.ts (connector onConnectionChange + hourly sweep, T-1502)
 │   │   ├── issue-panel/
 │   │   │   ├── resolver.ts          backend for the panel
 │   │   │   ├── view-model.ts        record → what the screen shows (pure, tested)

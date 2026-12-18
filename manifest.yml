@@ -94,6 +94,33 @@ modules:
       queue: echo-scan
       function: echoWorker
 
+  # Teamwork Graph connector (T-1502): publishes one small finding per issue with an out-of-date
+  # sign-off (roles, risk band, kind of change, linked to the issue), readable only by the accounts
+  # Jira says can browse the issue. Written from the background paths as the app; nothing is
+  # written until an org admin connects it (Atlassian Administration > Apps > Connected apps >
+  # ChangeGuard > Connections). Atlassian deletes the data when the admin disconnects it.
+  graph:connector:
+    - key: changeguard-findings
+      name: ChangeGuard
+      icons:
+        light: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+        dark: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      objectTypes:
+        - atlassian:document
+      capabilities:
+        replicatesPermissions: true # issue browse permission, refreshed hourly
+        syncFidelity: mirror # resolved sign-offs and deleted issues are withdrawn
+        supportsIncrementalSync: true # only changed findings are written
+      datasource:
+        onConnectionChange:
+          function: graphConnectionChange
+
+  # Hourly revisit of every published finding (T-1502): readers, resolved sign-offs, deleted issues.
+  scheduledTrigger:
+    - key: graph-publish-sweep
+      function: graphPublishSweep
+      interval: hour
+
   jira:entityProperty:
     - key: changeguard-index
       entityType: issue
@@ -290,6 +317,11 @@ modules:
     - key: echoWorker
       handler: index.echoWorker # src/features/tracking/echo-worker.ts
       timeoutSeconds: 60
+    - key: graphConnectionChange
+      handler: index.graphConnectionChange # src/features/tracking/graph-connector.ts
+    - key: graphPublishSweep
+      handler: index.graphPublishSweep # src/features/tracking/graph-connector.ts
+      timeoutSeconds: 300
     - key: glanceResolver
       handler: index.glanceResolver # src/features/glance/resolver.ts
     - key: settingsResolver
@@ -362,3 +394,10 @@ permissions:
     # NEW SCOPES: need `forge deploy` + `forge install --upgrade` (user approval).
     - read:page:confluence
     - search:confluence
+    # Teamwork Graph connector (T-1502): write, read back and delete ChangeGuard findings, and
+    # read who can browse an issue (GET /rest/api/3/user/viewissue/search) for each finding's
+    # access list. NEW SCOPES: need `forge deploy` + `forge install --upgrade` (user approval).
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
+    - read:jira-user

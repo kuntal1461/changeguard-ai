@@ -4,6 +4,7 @@ export { issueTrigger } from './features/tracking/issue-trigger';
 export { codeWebhook } from './features/tracking/code-webhook';
 export { mergeQaWebhook } from './features/merge-check/webhook';
 export { echoWorker } from './features/tracking/echo-worker';
+export { graphConnectionChange, graphPublishSweep } from './features/tracking/graph-connector';
 export { glanceResolver } from './features/glance/resolver';
 export { settingsResolver } from './features/project-settings/resolver';
 export { projectResolver } from './features/project-page/resolver';

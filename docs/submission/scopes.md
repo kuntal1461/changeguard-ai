@@ -4,7 +4,7 @@ Checked against `manifest.yml` on Dec 18, 2026 (app 4.x, development environment
 
 ## Scopes
 
-The manifest asks for eleven scopes: three for Jira and storage, two Confluence read scopes (design docs and echo search) and six read-only Teamwork Graph scopes, used as the viewing user only. An org admin grants the Teamwork Graph ones; without them those features hide themselves. Nothing else.
+The manifest asks for fifteen scopes: three for Jira and storage, two Confluence read scopes (design docs and echo search), six read-only Teamwork Graph scopes used as the viewing user only, and four for the Teamwork Graph connector that publishes findings (T-1502, added Dec 18 on a branch; not yet deployed). An org admin grants the Teamwork Graph ones and must connect the connector; without that those features hide themselves or publish nothing. Nothing else.
 
 | Scope | Why ChangeGuard needs it | Calls that use it | Could it be smaller? |
 | --- | --- | --- | --- |
@@ -19,17 +19,21 @@ The manifest asks for eleven scopes: three for Jira and storage, two Confluence 
 | `read:graph:deployment:external` | Deployments after a sign-off, for rule R17 (deployed code differs from what was approved). | Teamwork Graph | Could drop it; R17 would hide itself. |
 | `read:graph:project:jira` | Teams linked to the issue's projects ("notify the Checkout team"). | Teamwork Graph | Could drop it with the next scope; the team line would hide. |
 | `read:graph:team:atlassian` | Team names for that line. | Teamwork Graph | As above. |
+| `write:object:jira` | Teamwork Graph connector (T-1502): write one small finding per issue with an out-of-date sign-off (roles, risk band, kind of change, link to the issue). | `@forge/teamwork-graph` `setObjects`, as the app, background paths only | No: required by the `graph:connector` module. Drop all four (and the module) to stop publishing. |
+| `read:object:jira` | Required by the `graph:connector` module alongside the write scope. | Teamwork Graph connector | No, while the connector exists. |
+| `delete:object:jira` | Withdraw a finding once the sign-offs are current again, the issue is gone or its readers cannot be confirmed. | `@forge/teamwork-graph` `deleteObjectsByExternalId` | No: the connector mirrors deletions. |
+| `read:jira-user` | Each published finding is readable only by the accounts that can browse its issue; Jira tells the app who they are. Account ids go into the graph object's access list; they are not stored in Forge storage. | `GET /rest/api/3/user/viewissue/search?issueKey=` (as the app) | Only by not publishing. Without it every finding would have to be workspace-wide, which ChangeGuard never does. |
 
 **Not requested, on purpose:**
 
 - No Confluence write scopes, and no `read:confluence-content.summary`: the two read scopes above cover page versions, titles and search excerpts.
-- Teamwork Graph scopes are read-only. Publishing ChangeGuard findings to the graph (T-1502) is a separate platform-dependent task.
+- The Teamwork Graph read scopes are read-only. Publishing goes only through the `graph:connector` module and its three `*:object:jira` scopes; findings are never workspace-wide.
 - No `manage:jira-configuration`. The release gate is a `jira:workflowValidator` module; a Jira admin adds it to a transition by hand.
-- No `read:jira-user` or `report:personal-data`. The app stores account ids only, never display names or emails from Jira. *(TODO(user): confirm in the partner portal whether a personal-data reporting declaration is still asked for apps that store account ids. If it is, add the personal data reporting API and update data-security.md.)*
+- No `report:personal-data`. The app stores account ids only, never display names or emails from Jira. `read:jira-user` (T-1502) is used only to list the account ids that can browse an issue, for the graph access list. *(TODO(user): confirm in the partner portal whether a personal-data reporting declaration is still asked for apps that store account ids. If it is, add the personal data reporting API and update data-security.md.)*
 
 ## Who the app acts as
 
-`asUser()` in every resolver (panel, glance, project page, settings), every Rovo action and MCP tool, the Demo tab and link-suggestion confirmations. `asApp()` only in the issue trigger, the code web trigger, the echo worker and the release gate validator, where no user is present. Details: data-security.md, "Who the app acts as".
+`asUser()` in every resolver (panel, glance, project page, settings), every Rovo action and MCP tool, the Demo tab and link-suggestion confirmations. `asApp()` only in the issue trigger, the code web trigger, the echo worker, the release gate validator and the Teamwork Graph connector (its `onConnectionChange` function and the hourly `graph-publish-sweep`), where no user is present. Details: data-security.md, "Who the app acts as".
 
 ## Egress
 
@@ -49,7 +53,9 @@ The repository web trigger (`code-webhook`) uses static responses (202, 401, 500
 
 ## Modules (for reference)
 
-`jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created and updated, `ignoreSelf`), `webtrigger`, `consumer` (echo queue), `rovo:agent`, `action` (8), `rovo:mcp` (off per site until an admin enables it).
+`jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created and updated, `ignoreSelf`), `webtrigger`, `consumer` (echo queue), `rovo:agent`, `action` (8), `rovo:mcp` (off per site until an admin enables it), `graph:connector` (T-1502, publishes nothing until an org admin connects it) and `scheduledTrigger` (hourly graph sweep).
+
+**Deploying the T-1502 change:** new scopes make a major version. `forge lint` reports `MAJOR_VERSION_RULE` as an approval, so run `forge deploy` interactively (or `forge deploy --approve MAJOR_VERSION_RULE`), then `forge install --upgrade` on the site (user approval; an org admin, because of the Teamwork Graph scopes), then connect it in Atlassian Administration → Apps → Connected apps → ChangeGuard → Connections.
 
 ## What remains for T-1701
 

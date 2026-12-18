@@ -10,6 +10,9 @@
  *
  * Design docs (T-1202): linked design docs feed design drift (R16). A caller that already
  * synced them passes `options.designDocs`; otherwise they are synced here when deps.design is set.
+ *
+ * Teamwork Graph (T-1502): when deps.publish is set (background paths only), the stored result is
+ * published as the issue's finding, updated or withdrawn (`publish-finding.ts`); failures only log.
  */
 import type { IssueData } from '../adapters/jira/issues';
 import { assess, type AssessResult, type IssueFacts } from '../core/assess';
@@ -29,6 +32,7 @@ import { assessConfigFor } from './engine-config';
 import { issueFacts } from './issue-facts';
 import { applySeverityPolicy } from './severity-policy';
 import { designDocsSafely } from './sync-design-docs';
+import { publishFinding } from './publish-finding';
 import type { DesignDoc } from '../core/design/design-docs';
 
 /** A queued search that never finished is queued again after this long. */
@@ -163,6 +167,7 @@ export async function refreshIssue(
   });
   await syncIssueProperty(deps, saved, issue, project);
   if (!options.echoes) await queueEchoSearch(deps, saved, values);
+  if (deps.publish) await publishFinding({ ...deps.publish, now: deps.now, log: deps.log }, saved);
   return applySeverityPolicy(deps, saved, project);
 }
 

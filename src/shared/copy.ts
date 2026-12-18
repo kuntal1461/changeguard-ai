@@ -944,6 +944,28 @@ export const copy = {
     relationship: 'design doc',
     linkAudit: (title: string) => `Design doc linked: ${title}`,
   },
+  /**
+   * The finding published to Teamwork Graph (T-1502), shown in Rovo search and chat only to
+   * people who can open the issue. Roles, band and kind of change: no story text or page names.
+   */
+  graphFinding: {
+    title: (issueKey: string, roles: readonly string[], state: 'stale' | 'check') =>
+      `${issueKey}: ${joinList(roles)} sign-off${roles.length === 1 ? '' : 's'} ${state === 'stale' ? 'out of date' : 'may be out of date'}`,
+    cause: {
+      requirement: 'the requirement changed',
+      code: 'the code changed',
+      design: 'the design changed',
+    } as Record<'requirement' | 'code' | 'design', string>,
+    text: (
+      issueKey: string,
+      roles: readonly string[],
+      state: 'stale' | 'check',
+      causes: readonly string[],
+      score: number,
+      band: string,
+    ) =>
+      `ChangeGuard: the ${joinList(roles)} sign-off${roles.length === 1 ? '' : 's'} on ${issueKey} ${state === 'check' ? 'may no longer match' : roles.length === 1 ? 'no longer matches' : 'no longer match'} the work, because ${causes.length ? joinList(causes) : 'something it depends on changed'} after sign-off. Risk ${score} (${band}). Open ${issueKey} to see what changed and what to retest.`,
+  },
   timeline: {
     storyLane: 'Story',
     signOffLane: 'Sign-offs',
