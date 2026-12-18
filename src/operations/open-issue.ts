@@ -12,6 +12,7 @@ import { crossCheckWithGraph } from './graph-cross-check';
 import { recordRequirementChange } from './record-requirement-change';
 import { refreshIssue } from './refresh-issue';
 import { ensureSetup, readTrackedIssue, rememberProject } from './setup';
+import { designDocsSafely } from './sync-design-docs';
 
 export interface PanelStatus {
   issueKey: string;
@@ -59,8 +60,15 @@ export async function currentRecord(deps: TrackingDeps, issueId: string): Promis
 
   if (!record || !latest || latest.hash !== current.hash) {
     record = (await recordRequirementChange(deps, { issueId })).record;
-  } else if (!record.assessment) {
-    record = await refreshIssue(deps, record, issue, project);
+  } else {
+    // A design page edit sends no Jira event: check linked design docs on open (T-1202).
+    const design = deps.design
+      ? await designDocsSafely(deps, issue.id, record.code.events)
+      : undefined;
+    if (!record.assessment || design?.changed)
+      record = await refreshIssue(deps, record, issue, project, [], {
+        ...(design ? { designDocs: design.docs } : {}),
+      });
   }
   // Teamwork Graph cross-check (T-0408): only on user paths that set deps.graph.
   return crossCheckWithGraph(deps, record, issue);

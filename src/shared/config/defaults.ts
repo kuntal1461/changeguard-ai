@@ -41,6 +41,14 @@ export const DEFAULT_MINOR_PATHS = [
 /** No high-risk paths by default; projects add e.g. "src/payment/**" (rule R14). */
 export const DEFAULT_HIGH_RISK_PATHS: string[] = [];
 
+/** Repo files that are design artifacts (FR-36): tracked with their commits like linked pages. */
+export const DESIGN_FILE_PATTERNS = [
+  '**/*.puml',
+  '**/*.mmd',
+  '**/*.drawio',
+  'docs/architecture/**',
+];
+
 /** Condition words whose addition or removal makes a change material (classifier rule 3). */
 export const CONDITION_WORDS = [
   'if',
@@ -143,10 +151,10 @@ export const CAPS = {
 } as const;
 
 /**
- * Echo search in Confluence (T-0703). Off until the manifest has `search:confluence` (and
- * `read:confluence-content.summary`) and the app is installed on Confluence; then switch on.
+ * Echo search in Confluence (T-0703). On since Dec 18: the manifest has `search:confluence`
+ * (approved with the design doc scopes). Set to false to search Jira only.
  */
-export const ECHO_SEARCH_CONFLUENCE = false;
+export const ECHO_SEARCH_CONFLUENCE = true;
 
 /**
  * Teamwork Graph reads (T-0408 cross-check, T-1206 deployments, T-1501 teams), as the user only.

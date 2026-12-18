@@ -883,6 +883,47 @@ export const copy = {
     audit: (keys: readonly string[], version: number) =>
       `Created retest tasks ${joinList(keys)} for v${version}`,
   },
+  /** Design docs card (T-1201 to T-1203, FR-36 to FR-38). */
+  design: {
+    title: 'Design docs',
+    none: 'No design doc is linked to this issue.',
+    loading: 'Checking linked design docs…',
+    unavailable: 'Design docs could not be checked right now.',
+    pageVersion: (v: number) => `page v${v}`,
+    fileVersion: (n: number, sha?: string) =>
+      `${plural(n, 'change')}${sha ? `, last in ${sha.slice(0, 7)}` : ''}`,
+    changedAfter: (role: string, from: number | undefined, to: number) =>
+      from === undefined
+        ? `Changed after the ${role} sign-off`
+        : `Changed after the ${role} sign-off (v${from} → v${to})`,
+    compare: 'Compare versions',
+    open: 'Open page',
+    find: 'Suggest design pages',
+    searching: 'Searching Confluence…',
+    noSuggestions: 'No matching Confluence pages found.',
+    nothingToSearch: 'This issue has no summary words, epic or components to search with.',
+    suggestionsFailed: 'Confluence could not be searched right now. Try again.',
+    why: (why: { designTitle: boolean; words: readonly string[]; components: readonly string[] }) =>
+      [
+        why.designTitle ? 'design page' : '',
+        why.words.length ? `title mentions ${joinList(why.words)}` : '',
+        why.components.length ? `component ${joinList(why.components)}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'mentions this issue or its epic',
+    link: 'Link',
+    confirmTitle: 'Link this design page?',
+    confirmBody: (title: string) =>
+      `ChangeGuard will add "${title}" to this issue's links as you. Its page version is then tracked, and later edits flag the sign-offs that relied on it.`,
+    confirm: 'Link page',
+    cancel: 'Cancel',
+    linked: (title: string) => `Linked "${title}". ChangeGuard now tracks its versions.`,
+    alreadyLinked: (title: string) => `"${title}" is already linked to this issue.`,
+    linkFailed: 'The page was not linked. Check that you can see it, then try again.',
+    /** Relationship shown on the Jira remote link. */
+    relationship: 'design doc',
+    linkAudit: (title: string) => `Design doc linked: ${title}`,
+  },
   timeline: {
     storyLane: 'Story',
     signOffLane: 'Sign-offs',

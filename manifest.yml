@@ -346,3 +346,9 @@ permissions:
     - read:graph:deployment:external # deployment drift, rule R17
     - read:graph:project:jira # teams by project (Jira space)
     - read:graph:team:atlassian # owning teams
+    # Design docs (T-1201 to T-1203): page title + version of linked Confluence pages
+    # (GET /wiki/api/v2/pages/{id}) and the CQL design doc suggestions (GET /wiki/rest/api/search).
+    # search:confluence also covers the Confluence echo search (T-0703).
+    # NEW SCOPES: need `forge deploy` + `forge install --upgrade` (user approval).
+    - read:page:confluence
+    - search:confluence
