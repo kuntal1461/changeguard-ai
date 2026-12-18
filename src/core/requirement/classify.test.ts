@@ -230,6 +230,12 @@ describe('classifyChange (table)', () => {
 });
 
 describe('classifyChange details', () => {
+  it('a fix version added is material but is not read as a changed number', () => {
+    expect(classifyChange(change('fixVersions', '', '2.4'), CFG)).toEqual({
+      field: 'fixVersions',
+      class: 'material',
+    });
+  });
   it('PAY-102: material with 100000 → 50000 and +exempt, removed value 1,00,000', () => {
     const out = classifyChange(
       change('description', PAY_102.descriptionV2, PAY_102.descriptionV3),

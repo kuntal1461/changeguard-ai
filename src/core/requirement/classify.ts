@@ -102,6 +102,9 @@ export function classifyChange(diff: TextDiff, cfg: ClassifyConfig): FieldDiff {
     class: 'editorial',
   };
   if (NEVER_STALE.has(diff.field)) return head;
+  // 5 (early). Components and fix versions are names, not amounts: material, with no number,
+  // condition or obligation reading ("2.4" is a version, not a changed number).
+  if (STRUCTURAL.has(diff.field)) return { ...head, class: 'material' };
 
   const { before, after } = diff;
   const numbers = numberChange(before, after);

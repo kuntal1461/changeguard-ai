@@ -195,7 +195,7 @@ const History = ({
               <Label labelFor="override-reason">{copy.gate.overrideReason}</Label>
               <TextArea
                 id="override-reason"
-                value={reason}
+                defaultValue={reason}
                 onChange={(e) => setReason(String(e.target.value ?? ''))}
               />
               <Inline>
@@ -466,6 +466,8 @@ const ReleaseNotes = ({ readiness }: { readiness: Readiness }) => {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
+  // Uncontrolled text box: a controlled one drops keys in UI Kit; the key remounts it per build.
+  const [built, setBuilt] = useState(0);
   const [final, setFinal] = useState<string | null>(null);
   const t = copy.releaseNotes;
   const build = async () => {
@@ -475,6 +477,7 @@ const ReleaseNotes = ({ readiness }: { readiness: Readiness }) => {
     setBusy(false);
     setFailed(!r.ok);
     setDraft(r.ok ? r.text : null);
+    setBuilt((n) => n + 1);
   };
   return (
     <Stack space="space.150">
@@ -501,8 +504,9 @@ const ReleaseNotes = ({ readiness }: { readiness: Readiness }) => {
         <Stack space="space.100">
           <Label labelFor="notes-draft">{t.editLabel}</Label>
           <TextArea
+            key={`notes-draft-${built}`}
             id="notes-draft"
-            value={draft}
+            defaultValue={draft}
             minimumRows={12}
             onChange={(e) => {
               setDraft(String(e.target.value ?? ''));
