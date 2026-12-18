@@ -4,7 +4,9 @@
  * the user cannot open. The panel, Rovo and MCP all read the issue through here.
  * `getChangeImpactReport` is the same read as citable plain data for Rovo and MCP (T-1401).
  */
+import type { JiraProjectsPort } from '../adapters/jira/projects';
 import type { IssueVisibilityPort } from '../adapters/jira/visibility';
+import type { TeamToTell } from '../core/impact/owning-teams';
 import type { Assessment, Echo, ImpactItem, IssueRecord } from '../core/types';
 import {
   changeCitations,
@@ -19,10 +21,13 @@ import {
 } from './citations';
 import type { TrackingDeps } from './deps';
 import { currentRecord } from './open-issue';
+import { owningTeams } from './owning-teams';
 
 export interface ChangeImpactDeps extends TrackingDeps {
   /** Must act as the viewing user (asUser). */
   visibility: IssueVisibilityPort;
+  /** Project key → id as the user, for Teamwork Graph teams (T-1501). Optional. */
+  projects?: JiraProjectsPort;
 }
 
 export interface ChangeImpact {
@@ -30,6 +35,8 @@ export interface ChangeImpact {
   record: IssueRecord;
   /** How many items were left out because the user cannot see them. */
   hidden: number;
+  /** Teams that own the issue and the items the user can see (T-1501); empty when unavailable. */
+  teams?: TeamToTell[];
 }
 
 /** Issue keys the assessment points at (impact items and issue echoes). */
@@ -70,7 +77,9 @@ export async function getChangeImpact(
       );
     }
   }
-  return withoutHidden(record, visible);
+  const impact = withoutHidden(record, visible);
+  const teams = await owningTeams(deps, impact.record);
+  return teams.length ? { ...impact, teams } : impact;
 }
 
 // ---------------------------------------------------------------- agent view (Rovo, MCP)
@@ -102,7 +111,7 @@ export function echoCitation(e: Echo, siteUrl?: string) {
 }
 
 /** The change impact as plain data with citations (issue keys, versions, commits, rule ids). Pure. */
-export function changeImpactReport({ record, hidden }: ChangeImpact, siteUrl?: string) {
+export function changeImpactReport({ record, hidden, teams }: ChangeImpact, siteUrl?: string) {
   const a = record.assessment;
   const latest = latestVersion(record);
   const since = oldestStaleVersion(record);
@@ -137,6 +146,15 @@ export function changeImpactReport({ record, hidden }: ChangeImpact, siteUrl?: s
     impact: (a?.impact ?? []).map((i) => impactCitation(i, siteUrl)),
     echoes: (a?.echoes ?? []).map((e) => echoCitation(e, siteUrl)),
     hiddenItems: hidden,
+    ...(teams?.length
+      ? {
+          teamsToTell: teams.map((t) => ({
+            team: t.name,
+            ...(t.url ? { url: t.url } : {}),
+            owns: t.items.map((k) => issueRef(k, siteUrl)),
+          })),
+        }
+      : {}),
     ...(a ? { checkedAt: a.computedAt } : {}),
   };
 }

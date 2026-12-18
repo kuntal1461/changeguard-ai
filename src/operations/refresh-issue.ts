@@ -9,7 +9,8 @@
  * queue one echo search; the echo worker stores what it finds through `options.echoes`.
  */
 import type { IssueData } from '../adapters/jira/issues';
-import { assess, type AssessResult } from '../core/assess';
+import { assess, type AssessResult, type IssueFacts } from '../core/assess';
+import { deploymentDrift } from '../core/code/deploy-drift';
 import {
   echoChanges,
   echoSignature,
@@ -43,9 +44,10 @@ export function assessWithEchoes(
   now: IsoTime,
   echoes?: readonly Echo[],
   likelyAreas: readonly string[] = [],
+  extra: Pick<IssueFacts, 'deploymentDrift'> = {},
 ): { result: AssessResult; values: EchoValue[] } {
   const cfg = assessConfigFor(project);
-  const facts = issueFacts(issue, record, echoes, likelyAreas);
+  const facts = { ...issueFacts(issue, record, echoes, likelyAreas), ...extra };
   const first = assess(record, facts, cfg, now);
   const values = echoValuesOf(record, first);
   const kept = keepCurrentEchoes(facts.echoes, values);
@@ -93,6 +95,26 @@ const CAUSE: Record<string, string> = {
   design: 'the design changed',
 };
 
+/** R17 facts from the deployments the last graph cross-check stored (storage only). */
+async function storedDeploymentDrift(
+  deps: TrackingDeps,
+  record: IssueRecord,
+): Promise<Pick<IssueFacts, 'deploymentDrift'>> {
+  if (!deps.graphChecks) return {};
+  try {
+    const check = await deps.graphChecks.get(record.issueId);
+    const drift = check
+      ? deploymentDrift(record.evidence, record.code.events, check.deployments)
+      : undefined;
+    return drift ? { deploymentDrift: drift } : {};
+  } catch (err) {
+    deps.log?.(
+      `ChangeGuard ${record.issueKey}: deployments not read (${err instanceof Error ? err.message : String(err)})`,
+    );
+    return {};
+  }
+}
+
 export async function refreshIssue(
   deps: TrackingDeps,
   record: IssueRecord,
@@ -103,7 +125,16 @@ export async function refreshIssue(
 ): Promise<IssueRecord> {
   const now = deps.now();
   const areas = await likelyAreasFor(deps.codeConnection, record, deps.log);
-  const { result, values } = assessWithEchoes(record, issue, project, now, options.echoes, areas);
+  const deploys = await storedDeploymentDrift(deps, record);
+  const { result, values } = assessWithEchoes(
+    record,
+    issue,
+    project,
+    now,
+    options.echoes,
+    areas,
+    deploys,
+  );
 
   const audit = [...record.audit, ...extraAudit];
   for (const e of result.evidence) {

@@ -2,6 +2,7 @@
  * Issue record → what the panel shows (T-0801, T-0802). Pure, so every state can be tested
  * from the fixtures before any UI exists. All words come from shared/copy.ts.
  */
+import type { TeamToTell } from '../../core/impact/owning-teams';
 import { classifyChange } from '../../core/requirement/classify';
 import { diffVersions, type TextDiff } from '../../core/requirement/diff';
 import { writtenNumberPairs } from '../../core/requirement/numbers';
@@ -662,6 +663,27 @@ export interface PanelView {
   draftTests: DraftTestsView | null;
   /** Icon and word for the headline (T-0807). */
   mark: { glyph: StatusGlyph; word: string };
+  /** Teams that own the issue and its linked items, from Teamwork Graph (T-1501); null hides it. */
+  teams: TeamsView | null;
+}
+
+export interface TeamsView {
+  title: string;
+  lines: Array<{ text: string; url?: string }>;
+}
+
+/** At most this many teams are listed. */
+const MAX_TEAMS = 5;
+
+export function teamsView(teams: readonly TeamToTell[]): TeamsView | null {
+  if (teams.length === 0) return null;
+  return {
+    title: copy.teams.title,
+    lines: teams.slice(0, MAX_TEAMS).map((t) => ({
+      text: copy.teams.line(t.name, t.items),
+      ...(t.url ? { url: t.url } : {}),
+    })),
+  };
 }
 
 export function panelView(
@@ -670,6 +692,7 @@ export function panelView(
   viewer?: AccountId,
   feedback: readonly RuleFeedback[] = [],
   prefs: ViewerPrefs = { tourDone: false },
+  teams: readonly TeamToTell[] = [],
 ): PanelView {
   const latest = record.versions[record.versions.length - 1];
   const headline = headlineFor(record);
@@ -695,5 +718,6 @@ export function panelView(
     tour: tourFor(viewer, prefs.tourDone),
     draftTests: draftTestsFor(record, tabs),
     mark: STATUS_MARK[headline.tone],
+    teams: teamsView(teams),
   };
 }

@@ -8,6 +8,7 @@ import { roleLabel } from '../core/summary/property-summary';
 import type { Band, IsoTime, IssueRecord, RuleHit } from '../core/types';
 import { AC_MATCH_SIMILARITY } from '../shared/config/defaults';
 import type { TrackingDeps } from './deps';
+import { crossCheckWithGraph } from './graph-cross-check';
 import { recordRequirementChange } from './record-requirement-change';
 import { refreshIssue } from './refresh-issue';
 import { ensureSetup, readTrackedIssue, rememberProject } from './setup';
@@ -45,7 +46,7 @@ export function panelStatus(record: IssueRecord): PanelStatus {
 
 /**
  * The issue's record, brought up to date: recorded on first sight, caught up when an edit was
- * missed, assessed when it never was. Shared by the panel status and the change impact.
+ * missed, assessed when it never was, and cross-checked with Teamwork Graph when available. Shared by the panel status and the change impact.
  */
 export async function currentRecord(deps: TrackingDeps, issueId: string): Promise<IssueRecord> {
   const global = await ensureSetup(deps);
@@ -61,7 +62,8 @@ export async function currentRecord(deps: TrackingDeps, issueId: string): Promis
   } else if (!record.assessment) {
     record = await refreshIssue(deps, record, issue, project);
   }
-  return record;
+  // Teamwork Graph cross-check (T-0408): only on user paths that set deps.graph.
+  return crossCheckWithGraph(deps, record, issue);
 }
 
 export async function openIssue(deps: TrackingDeps, issueId: string): Promise<PanelStatus> {

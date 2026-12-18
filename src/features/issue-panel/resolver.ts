@@ -64,10 +64,20 @@ export function accountIdFrom(context: unknown): string | undefined {
   return typeof id === 'string' && id ? id : undefined;
 }
 
+/** The site's cloud id, for Teamwork Graph (T-0408); missing = graph features hidden. */
+export function cloudIdFrom(context: unknown): string | undefined {
+  const id = (context as { cloudId?: unknown } | undefined)?.cloudId;
+  return typeof id === 'string' && /^[\w-]{1,64}$/.test(id) ? id : undefined;
+}
+
 /** getPanelState for the issue in the panel's context. */
-export async function getPanelState(issueId: string, viewer?: string): Promise<PanelResponse> {
+export async function getPanelState(
+  issueId: string,
+  viewer?: string,
+  cloudId?: string,
+): Promise<PanelResponse> {
   try {
-    const { record, hidden } = await getChangeImpact(panelDeps(), issueId);
+    const { record, hidden, teams } = await getChangeImpact(panelDeps(cloudId), issueId);
     let feedback: RuleFeedback[] = [];
     // Without stored preferences the panel still works: automatic view, tour hidden.
     let prefs: ViewerPrefs = { tourDone: true };
@@ -83,7 +93,7 @@ export async function getPanelState(issueId: string, viewer?: string): Promise<P
         console.error(`ChangeGuard panel: preferences not loaded for ${issueId}`, err);
       }
     }
-    return { ok: true, view: panelView(record, hidden, viewer, feedback, prefs) };
+    return { ok: true, view: panelView(record, hidden, viewer, feedback, prefs, teams) };
   } catch (err) {
     console.error(`ChangeGuard panel: could not load issue ${issueId}`, err);
     return { ok: false };
@@ -111,7 +121,9 @@ const resolver = new Resolver();
 
 resolver.define('getPanelState', async ({ context }): Promise<PanelResponse> => {
   const issueId = issueIdFrom(context);
-  return issueId ? getPanelState(issueId, accountIdFrom(context)) : { ok: false };
+  return issueId
+    ? getPanelState(issueId, accountIdFrom(context), cloudIdFrom(context))
+    : { ok: false };
 });
 
 resolver.define('signOffVersion', async ({ context, payload }): Promise<ActionResponse> => {
