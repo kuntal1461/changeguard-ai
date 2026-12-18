@@ -121,9 +121,33 @@ export function echoChanges(
   explained: readonly RequirementChange[],
   latest: Version | undefined,
   hasLiveSignOff: boolean,
+  /**
+   * The versions after the oldest live sign-off, up to the latest. A net comparison misses a
+   * value added and removed in between (the sign-off saw no amount, v2 added ₹1,00,000, v3
+   * dropped it): each step's stored diff adds what it removed, unless the story holds it again.
+   */
+  steps: readonly Version[] = [],
 ): RequirementChange[] {
-  if (hasLiveSignOff) return [...explained];
-  return (latest?.diffFromPrevious ?? []).map((diff) => ({ diff, before: '', after: '' }));
+  if (!hasLiveSignOff)
+    return (latest?.diffFromPrevious ?? []).map((diff) => ({ diff, before: '', after: '' }));
+  const now = new Set(extractNumbers(versionText(latest)).map((n) => numericValue(n.raw)));
+  const stepChanges = steps.flatMap((v) =>
+    v.diffFromPrevious.map((diff) => ({
+      diff: {
+        ...diff,
+        removedValues: (diff.removedValues ?? []).filter((raw) => !now.has(numericValue(raw))),
+      },
+      before: '',
+      after: '',
+    })),
+  );
+  return [...explained, ...stepChanges];
+}
+
+/** All tracked text of a version, for "does the story still hold this number?". */
+function versionText(v: Version | undefined): string {
+  const fields = Object.values(v?.fields ?? {}).flatMap((x) => (Array.isArray(x) ? x : [x ?? '']));
+  return [...fields, ...(v?.acItems ?? []).map((a) => a.text)].join('\n');
 }
 
 /** "Search once per version": the same version with the same values is not searched again. */

@@ -15,6 +15,7 @@
  * published as the issue's finding, updated or withdrawn (`publish-finding.ts`); failures only log.
  */
 import type { IssueData } from '../adapters/jira/issues';
+import { coveredVersion } from '../core/evidence/lifecycle';
 import { assess, type AssessResult, type IssueFacts } from '../core/assess';
 import { deploymentDrift } from '../core/code/deploy-drift';
 import {
@@ -40,9 +41,13 @@ const REQUEUE_AFTER_MS = 15 * 60 * 1000;
 
 /** The values the current requirement removed, from an assessment's explained changes. */
 export function echoValuesOf(record: IssueRecord, result: AssessResult): EchoValue[] {
-  const live = result.evidence.some((e) => e.state !== 'superseded');
+  const liveEvidence = result.evidence.filter((e) => e.state !== 'superseded');
   const latest = record.versions[record.versions.length - 1];
-  return echoValues(echoChanges(result.context.requirementChanges, latest, live));
+  const from = liveEvidence.length ? Math.min(...liveEvidence.map(coveredVersion)) : Infinity;
+  const steps = record.versions.filter((v) => v.v > from);
+  return echoValues(
+    echoChanges(result.context.requirementChanges, latest, liveEvidence.length > 0, steps),
+  );
 }
 
 /** Assess, keeping only echoes of values that are still removed. */

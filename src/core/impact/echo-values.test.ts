@@ -121,6 +121,41 @@ describe('echoChanges', () => {
   });
 });
 
+describe('echoChanges with the steps in between', () => {
+  const version = (v: number, removed: string[], description: string) => ({
+    v,
+    hash: `h${v}`,
+    capturedAt: '2026-12-15T10:00:00Z',
+    by: 'po',
+    coalescedSaves: 1,
+    fields: { description },
+    diffFromPrevious: [
+      { field: 'description' as const, class: 'material' as const, removedValues: removed },
+    ],
+  });
+
+  it('keeps a value removed on a middle step that the story no longer holds', () => {
+    // Dev signed v1 (no amount); v2 added ₹1,00,000, v3 lowered it to ₹50,000, v5 says ₹42,000.
+    const steps = [
+      version(2, [], 'Maximum is ₹1,00,000.'),
+      version(3, ['1,00,000'], 'Maximum is ₹50,000.'),
+      version(4, ['50,000'], 'Maximum is ₹40,000.'),
+      version(5, ['40,000'], 'Maximum is ₹42,000.'),
+    ];
+    const values = echoValues(echoChanges([], steps[3], true, steps));
+    expect(values.map((v) => v.value)).toEqual(['1,00,000', '50,000', '40,000']);
+  });
+
+  it('drops a value that came back in the current story', () => {
+    const steps = [
+      version(2, ['1,00,000'], 'Max ₹50,000.'),
+      version(3, ['50,000'], 'Max ₹1,00,000.'),
+    ];
+    const values = echoValues(echoChanges([], steps[1], true, steps));
+    expect(values.map((v) => v.value)).toEqual(['50,000']);
+  });
+});
+
 describe('echoSignature', () => {
   it('is stable for the same version and values, and changes with either', () => {
     const v = echoValues([change({ removedValues: ['1,00,000'] })]);
