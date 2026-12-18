@@ -7,6 +7,7 @@
  */
 import { route } from '@forge/api';
 import type { JiraRequester } from './client';
+import { jqlString } from './search';
 
 export interface IssueTypeInfo {
   name: string;
@@ -38,6 +39,15 @@ export interface NewDemoIssue {
 export interface JiraDemoPort {
   issueTypes(projectKey: string): Promise<IssueTypeInfo[]>;
   linkTypes(): Promise<LinkTypeInfo[]>;
+  /**
+   * An issue in the project with this label and exactly this summary, if any (a run that
+   * crashed after creating it but before remembering it). Search results can lag a few seconds.
+   */
+  findIssue(
+    projectKey: string,
+    label: string,
+    summary: string,
+  ): Promise<{ id: string; key: string } | undefined>;
   createIssue(issue: NewDemoIssue): Promise<{ id: string; key: string }>;
   setDescription(idOrKey: string, text: DemoText): Promise<void>;
   /** Sets a rich-text field (e.g. Acceptance Criteria). Throws when Jira refuses it. */
@@ -73,6 +83,15 @@ export const demoIssueBody = (issue: NewDemoIssue) => ({
   },
 });
 
+/**
+ * JQL for an earlier demo issue. The text search term keeps letters, digits and spaces only (no
+ * search syntax); callers compare the summary exactly. Exported for tests.
+ */
+export function findDemoJql(projectKey: string, label: string, summary: string): string {
+  const words = summary.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return `project = ${jqlString(projectKey)} AND labels = ${jqlString(label)} AND summary ~ ${jqlString(words)}`;
+}
+
 interface RawProject {
   issueTypes?: Array<{ name?: string; subtask?: boolean; hierarchyLevel?: number }>;
 }
@@ -92,6 +111,21 @@ export function createJiraDemo(jira: JiraRequester): JiraDemoPort {
         route`/rest/api/3/issueLinkType`,
       );
       return raw.issueLinkTypes ?? [];
+    },
+    async findIssue(projectKey, label, summary) {
+      const page = await jira.json<{
+        issues?: Array<{ id?: string; key?: string; fields?: { summary?: string } }>;
+      }>(route`/rest/api/3/search/jql`, {
+        method: 'POST',
+        body: {
+          jql: findDemoJql(projectKey, label, summary),
+          fields: ['summary'],
+          maxResults: 20,
+        },
+      });
+      const want = summary.slice(0, 250);
+      const hit = (page.issues ?? []).find((i) => i.fields?.summary === want && i.id && i.key);
+      return hit ? { id: String(hit.id), key: String(hit.key) } : undefined;
     },
     async createIssue(issue) {
       const res = await jira.json<{ id: string; key: string }>(route`/rest/api/3/issue`, {

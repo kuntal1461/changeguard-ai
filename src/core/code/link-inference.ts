@@ -179,8 +179,12 @@ export interface ChangeSuggestions<C extends UnlinkedChange = UnlinkedChange> {
 
 export const MAX_SUGGESTIONS = 3;
 
-/** `${sha}|${issueKey}` pairs someone rejected. */
-export const decisionKey = (sha: string, issueKey: string) => `${sha}|${issueKey}`;
+/**
+ * `${sha}|${issueKey}` commit pairs and `${sha}#${prId}|${issueKey}` PR pairs someone rejected
+ * (a PR head and a commit can share the id).
+ */
+export const decisionKey = (sha: string, issueKey: string, prId?: number) =>
+  prId !== undefined ? `${sha}#${prId}|${issueKey}` : `${sha}|${issueKey}`;
 
 /**
  * Best suggestions per change (at most three, highest first), skipping rejected pairs. Changes
@@ -196,7 +200,7 @@ export function suggestLinks<C extends UnlinkedChange>(
     .sort((a, b) => b.at.localeCompare(a.at))
     .flatMap((change) => {
       const suggestions = candidates
-        .filter((c) => !rejected.has(decisionKey(change.sha, c.key)))
+        .filter((c) => !rejected.has(decisionKey(change.sha, c.key, change.prId)))
         .flatMap((c): Suggestion[] => {
           const s = scoreLink(change, c, projectKey);
           return s.confidence

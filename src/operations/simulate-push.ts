@@ -10,7 +10,7 @@ import type { Delivery } from '../adapters/code-hosts/webhook-payloads';
 import type { ProjectPermissionsPort } from '../adapters/jira/permissions';
 import type { DemoStateStore } from '../adapters/storage/demo-state';
 import { sha256Hex } from '../core/util/sha256';
-import { DEMO_REPO, ROUNDING_STORY } from '../shared/config/demo-content';
+import { DEMO_DELIVERY_PREFIX, DEMO_REPO, ROUNDING_STORY } from '../shared/config/demo-content';
 import { recordCodeDelivery, type CodeDeps, type CodeOutcome } from './record-code-event';
 import { ensureSetup, rememberProject } from './setup';
 
@@ -21,7 +21,7 @@ export interface SimulatePushDeps extends CodeDeps {
 }
 
 export const SIMULATED_MARK = '[simulated]';
-export const DEMO_DELIVERY_PREFIX = 'changeguard-demo:';
+export { DEMO_DELIVERY_PREFIX };
 /** The last demo step: simulated pushes need the demo data in place. */
 export const DEMO_READY_STEP = 'signoff:rounding-qa';
 

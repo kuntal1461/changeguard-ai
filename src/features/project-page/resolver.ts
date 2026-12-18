@@ -169,7 +169,8 @@ export async function decideLink(
 ): Promise<LinkDecisionResponse> {
   const projectKey = projectKeyFrom(context);
   const accountId = (context as Ctx | undefined)?.accountId;
-  const body = payload as { repo?: unknown; sha?: unknown; issueKey?: unknown } | undefined;
+  const body = payload as
+    { repo?: unknown; sha?: unknown; issueKey?: unknown; prId?: unknown } | undefined;
   if (!projectKey || typeof accountId !== 'string' || !accountId)
     return { ok: false, reason: 'invalid' };
   const input = {
@@ -178,6 +179,7 @@ export async function decideLink(
     repo: body?.repo,
     sha: body?.sha,
     issueKey: body?.issueKey,
+    ...(body?.prId !== undefined && body.prId !== null ? { prId: body.prId } : {}),
   };
   try {
     const deps = linkDecisionDeps();

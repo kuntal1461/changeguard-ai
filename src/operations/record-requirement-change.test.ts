@@ -567,4 +567,36 @@ describe('engine follow-ups (L1, L4, L5, L6)', () => {
       state: 'stale',
     });
   });
+  it('L5: a commit authored before a late sign-off but pushed after it counts as new code', async () => {
+    const stored = (await deps.records.load('PAY', '10102'))!;
+    const commit = (sha: string, minute: number) => ({
+      at: at(minute),
+      type: 'push' as const,
+      sha,
+      branch: 'PAY-102-limit',
+      class: 'material' as const,
+      highRisk: false,
+    });
+    await deps.records.save({
+      ...stored,
+      code: {
+        ...stored.code,
+        // "late" was authored at minute 2, before the sign-off at minute 3, but its push
+        // reached ChangeGuard at minute 5, after it.
+        events: [commit('old', -3 * 24 * 60), commit('late', 2)],
+        lastSyncedAt: at(5),
+      },
+    });
+    clock = 3;
+    jira.put(payIssue('Maximum transaction amount is ₹1,00,000.', 'QA Approved'));
+    const approval = statusChange('In QA', 'QA Approved');
+    clock = 6;
+    const { record } = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'qa',
+      changelog: approval,
+    });
+    expect(record.evidence[0]).toMatchObject({ at: at(3), codeBaseline: { shas: ['old'] } });
+    expect(record.evidence[0]!.state).not.toBe('valid');
+  });
 });

@@ -30,7 +30,7 @@ import {
 import { recordCodeDelivery } from './record-code-event';
 import { recordRequirementChange } from './record-requirement-change';
 import { saveChangeReason } from './save-change-reason';
-import { signOffVersion } from './sign-off-version';
+import { restoreSignOff, signOffVersion } from './sign-off-version';
 import { DEMO_READY_STEP, demoPush, type SimulatePushDeps } from './simulate-push';
 import { ensureSetup } from './setup';
 
@@ -42,9 +42,13 @@ export interface DemoDeps extends SimulatePushDeps {
 }
 
 /** Stop starting new steps after this long, so the resolver answers within its time limit. */
-export const DEMO_TIME_BUDGET_MS = 15_000;
-/** A run is considered gone (crashed or timed out) after this long. */
-const RUN_LOCK_MS = 60_000;
+export const DEMO_TIME_BUDGET_MS = 10_000;
+/**
+ * A run is considered gone (crashed or timed out) after this long: a run killed by the resolver
+ * time limit leaves its lock, and the next click works again after at most this long. While it
+ * holds, the issue trigger skips the demo issues (see demo-guard.ts).
+ */
+export const RUN_LOCK_MS = 30_000;
 
 export interface DemoSummary {
   done: number;
@@ -129,13 +133,16 @@ const create =
     // Created on an earlier run that stopped before the step was marked done: never twice.
     if (r.state.issues[role]) return;
     const c = choices(r);
-    r.state.issues[role] = await r.deps.demo.createIssue({
-      projectKey: r.input.projectKey,
-      issueType: kind === 'story' ? c.storyType : c.testType,
-      summary,
-      description: text,
-      labels: [DEMO_ISSUE_LABEL],
-    });
+    // A run killed between the create and the save below: find that issue instead.
+    r.state.issues[role] =
+      (await r.deps.demo.findIssue(r.input.projectKey, DEMO_ISSUE_LABEL, summary)) ??
+      (await r.deps.demo.createIssue({
+        projectKey: r.input.projectKey,
+        issueType: kind === 'story' ? c.storyType : c.testType,
+        summary,
+        description: text,
+        labels: [DEMO_ISSUE_LABEL],
+      }));
     await r.deps.demoState.save(r.input.projectKey, r.state);
   };
 
@@ -164,12 +171,55 @@ const record =
 const signOff =
   (role: DemoIssueRole, kind: 'qa' | 'dev-start'): Step['run'] =>
   async (r) => {
-    await signOffVersion(r.deps, {
+    const { record } = await signOffVersion(r.deps, {
       issueId: issueOf(r, role).id,
       accountId: r.input.accountId,
       role: kind,
     });
+    const given = [...record.evidence]
+      .reverse()
+      .find((e) => e.kind === kind && e.by === r.input.accountId && e.state !== 'superseded');
+    if (given)
+      r.state.signOffs = [
+        ...(r.state.signOffs ?? []).filter((s) => !(s.role === role && s.kind === kind)),
+        { role, kind, version: given.version, at: given.at },
+      ];
   };
+
+/** Store the limit story's change reason on `version` (saving the same reason changes nothing). */
+const saveLimitReason = async (r: Run, version: number) => {
+  await saveChangeReason(r.deps, {
+    issueId: issueOf(r, 'limit').id,
+    accountId: r.input.accountId,
+    version,
+    reason: LIMIT_STORY.reason,
+  });
+  r.state.reasonVersion = version;
+};
+
+/**
+ * The last step: reload each demo record and put back what a concurrent save may have lost
+ * (sign-offs and the change reason). Every call here is idempotent.
+ */
+const verify: Step['run'] = async (r) => {
+  for (const role of ['limit', 'rounding'] as const)
+    await recordRequirementChange(r.deps, { issueId: issueOf(r, role).id });
+  for (const s of r.state.signOffs ?? []) {
+    const outcome = await restoreSignOff(r.deps, {
+      issueId: issueOf(r, s.role).id,
+      accountId: r.input.accountId,
+      role: s.kind,
+      version: s.version,
+      at: s.at,
+    });
+    if (outcome !== 'present')
+      r.deps.log?.(`ChangeGuard demo: ${s.kind} sign-off on the ${s.role} story ${outcome}`);
+  }
+  const stored = await r.deps.records.load(r.input.projectKey, issueOf(r, 'limit').id);
+  const version =
+    stored?.versions.find((v) => v.v === r.state.reasonVersion)?.v ?? stored?.versions.at(-1)?.v;
+  if (version !== undefined) await saveLimitReason(r, version);
+};
 
 const editLimit =
   (text: string): Step['run'] =>
@@ -227,16 +277,10 @@ export const DEMO_STEPS: readonly Step[] = [
   {
     id: 'reason:limit-v3',
     run: async (r) => {
-      const issue = issueOf(r, 'limit');
-      const stored = await r.deps.records.load(r.input.projectKey, issue.id);
+      const stored = await r.deps.records.load(r.input.projectKey, issueOf(r, 'limit').id);
       const latest = stored?.versions[stored.versions.length - 1];
       if (!latest) throw new Error('The limit story has no recorded version.');
-      await saveChangeReason(r.deps, {
-        issueId: issue.id,
-        accountId: r.input.accountId,
-        version: latest.v,
-        reason: LIMIT_STORY.reason,
-      });
+      await saveLimitReason(r, latest.v);
     },
   },
   // Worked example B: the code QA tested, then the QA sign-off. "Simulate a push" does the rest.
@@ -252,6 +296,8 @@ export const DEMO_STEPS: readonly Step[] = [
     },
   },
   { id: DEMO_READY_STEP, run: signOff('rounding', 'qa') },
+  // Repair anything a concurrent save (e.g. the issue trigger) lost.
+  { id: 'verify', run: verify },
 ];
 
 export function demoSummary(state: DemoState | undefined): DemoSummary {

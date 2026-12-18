@@ -38,6 +38,8 @@ export interface LinkDecisionInput {
   repo: unknown;
   sha: unknown;
   issueKey: unknown;
+  /** Set when the suggestion is a PR: a PR head and a commit can have the same id. */
+  prId?: unknown;
 }
 
 export type LinkDecisionResult =
@@ -47,12 +49,14 @@ export type LinkDecisionResult =
 const short = (sha: string) => sha.slice(0, 7);
 
 function parse(input: LinkDecisionInput) {
-  const { repo, sha, issueKey, projectKey } = input;
+  const { repo, sha, issueKey, projectKey, prId } = input;
   if (typeof repo !== 'string' || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return;
   if (typeof sha !== 'string' || !/^[0-9a-f]{7,64}$/i.test(sha)) return;
   if (typeof issueKey !== 'string' || !/^[A-Z][A-Z0-9_]*-[1-9]\d*$/.test(issueKey)) return;
   if (!issueKey.startsWith(`${projectKey}-`)) return;
-  return { repo, sha, issueKey };
+  if (prId !== undefined && (typeof prId !== 'number' || !Number.isSafeInteger(prId) || prId < 0))
+    return;
+  return { repo, sha, issueKey, ...(prId !== undefined ? { prId } : {}) };
 }
 
 /** The issue as the user sees it, and whether they may change it. */
@@ -86,7 +90,7 @@ export async function rejectLink(
   const issue = await editableIssue(deps, p.issueKey, input.projectKey);
   if (typeof issue === 'string') return { ok: false, reason: issue };
   const d = await deps.codeConnection.decisions(input.projectKey);
-  const key = decisionKey(p.sha, p.issueKey);
+  const key = decisionKey(p.sha, p.issueKey, p.prId);
   if (!d.rejected.includes(key))
     await deps.codeConnection.saveDecisions(input.projectKey, {
       ...d,
@@ -102,18 +106,26 @@ export async function confirmLink(
   const p = parse(input);
   if (!p) return { ok: false, reason: 'invalid' };
   const store = deps.codeConnection;
+  // Permission first: "already confirmed" is only said to someone who may change the issue.
+  const issue = await editableIssue(deps, p.issueKey, input.projectKey);
+  if (typeof issue === 'string') return { ok: false, reason: issue };
   const decisions = await store.decisions(input.projectKey);
   if (
     decisions.confirmed.some(
-      (c) => c.repo === p.repo && shaMatch(c.sha, p.sha) && c.issueKey === p.issueKey,
+      (c) =>
+        c.repo === p.repo &&
+        shaMatch(c.sha, p.sha) &&
+        c.prId === p.prId &&
+        c.issueKey === p.issueKey,
     )
   )
     return { ok: true, issueKey: p.issueKey, already: true };
 
-  const item = (await store.unlinked()).find((u) => u.repo === p.repo && shaMatch(u.sha, p.sha));
+  // The PR `prId`, or (without it) the commit: never the other one with the same id.
+  const item = (await store.unlinked()).find(
+    (u) => u.repo === p.repo && shaMatch(u.sha, p.sha) && u.pr?.id === p.prId,
+  );
   if (!item) return { ok: false, reason: 'not-found' };
-  const issue = await editableIssue(deps, p.issueKey, input.projectKey);
-  if (typeof issue === 'string') return { ok: false, reason: issue };
 
   if (item.url) {
     try {
@@ -156,12 +168,19 @@ export async function confirmLink(
   } catch (err) {
     deps.log?.(`ChangeGuard: code connection not updated after a confirmed link (${String(err)})`);
   }
-  await store.removeUnlinked(item.repo, item.sha);
+  await store.removeUnlinked(item.repo, item.sha, item.pr?.id);
   await store.saveDecisions(input.projectKey, {
     ...decisions,
     confirmed: [
       ...decisions.confirmed,
-      { repo: item.repo, sha: item.sha, issueKey: issue.key, by: input.accountId, at: deps.now() },
+      {
+        repo: item.repo,
+        sha: item.sha,
+        ...(item.pr ? { prId: item.pr.id } : {}),
+        issueKey: issue.key,
+        by: input.accountId,
+        at: deps.now(),
+      },
     ],
   });
   return { ok: true, issueKey: issue.key };

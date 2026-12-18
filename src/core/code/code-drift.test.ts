@@ -51,6 +51,40 @@ describe('codeDriftFor', () => {
     expect(codeDriftFor(qa, [before], paths).stale).toBe(false);
   });
 
+  it('counts a commit timed before the sign-off but newer than the approved branch head', () => {
+    // pushed after the sign-off with an earlier commit time: QA saw "head", not "late"
+    const on = (sha: string, at: string): CodeEvent => ({
+      at,
+      type: 'push',
+      sha,
+      branch: 'PAY-118-rounding',
+      class: 'material',
+      highRisk: false,
+    });
+    const signedOff: Evidence = {
+      ...qa,
+      at: '2026-12-15T10:00:00Z',
+      codeBaseline: { shas: ['head1'], prs: [] },
+    };
+    const list = [on('head1', '2026-12-15T08:00:00Z'), on('late1', '2026-12-15T09:00:00Z')];
+    expect(codeDriftFor(signedOff, list, paths)).toMatchObject({ stale: true, shas: ['late1'] });
+    // older than the approved head: QA already had it
+    const older = [on('head1', '2026-12-15T08:00:00Z'), on('old1', '2026-12-15T07:00:00Z')];
+    expect(codeDriftFor(signedOff, older, paths).stale).toBe(false);
+    // after a "not material" dismissal, only time counts (the dismissal accepted the code)
+    const dismissed: Evidence = {
+      ...signedOff,
+      dismissal: {
+        by: 'qa',
+        at: '2026-12-15T11:00:00Z',
+        reason: 'ok',
+        version: signedOff.version,
+        prior: { state: 'stale' },
+      },
+    };
+    expect(codeDriftFor(dismissed, list, paths).stale).toBe(false);
+  });
+
   it('treats an unknown file list as material', () => {
     const push: CodeEvent = {
       at: '2026-12-15T10:00:00Z',

@@ -562,7 +562,12 @@ const Suggestions = ({ view, reload }: { view: ConnectionView; reload: () => voi
     setBusy(true);
     const r = await call<LinkDecisionResponse>(
       name,
-      { repo: ch.repo, sha: ch.sha, issueKey: key },
+      {
+        repo: ch.repo,
+        sha: ch.sha,
+        issueKey: key,
+        ...(ch.prId !== undefined ? { prId: ch.prId } : {}),
+      },
       { ok: false, reason: 'unavailable' },
     );
     setBusy(false);

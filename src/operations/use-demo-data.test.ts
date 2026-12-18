@@ -13,6 +13,7 @@ import {
   DEMO_STEPS,
   DEMO_TIME_BUDGET_MS,
   getDemoStatus,
+  RUN_LOCK_MS,
   useDemoData,
   type DemoDeps,
 } from './use-demo-data';
@@ -199,5 +200,68 @@ describe('useDemoData (T-1602)', () => {
     expect(rounding.code.events[2]!.message).toContain('[simulated]');
     expect(rounding.evidence.find((e) => e.kind === 'qa')).toMatchObject({ state: 'stale' });
     expect(rounding.assessment!.rules.map((r) => r.id)).toContain('R13');
+  });
+});
+
+describe('useDemoData: crashes and races', () => {
+  it('keeps the run lock short so a killed run does not block the next click for long', async () => {
+    expect(DEMO_TIME_BUDGET_MS).toBeLessThanOrEqual(10_000);
+    expect(RUN_LOCK_MS).toBeLessThanOrEqual(30_000);
+    let lock: string | undefined;
+    const run = demo.issueTypes.bind(demo);
+    demo.issueTypes = async () => {
+      lock = (await deps.demoState.load('KAN'))?.runningUntil;
+      return run();
+    };
+    await useDemoData(deps, input);
+    expect(lock).toBeDefined();
+    // the lock was set at the first clock reading (minute 0)
+    expect(Date.parse(lock!) - Date.UTC(2026, 11, 17, 10, 0)).toBe(RUN_LOCK_MS);
+  });
+
+  it('reuses an issue a crashed run created but did not remember', async () => {
+    await deps.demoState.save('KAN', {
+      by: 'admin-1',
+      startedAt: '2026-12-17T09:00:00Z',
+      done: ['types'],
+      issues: {},
+      pushes: 0,
+      choices: { storyType: 'Story', testType: 'Test', linkType: 'Tests', testsRecognised: true },
+    });
+    const orphan = await demo.createIssue({
+      projectKey: 'KAN',
+      issueType: 'Story',
+      summary: LIMIT_STORY.summary,
+      description: { paragraphs: [LIMIT_STORY.v1] },
+      labels: ['changeguard-demo'],
+    });
+    const result = await useDemoData(deps, input);
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.limitKey).toBe(orphan.key);
+    expect(demo.created).toHaveLength(8);
+  });
+
+  it('repairs sign-offs a concurrent write lost, so worked example A still shows QA stale', async () => {
+    const edit = demo.setDescription.bind(demo);
+    let edits = 0;
+    demo.setDescription = async (key, text) => {
+      await edit(key, text);
+      // The issue trigger, running at the same time, saves an older copy without the sign-offs.
+      if (++edits === 2) {
+        const issue = await jira.getIssue(key);
+        const stored = (await deps.records.load('KAN', issue.id))!;
+        await deps.records.save({ ...stored, evidence: [] });
+      }
+    };
+    const result = await useDemoData(deps, input);
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.complete).toBe(true);
+    const limit = await recordOf(result.limitKey!);
+    expect(limit.evidence.find((e) => e.kind === 'qa')).toMatchObject({
+      version: 2,
+      state: 'stale',
+    });
+    expect(limit.evidence.find((e) => e.kind === 'dev-start')).toMatchObject({ version: 1 });
+    expect(limit.versions[2]!.reason).toBe(LIMIT_STORY.reason);
   });
 });

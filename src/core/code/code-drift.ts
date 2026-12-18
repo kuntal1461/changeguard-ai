@@ -50,9 +50,27 @@ export function codeDriftFor(
   if (!CODE_SENSITIVE.has(evidence.kind)) return empty;
 
   // after the sign-off, or after a later "not material" dismissal
-  const signedAt = Date.parse(coveredSince(evidence));
+  const covered = coveredSince(evidence);
+  const signedAt = Date.parse(covered);
+  // Event times are commit times: a commit pushed after the sign-off can carry an earlier
+  // time. Without a dismissal, a commit newer than the approved head of its branch is new code
+  // too. (A dismissal accepted the code up to its time, so then only time counts.)
+  const headAt = new Map<string, number>();
+  if (covered === evidence.at)
+    for (const e of events) {
+      if (!e.branch || !evidence.codeBaseline.shas.some((s) => shaMatch(s, e.sha))) continue;
+      headAt.set(e.branch, Math.max(headAt.get(e.branch) ?? -Infinity, Date.parse(e.at)));
+    }
+  const newerThanHead = (e: CodeEvent) => {
+    const head = e.branch !== undefined ? headAt.get(e.branch) : undefined;
+    return head !== undefined && Date.parse(e.at) > head;
+  };
   const after = events
-    .filter((e) => Date.parse(e.at) > signedAt && !inBaseline(evidence.codeBaseline, e.sha))
+    .filter(
+      (e) =>
+        (Date.parse(e.at) > signedAt || newerThanHead(e)) &&
+        !inBaseline(evidence.codeBaseline, e.sha),
+    )
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
   const seen: string[] = [];

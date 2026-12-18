@@ -216,12 +216,42 @@ describe('confirmLink', () => {
         pr: { id: 60, title: 'Round checks', state: 'OPEN', action: 'opened' },
       },
     ]);
-    expect(await confirmLink(deps, input({ sha: 'f'.repeat(12) }))).toMatchObject({ ok: true });
+    expect(await confirmLink(deps, input({ sha: 'f'.repeat(12), prId: 60 }))).toMatchObject({
+      ok: true,
+    });
     const r = (await deps.records.load('PAY', '10118'))!;
     expect(r.code.prs).toEqual([expect.objectContaining({ id: 60, state: 'OPEN' })]);
     expect([...links.links.keys()]).toEqual([
       'PAY-118|changeguard:pr:changeguard-demo/payment-service:60',
     ]);
+  });
+
+  it('tells a PR from a commit with the same id (prId in the request)', async () => {
+    const pr: StoredUnlinked = {
+      ...UNLINKED,
+      prId: 60,
+      url: 'https://bitbucket.org/changeguard-demo/payment-service/pull-requests/60',
+      pr: { id: 60, title: 'Round checks', state: 'OPEN', action: 'opened' },
+    };
+    await store.addUnlinked([pr]);
+    expect(await store.unlinked()).toHaveLength(2);
+    expect(await confirmLink(deps, input({ prId: 60 }))).toEqual({ ok: true, issueKey: 'PAY-118' });
+    const r = (await deps.records.load('PAY', '10118'))!;
+    expect(r.code.prs.map((p) => p.id)).toEqual([60]);
+    // only the PR left the list; the commit with the same id is still there
+    expect((await store.unlinked()).map((u) => u.pr?.id)).toEqual([undefined]);
+    // confirming the commit is not "already confirmed"
+    expect(await confirmLink(deps, input())).toEqual({ ok: true, issueKey: 'PAY-118' });
+    // (its code is the PR head the record already has, so no second event is added)
+    expect(await store.unlinked()).toEqual([]);
+    expect(await confirmLink(deps, input({ prId: 60 }))).toMatchObject({ already: true });
+    expect(await confirmLink(deps, input({ prId: 'x' }))).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('checks permission before saying a link was already confirmed', async () => {
+    await confirmLink(deps, input());
+    deps.permissions = new FakeProjectPermissions();
+    expect(await confirmLink(deps, input())).toEqual({ ok: false, reason: 'forbidden' });
   });
 
   it('refuses users who cannot edit the issue, unknown issues and other projects', async () => {

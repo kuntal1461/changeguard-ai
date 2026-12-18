@@ -114,6 +114,11 @@ export const BAND_THRESHOLDS: ReadonlyArray<{ band: Band; min: number }> = [
 
 /** Change-detection thresholds. */
 export const COALESCE_WINDOW_MINUTES = 10;
+/**
+ * Code event times are commit times, not delivery times. When code arrived after a sign-off read
+ * late from the history, commits timed within this window before the sign-off count as after it.
+ */
+export const LATE_PUSH_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const AC_MATCH_SIMILARITY = 0.6;
 export const EDITORIAL_SIMILARITY = 0.9;
 
