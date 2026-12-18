@@ -528,7 +528,7 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
 | --- | --- | --- |
 | `issue:{projectKey}:{issueId}` | The issue's ChangeGuard record (below) | Triggers, code sync, panel actions, agent actions |
 | `config:{projectKey}` | Status-to-evidence mapping, acceptance criteria field id, rule weights and feedback, minor and high-risk path patterns, release gate settings | First-run detection, settings, rule feedback |
-| `config:global` | Defaults used when a project has no config | Install |
+| `config:global` | Site-wide first-run state: the acceptance criteria field found by name, tracked project keys, when detection last ran. A project's own AC field (settings) wins over the one found on the site | First-run detection |
 | `codesync:cursor` | Last sync time per project for development information | Scheduled code sync |
 
 **Issue record**

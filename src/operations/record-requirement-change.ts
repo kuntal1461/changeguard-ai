@@ -30,7 +30,7 @@ import {
 import type { TrackingDeps } from './deps';
 import { propagateEpicChange } from './propagate-epic-change';
 import { refreshIssue } from './refresh-issue';
-import { ensureSetup, rememberProject } from './setup';
+import { ensureSetup, readTrackedIssue, rememberProject } from './setup';
 import type { ChangelogRead } from '../adapters/jira/issues';
 
 export interface IssueEvent {
@@ -85,8 +85,7 @@ export async function recordRequirementChange(
     historyError = err;
     deps.log?.(`ChangeGuard: could not read history for ${event.issueId}: ${String(err)}`);
   }
-  const issue = await deps.jira.getIssue(event.issueId, global.acFieldId);
-  const project = await deps.config.getProject(issue.projectKey);
+  const { issue, project, acFieldId } = await readTrackedIssue(deps, global, event.issueId);
   const now = deps.now();
   const stored = await deps.records.load(issue.projectKey, issue.id);
   // Once we track history, a failed read must not fall back (it would replay or skip entries):
@@ -122,7 +121,7 @@ export async function recordRequirementChange(
       : [];
   const plan = planHistories(steps, {
     ...(useHistory ? { after: stored!.lastHistoryId! } : {}),
-    ...(global.acFieldId ? { acFieldId: global.acFieldId } : {}),
+    ...(acFieldId ? { acFieldId } : {}),
     statusMap: project.statusMap,
   });
   // The fields may already hold an edit made after the history we read (it landed between the

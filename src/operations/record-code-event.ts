@@ -25,7 +25,7 @@ import type { TrackingDeps } from './deps';
 import { recordRequirementChange } from './record-requirement-change';
 import { refreshIssue } from './refresh-issue';
 import { componentsOf, noteActivity, type DeliveryActivity } from './code-connection';
-import { ensureSetup } from './setup';
+import { ensureSetup, readTrackedIssue } from './setup';
 
 export interface CodeDeps extends TrackingDeps {
   deliveries: DeliveryLog;
@@ -314,14 +314,14 @@ export async function recordCodeDelivery(deps: CodeDeps, delivery: Delivery): Pr
   const done: string[] = [];
   for (const key of keys) {
     let issue;
+    let project;
     try {
-      issue = await deps.jira.getIssue(key, global.acFieldId);
+      ({ issue, project } = await readTrackedIssue(deps, global, key));
     } catch {
       deps.log?.(`ChangeGuard webhook: ${key} not found, skipped`);
       continue;
     }
     const now = deps.now();
-    const project = await deps.config.getProject(issue.projectKey);
     let record =
       (await deps.records.load(issue.projectKey, issue.id)) ??
       (await recordRequirementChange(deps, { issueId: issue.id })).record;

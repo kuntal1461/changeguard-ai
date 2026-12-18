@@ -11,7 +11,7 @@ import type { AccountId, AuditEntry, CodeBaseline, Evidence, IssueRecord } from 
 import type { TrackingDeps } from './deps';
 import { currentRecord } from './open-issue';
 import { refreshIssue } from './refresh-issue';
-import { ensureSetup } from './setup';
+import { ensureSetup, readTrackedIssue } from './setup';
 
 /** Roles a person can sign off with from the panel (PR sign-offs come from the code host). */
 export const SIGN_OFF_ROLES = ['qa', 'product', 'uat', 'dev-start'] as const;
@@ -102,8 +102,7 @@ export async function signOffVersion(
   ];
 
   const global = await ensureSetup(deps);
-  const issue = await deps.jira.getIssue(input.issueId, global.acFieldId);
-  const project = await deps.config.getProject(issue.projectKey);
+  const { issue, project } = await readTrackedIssue(deps, global, input.issueId);
   const saved = await refreshIssue(deps, record, issue, project, audit);
   deps.log?.(`ChangeGuard ${issue.key}: ${role} signed off v${latest.v} from the panel`);
   return { record: saved, outcome: 'recorded' };

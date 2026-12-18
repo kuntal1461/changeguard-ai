@@ -17,7 +17,7 @@ import type { TrackingDeps } from './deps';
 import { currentRecord } from './open-issue';
 import { refreshIssue } from './refresh-issue';
 import { cleanReason } from './save-change-reason';
-import { ensureSetup } from './setup';
+import { ensureSetup, readTrackedIssue } from './setup';
 import { BUTTON_SOURCE } from './sign-off-version';
 
 export type DecisionOutcome = 'done' | 'nothing-to-do';
@@ -70,8 +70,7 @@ async function save(
   audit: AuditEntry,
 ): Promise<IssueRecord> {
   const global = await ensureSetup(deps);
-  const issue = await deps.jira.getIssue(issueId, global.acFieldId);
-  const project = await deps.config.getProject(issue.projectKey);
+  const { issue, project } = await readTrackedIssue(deps, global, issueId);
   return refreshIssue(deps, { ...record, evidence }, issue, project, [audit]);
 }
 
