@@ -71,7 +71,7 @@ There are three ways in for changes: the issue trigger for requirement edits, Bi
 | `jira:issuePanel` (UI Kit) | The ChangeGuard panel, timeline and nudges in each issue |
 | `jira:issueContext` (UI Kit) | Status at a glance in the issue sidebar (FR-46). Reads the stored record only, as the user (`operations/get-stored-record.ts`); it never records or re-assesses, so it cannot race the panel's catch-up |
 | `jira:projectSettingsPage` (UI Kit) | Per-project settings (FR-28), project admins only (T-1103) |
-| Bitbucket merge check module (name to confirm) | Issue-key and stale-approval warnings on PRs (FR-45) |
+| `webtrigger` `merge-qa-check` (dynamic) → `mergeQaWebhook` | Read-only QA verdicts for the optional companion Bitbucket app (FR-45, T-1304). The merge checks themselves (`bitbucket:mergeCheck` × 2) live in the separate Forge app in `companion/bitbucket/`; see "Merge check (FR-45)" under Integrations |
 | `jira:projectPage` (UI Kit) | Three tabs. Releases: readiness, the stale table, per-issue history and gate overrides (T-1101, T-1102, T-1104, T-1105). Code connection: repository health, setup steps and link suggestions (T-1301, T-1302). Exports: CSV audit export, release sign-off pack and release notes draft (T-1106, T-1204, T-1205) |
 | `jira:workflowValidator` (Preview) | Opt-in release gate, backed by the `releaseGate` function (T-1104); no configuration screen (UI Kit is not supported there), the settings page holds the on/off switch and status |
 | `rovo:agent` | The ChangeGuard agent and its prompt |
@@ -437,6 +437,17 @@ Every integration is a thin adapter over the same eight operations, so each surf
 
 - *Bitbucket Cloud*: Forge events for pushes and pull requests give near-real-time code drift detection, and the Bitbucket API supplies file lists.
 - *GitHub and GitLab*: commits, branches and PRs reach Jira through Jira's development integration. A scheduled trigger reads that information for tracked issues. File lists depend on what that data includes; where files are missing, every code event counts as material.
+
+**Merge check (FR-45, T-1304)**
+
+- *Two Forge apps.* The Bitbucket side is a separate Forge app in `companion/bitbucket/` (its own `app.id`, installed on the Bitbucket workspace). It never imports Jira app code and has two `bitbucket:mergeCheck` modules, `changeguard-issue-key` and `changeguard-qa`, both on `on-code-pushed` and `on-merge`, so the issue-key check can be made Required while the QA check stays Not required (a warning).
+- *Issue-key check* (`companion/bitbucket/src/checks.ts`): keys of the `MERGE_CHECK_PROJECTS` projects in the source branch, the title or any PR commit message (read as the app, at most 100 commits). No key → fails with "Add a Jira issue key…"; an incomplete commit read says so.
+- *QA check:* reads the PR head and its diffstat (at most 100 paths; more, or an unreadable list, is sent as unknown), then POSTs `{ issueKeys (1–10), headSha, files? }` to the Jira app's `merge-qa-check` web trigger URL (`MERGE_CHECK_URL`, only `https://<id>.hello.atlassian-dev.net/x1/…` or `…webtrigger.atlassian.app/public/…`, no query, redirects refused). Before any call it warns explicitly when it is not configured, the PR names no issue, names more than 10, or its commit messages could not all be read.
+- *Authentication:* `Authorization: Bearer <MERGE_CHECK_TOKEN>`, an encrypted Forge variable set to the same value on both apps and separate from the repository webhook tokens. The Jira side compares it in constant time (SHA-256 of both, then `timingSafeEqual`, `adapters/code-hosts/signature.ts`); a token in the query string is never accepted. No token means every request is refused. Neither side logs the token.
+- *Jira side* (`features/merge-check/webhook.ts` → `operations/check-merge-qa.ts`): 401 without the token, 405 for anything but POST, 503 when `MERGE_CHECK_PROJECTS` is empty or the lookup fails, 400 for an invalid body (≤ 64 KB, keys `^[A-Z][A-Z0-9_]{0,19}-[1-9]\d{0,14}$`, hex SHA, ≤ 100 paths of ≤ 512 chars), else 200 `{ "verdicts": { "PAY-1": "retest" | "no-retest" | "unknown" } }` with `Cache-Control: no-store`. Nothing else leaves Jira: no summaries, names, dates or approvals. Nothing is written or stored.
+- *Verdict* (per key, as the app, so issue security is enforced here): `unknown` when the project is not allowlisted, the issue does not exist, has moved, has a Jira security level (the `security` field; read as `IssueData.restricted`, and a missing value counts as restricted), has no record or no QA sign-off, or any read fails. These all give the same answer, so the reply cannot reveal that a restricted issue exists. A failure is logged as `merge-qa-check: PAY-1 unavailable (403)` (key and status only). `retest` when any current QA sign-off is already stale, or the head is not in the approved code baseline (nor covered by a "not material" dismissal) and the files are not all minor; `no-retest` otherwise.
+- *Companion reply handling:* only `retest`/`no-retest` per requested key are used; anything else, a non-200 reply or a network error becomes "Could not verify QA approval…" (a warning, never a pass).
+- Setup and the live merge test: `companion/bitbucket/SETUP.md`.
 
 **Marketplace (bonus: Best Marketplace published app)**
 

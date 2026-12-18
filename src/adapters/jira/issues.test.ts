@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { HISTORY_MAX_PAGES, readChangelog, toHistories, type RawChangelogPage } from './issues';
+import {
+  HISTORY_MAX_PAGES,
+  readChangelog,
+  toHistories,
+  toIssueData,
+  type RawChangelogPage,
+} from './issues';
 
 describe('toHistories', () => {
   it('turns a Jira changelog page into history entries with ISO times', () => {
@@ -87,5 +93,16 @@ describe('readChangelog (L1: page back to the high-water mark)', () => {
     const r = await readChangelog(s.fetchPage);
     expect(s.calls).toEqual([0, 200]);
     expect(ids(r)[0]).toBe(201);
+  });
+});
+
+describe('toIssueData security level', () => {
+  const raw = (fields: Record<string, unknown>) => ({ id: '1', key: 'PAY-1', fields });
+  it('marks an issue with a security level as restricted', () => {
+    expect(toIssueData(raw({ security: { id: '10000', name: 'Staff' } })).restricted).toBe(true);
+  });
+  it('marks an issue without a security level as not restricted', () => {
+    expect(toIssueData(raw({})).restricted).toBe(false);
+    expect(toIssueData(raw({ security: null })).restricted).toBe(false);
   });
 });

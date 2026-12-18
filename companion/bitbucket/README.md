@@ -6,13 +6,15 @@ The checks are separate so repository admins can make the issue-key check requir
 
 ## Development setup
 
+Step-by-step terminal commands, hidden secret handling and the merge test: [SETUP.md](SETUP.md). Summary:
+
 Requires a shared Bitbucket workspace, a development installation of the Jira ChangeGuard app with the `merge-qa-check` web trigger, and Forge CLI access. Register and deploy the companion as a different Forge app from the Jira app. Run all CLI commands only on your intended development installation.
 
 1. In the Jira app root, configure `MERGE_CHECK_PROJECTS` (comma-separated Jira project keys, e.g. `PAY`) and the separately generated, encrypted `MERGE_CHECK_TOKEN`. Set these variables in the development environment, deploy the Jira app and upgrade the development installation if prompted. Do not reuse the repository webhook token. Generate the `merge-qa-check` web trigger URL for that Jira installation using `forge webtrigger create`.
 2. From `companion/bitbucket/`, install the dependencies using `npm install`, register using `forge register`, and configure the same `MERGE_CHECK_PROJECTS` and encrypted `MERGE_CHECK_TOKEN`. Set the encrypted `MERGE_CHECK_URL` to the URL generated in step 1. Forge encrypted variables must be set in the environment in which the companion is deployed. Deploy with `forge deploy -e development`, then `forge install` and choose your shared Bitbucket workspace.
 3. In Workspace settings → Workflow → Custom merge checks, enable custom merge checks. In your test repository's Workflow → Custom merge checks enable **ChangeGuard issue key** as `Not required` initially and **ChangeGuard QA retest** as `Not required`. If your team subsequently chooses to enforce key presence, change just the issue-key check to `Required`. A QA check returning a negative result is still informational when the check is `Not required`.
 
-Use `forge variables set --encrypt` for secret variables. The Jira endpoint is disabled until both a token and a project allowlist are configured. Select only Jira projects whose QA status may be shared with all users able to view custom merge checks in the chosen Bitbucket workspace. The response contains only `retest`, `no-retest` or `unknown` per requested key; it never contains approval evidence, names, summaries, or source code. Requests are limited to ten issue keys and 100 changed paths, and are never persisted. The companion forwards issue keys, the head SHA and the changed paths to the configured Jira installation. Token authentication uses an HTTP header, never a query string. The optional dynamic Forge trigger affects Runs on Atlassian eligibility. This app requires outbound access to Forge web trigger hosts and Bitbucket pull request and repository read scopes.
+Use `forge variables set --encrypt` for secret variables. The Jira endpoint is disabled until both a token and a project allowlist are configured. Select only Jira projects whose QA status may be shared with all users able to view custom merge checks in the chosen Bitbucket workspace. The response contains only `retest`, `no-retest` or `unknown` per requested key; it never contains approval evidence, names, summaries, or source code. Issues with a Jira security level, missing issues and issues without QA sign-off all answer `unknown`, so the reply cannot reveal that a restricted issue exists. Requests are limited to ten issue keys and 100 changed paths, and are never persisted. The companion forwards issue keys, the head SHA and the changed paths to the configured Jira installation. Token authentication uses an HTTP header, never a query string. The optional dynamic Forge trigger affects Runs on Atlassian eligibility. This app requires outbound access to Forge web trigger hosts and Bitbucket pull request and repository read scopes.
 
 ## Live checks
 
@@ -24,4 +26,9 @@ Perform on a disposable PR and use test Jira issues.
 4. Repeat with a new PR containing only documentation or tests, using the project's configured minor paths and a current QA approval. There should be no additional retest warning.
 5. Use a PR referencing an untracked issue in an allowed project and verify the QA check explicitly reports unavailable QA approval. A project outside the allowlist must never expose a verdict about its QA status.
 
-The operation and parsing tests are included in the Jira app's `npm test` suite (see `test/merge-check.test.ts`). Development registration, installation, and live checks are still needed for FR-45 sign-off.
+## Tests
+
+- Companion: `npm run check` here (TypeScript, then `src/checks.test.ts` and `src/index.test.ts`: key detection, explicit warnings for no issue / too many issues / unreadable commits / unconfigured connection / failed or malformed Jira replies, Bearer header only, token never logged).
+- Jira side: the main app's `npm test` (`test/merge-check.test.ts`, `src/features/merge-check/webhook.test.ts`: constant-time Bearer check, query tokens refused, verdict-only replies, restricted / missing / unapproved issues all `unknown`).
+
+Development registration, installation and the live merge test are still needed for FR-45 sign-off.

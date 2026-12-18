@@ -26,6 +26,8 @@ export interface IssueData {
   fixVersions: Array<{ name: string; released: boolean }>;
   links: IssueLink[];
   subtasks: Array<{ key: string; title?: string }>;
+  /** The issue has a Jira security level (issue-level restriction). Missing in older fakes. */
+  restricted?: boolean;
   /** The currently stored Jira index, if requested. Null means the property is absent. */
   changeguardProperty?: unknown;
 }
@@ -72,6 +74,7 @@ const BASE_FIELDS = [
   'issuetype',
   'issuelinks',
   'subtasks',
+  'security',
 ];
 
 interface RawIssue {
@@ -119,6 +122,7 @@ export function toIssueData(raw: RawIssue, acFieldId?: string): IssueData {
     ...(f.project?.id !== undefined ? { projectId: String(f.project.id) } : {}),
     status: f.status?.name ?? '',
     issueType: f.issuetype?.name ?? '',
+    restricted: f['security'] !== undefined && f['security'] !== null,
     changeguardProperty: raw.properties?.[PROPERTY_KEY] ?? null,
     tracked: {
       summary: f['summary'],

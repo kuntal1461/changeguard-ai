@@ -6,6 +6,7 @@ import {
   validQaUrl,
   type PullRequestFacts,
 } from '../companion/bitbucket/src/checks';
+import { JiraError } from '../src/adapters/jira/client';
 import { checkMergeQa } from '../src/operations/check-merge-qa';
 import { mergeQaWebhook, parseMergeQaRequest } from '../src/features/merge-check/webhook';
 import { DEFAULT_PROJECT_CONFIG } from '../src/shared/config/defaults';
@@ -73,6 +74,7 @@ function dependencies(record: IssueRecord | undefined = makeRecord()) {
         id: '10102',
         key: 'PAY-102',
         projectKey: 'PAY',
+        restricted: false,
         status: 'QA Approved',
         issueType: 'Story',
         tracked: {},
@@ -139,5 +141,41 @@ describe('Jira merge QA verdict endpoint', () => {
     const deps = dependencies();
     deps.jira.getIssue.mockRejectedValueOnce(new Error('unavailable'));
     expect(await checkMergeQa(deps, request, accepted)).toEqual({ 'PAY-102': 'unknown' });
+  });
+  it('gives a restricted issue the same answer as a missing one, without reading records', async () => {
+    const deps = dependencies();
+    deps.jira.getIssue.mockResolvedValueOnce({
+      ...(await deps.jira.getIssue()),
+      restricted: true,
+    } as never);
+    expect(await checkMergeQa(deps, request, accepted)).toEqual({ 'PAY-102': 'unknown' });
+    expect(deps.records.load).toHaveBeenCalledTimes(0);
+  });
+  it('answers "not found", "no QA sign-off" and "restricted" identically', async () => {
+    const missing = dependencies();
+    missing.jira.getIssue.mockRejectedValueOnce(
+      new JiraError(404, '/issue', 'Issue does not exist'),
+    );
+    const noQa = dependencies(makeRecord([]));
+    const untracked = dependencies();
+    untracked.records.load.mockResolvedValueOnce(undefined as never);
+    const answers = await Promise.all(
+      [missing, noQa, untracked].map((deps) => checkMergeQa(deps, request, accepted)),
+    );
+    expect(new Set(answers.map((a) => JSON.stringify(a)))).toEqual(
+      new Set([JSON.stringify({ 'PAY-102': 'unknown' })]),
+    );
+  });
+  it('logs the issue key and error status only, never the error body', async () => {
+    const deps = { ...dependencies(), log: vi.fn() };
+    deps.jira.getIssue.mockRejectedValueOnce(
+      new JiraError(403, '/rest/api/3/issue/PAY-102', 'secret body text'),
+    );
+    await checkMergeQa(deps, request, accepted);
+    expect(deps.log).toHaveBeenCalledWith('merge-qa-check: PAY-102 unavailable (403)');
+    deps.records.load.mockRejectedValueOnce(new Error('kvs secret detail'));
+    await checkMergeQa(deps, request, accepted);
+    expect(deps.log).toHaveBeenLastCalledWith('merge-qa-check: PAY-102 unavailable (error)');
+    for (const [line] of deps.log.mock.calls) expect(line).not.toMatch(/secret/);
   });
 });

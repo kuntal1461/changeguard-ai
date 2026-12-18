@@ -1,3 +1,4 @@
+import { JiraError } from '../adapters/jira/client';
 import type { JiraIssuesPort } from '../adapters/jira/issues';
 import type { ConfigStore } from '../adapters/storage/config';
 import type { RecordStore } from '../adapters/storage/records';
@@ -17,9 +18,16 @@ interface MergeQaDeps {
   jira: Pick<JiraIssuesPort, 'getIssue'>;
   records: Pick<RecordStore, 'load'>;
   config: Pick<ConfigStore, 'getProject'>;
+  /** Failure log: issue key and status only, never Jira or storage text. */
+  log?: (message: string) => void;
 }
 
-/** Read-only pre-merge check. Only projects explicitly authorized for Bitbucket are queried. */
+/**
+ * Read-only pre-merge check. Only projects explicitly authorized for Bitbucket are queried.
+ * The read runs as the app, so issue security is enforced here: an issue with a security level,
+ * one that does not exist, one without a record and one without QA sign-off all answer
+ * 'unknown', so the reply cannot tell them apart.
+ */
 export async function checkMergeQa(
   deps: MergeQaDeps,
   input: MergeQaRequest,
@@ -31,7 +39,8 @@ export async function checkMergeQa(
     try {
       const issue = await deps.jira.getIssue(key);
       // Reject moved issues instead of exposing status from another project.
-      if (issue.key !== key || issue.projectKey !== project) return 'unknown';
+      if (issue.key !== key || issue.projectKey !== project || issue.restricted !== false)
+        return 'unknown';
       const record = await deps.records.load(project, issue.id);
       if (!record || !record.versions.length) return 'unknown';
       const qa = record.evidence.filter((e) => e.kind === 'qa' && e.state !== 'superseded');
@@ -55,7 +64,9 @@ export async function checkMergeQa(
       })
         ? 'no-retest'
         : 'retest';
-    } catch {
+    } catch (error) {
+      const status = error instanceof JiraError ? String(error.status) : 'error';
+      deps.log?.(`merge-qa-check: ${key} unavailable (${status})`);
       return 'unknown';
     }
   };
