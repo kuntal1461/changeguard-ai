@@ -83,7 +83,11 @@ export async function scanEchoes(deps: EchoScanDeps, job: EchoJob): Promise<Echo
   };
   const searchPages = async (value: EchoValue) => {
     if (!deps.confluence.enabled) return;
-    for (const hit of await deps.confluence.search(echoCql(value.forms), HITS_PER_SEARCH)) {
+    const hits = await deps.confluence.search(echoCql(value.forms), HITS_PER_SEARCH);
+    deps.log?.(
+      `ChangeGuard ${issue.key}: page echo search (${value.kind}, ${value.forms.length} forms) matched ${hits.length} pages`,
+    );
+    for (const hit of hits) {
       const line = matchedLine(hit.text, value);
       if (line)
         found.push({
