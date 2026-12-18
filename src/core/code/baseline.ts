@@ -14,9 +14,17 @@ const HEAD_EVENTS: ReadonlySet<CodeEvent['type']> = new Set(['pr-opened', 'pr-up
  * opened/updated event by that time; a PR whose head events all came later (opened or moved
  * after) is left out, so those later commits count as new. A PR with no head events at all
  * keeps its current head (nothing says it moved).
+ *
+ * Event times are commit/PR times, not when the code reached ChangeGuard. With `lateWindowMs`,
+ * when code was synced after `asOf` (a push arrived after the sign-off), events timed within
+ * that window before `asOf` may have arrived after it: they count as after the sign-off (errs
+ * towards stale).
  */
-export function captureBaseline(code: CodeState, asOf?: IsoTime): CodeBaseline {
-  const cutoff = asOf !== undefined ? Date.parse(asOf) : Number.NaN;
+export function captureBaseline(code: CodeState, asOf?: IsoTime, lateWindowMs = 0): CodeBaseline {
+  const signedAt = asOf !== undefined ? Date.parse(asOf) : Number.NaN;
+  const syncedAt = code.lastSyncedAt !== undefined ? Date.parse(code.lastSyncedAt) : Number.NaN;
+  const syncedAfter = !Number.isNaN(signedAt) && !Number.isNaN(syncedAt) && syncedAt > signedAt;
+  const cutoff = syncedAfter ? signedAt - Math.max(0, lateWindowMs) : signedAt;
   const known = (e: CodeEvent) => Number.isNaN(cutoff) || Date.parse(e.at) <= cutoff;
   const events = code.events.filter(known);
 

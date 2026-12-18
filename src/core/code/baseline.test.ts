@@ -122,3 +122,31 @@ describe('captureBaseline as of a time (L5: late sign-offs)', () => {
     expect(captureBaseline(late).prs.map((p) => p.headSha)).toEqual(['a1b2c3', 'p3', 'q1', 'r2']);
   });
 });
+
+describe('captureBaseline as of a time, when code arrived after it (late pushes)', () => {
+  const pushedLate: CodeState = {
+    source: 'github',
+    prs: [],
+    events: [
+      ev('old', '2026-12-10T10:00:00Z', 'PAY-1-x'),
+      // authored an hour before the sign-off, but the push may have arrived after it
+      ev('recent', '2026-12-14T09:00:00Z', 'PAY-1-x'),
+    ],
+    lastSyncedAt: '2026-12-14T10:05:00Z',
+  };
+  const signOff = '2026-12-14T10:00:00Z';
+  const day = 24 * 60 * 60 * 1000;
+
+  it('counts commits authored shortly before the sign-off as after it when code synced later', () => {
+    expect(captureBaseline(pushedLate, signOff, day).shas).toEqual(['old']);
+  });
+
+  it('keeps them when the last sync was before the sign-off', () => {
+    const synced = { ...pushedLate, lastSyncedAt: '2026-12-14T09:30:00Z' };
+    expect(captureBaseline(synced, signOff, day).shas).toEqual(['recent']);
+  });
+
+  it('without a window, uses commit times only (as before)', () => {
+    expect(captureBaseline(pushedLate, signOff).shas).toEqual(['recent']);
+  });
+});

@@ -45,6 +45,7 @@ import { ECHO_SEARCH_CONFLUENCE } from '../shared/config/defaults';
 import type { CodeConnectionDeps } from './get-code-connection';
 import type { LinkDecisionDeps } from './decide-link';
 import type { DemoDeps } from './use-demo-data';
+import type { DemoGuardDeps } from './demo-guard';
 
 /**
  * As the app (triggers, webhook), the severity policy may add one High/Critical comment
@@ -217,6 +218,15 @@ export function linkDecisionDeps(): LinkDecisionDeps {
  * user (an admin). Echo search is queued like on the background paths, so the demo's removed
  * limit is looked for in other issues; the echo worker itself runs as the app.
  */
+/** Issue trigger's demo check: storage, and labels read as the app only when needed. */
+export function demoGuardDeps(): DemoGuardDeps {
+  return {
+    jira: createJiraIssues(jiraAs('app')),
+    demoState: createDemoStateStore(forgeKvs),
+    now: () => new Date().toISOString(),
+  };
+}
+
 export function demoDeps(): DemoDeps {
   const jira = jiraAs('user');
   return {

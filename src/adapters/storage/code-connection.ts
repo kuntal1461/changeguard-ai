@@ -35,6 +35,8 @@ export interface StoredUnlinked extends UnlinkedChange {
 export interface ConfirmedLink {
   repo: string;
   sha: string;
+  /** Set when the confirmed change was a PR (a PR head and a commit can share the id). */
+  prId?: number;
   issueKey: string;
   by: string;
   at: string;
@@ -51,7 +53,8 @@ export interface CodeConnectionStore {
   updateRepo(repo: string, fn: (prev: RepoActivity | undefined) => RepoActivity): Promise<void>;
   unlinked(): Promise<StoredUnlinked[]>;
   addUnlinked(items: readonly StoredUnlinked[]): Promise<void>;
-  removeUnlinked(repo: string, sha: string): Promise<void>;
+  /** Removes the commit (no `prId`) or the PR `prId` with this id; never the other one. */
+  removeUnlinked(repo: string, sha: string, prId?: number): Promise<void>;
   decisions(projectKey: string): Promise<LinkDecisions>;
   saveDecisions(projectKey: string, d: LinkDecisions): Promise<void>;
   areas(projectKey: string): Promise<CodeAreaMap>;
@@ -107,9 +110,9 @@ export function createCodeConnectionStore(kv: KeyValueStore): CodeConnectionStor
       }
       await kv.set(UNLINKED, list.slice(-MAX_UNLINKED));
     },
-    async removeUnlinked(repo, sha) {
+    async removeUnlinked(repo, sha, prId) {
       const list = await loadUnlinked();
-      const next = list.filter((x) => !same(x, { repo, sha }));
+      const next = list.filter((x) => !(same(x, { repo, sha }) && x.pr?.id === prId));
       if (next.length !== list.length) await kv.set(UNLINKED, next);
     },
     async decisions(projectKey) {

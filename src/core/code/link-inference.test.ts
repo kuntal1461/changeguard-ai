@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   confidenceFor,
+  decisionKey,
   scoreLink,
   suggestLinks,
   type LinkCandidate,
@@ -134,6 +135,16 @@ describe('suggestLinks', () => {
   it('never suggests a pair someone rejected', () => {
     const out = suggestLinks(changes, [PAY_118], 'PAY', new Set([`${'a'.repeat(40)}|PAY-118`]));
     expect(out).toEqual([]);
+  });
+
+  it('rejecting a PR does not hide a commit with the same id, and the other way round', () => {
+    const asPr = { ...changes[0]!, prId: 60 };
+    const prRejected = new Set([decisionKey('a'.repeat(40), 'PAY-118', 60)]);
+    expect(prRejected.has(`${'a'.repeat(40)}|PAY-118`)).toBe(false);
+    expect(suggestLinks([asPr], [PAY_118], 'PAY', prRejected)).toEqual([]);
+    expect(suggestLinks([changes[0]!], [PAY_118], 'PAY', prRejected)).toHaveLength(1);
+    const commitRejected = new Set([decisionKey('a'.repeat(40), 'PAY-118')]);
+    expect(suggestLinks([asPr], [PAY_118], 'PAY', commitRejected)).toHaveLength(1);
   });
 
   it('keeps at most three suggestions per change', () => {

@@ -7,7 +7,14 @@
 import { captureBaseline } from '../core/code/baseline';
 import { addEvidence } from '../core/evidence/lifecycle';
 import { roleLabel } from '../core/summary/property-summary';
-import type { AccountId, AuditEntry, CodeBaseline, Evidence, IssueRecord } from '../core/types';
+import type {
+  AccountId,
+  AuditEntry,
+  CodeBaseline,
+  Evidence,
+  IssueRecord,
+  IsoTime,
+} from '../core/types';
 import type { TrackingDeps } from './deps';
 import { currentRecord } from './open-issue';
 import { refreshIssue } from './refresh-issue';
@@ -106,4 +113,66 @@ export async function signOffVersion(
   const saved = await refreshIssue(deps, record, issue, project, audit);
   deps.log?.(`ChangeGuard ${issue.key}: ${role} signed off v${latest.v} from the panel`);
   return { record: saved, outcome: 'recorded' };
+}
+
+export type RestoreOutcome = 'present' | 'restored' | 'missing-version' | 'newer-exists';
+
+/**
+ * Put back a sign-off that was given on `version` at `at` but is missing from the stored record
+ * (a concurrent save overwrote it; used by the demo's last step). Idempotent: nothing happens
+ * when that person's sign-off in that role on that version is there (in any state), or when a
+ * later sign-off in the same role exists. The code it covered is the code as of `at`.
+ */
+export async function restoreSignOff(
+  deps: TrackingDeps,
+  input: SignOffInput & { version: number; at: IsoTime },
+): Promise<RestoreOutcome> {
+  if (!isSignOffRole(input.role)) throw new Error(`Unknown sign-off role: ${String(input.role)}`);
+  const global = await ensureSetup(deps);
+  const issue = await deps.jira.getIssue(input.issueId, global.acFieldId);
+  const record = await deps.records.load(issue.projectKey, issue.id);
+  if (!record?.versions.some((v) => v.v === input.version)) return 'missing-version';
+  const mine = (e: Evidence) => e.kind === input.role && e.by === input.accountId;
+  if (record.evidence.some((e) => mine(e) && e.version === input.version)) return 'present';
+  if (
+    record.evidence.some(
+      (e) =>
+        e.kind === input.role &&
+        e.state !== 'superseded' &&
+        Date.parse(e.at) > Date.parse(input.at),
+    )
+  )
+    return 'newer-exists';
+
+  const now = deps.now();
+  const evidence: Evidence = {
+    id: deps.newId(),
+    kind: input.role,
+    by: input.accountId,
+    at: input.at,
+    version: input.version,
+    codeBaseline: captureBaseline(record.code, input.at),
+    source: BUTTON_SOURCE,
+    state: 'valid',
+  };
+  const audit: AuditEntry[] = [
+    {
+      at: now,
+      type: 'evidence',
+      by: input.accountId,
+      detail: `${roleLabel(input.role)} sign-off on v${input.version} put back (it was lost by a save made at the same time)`,
+    },
+  ];
+  const project = await deps.config.getProject(issue.projectKey);
+  await refreshIssue(
+    deps,
+    { ...record, evidence: addEvidence(record.evidence, evidence, now) },
+    issue,
+    project,
+    audit,
+  );
+  deps.log?.(
+    `ChangeGuard ${issue.key}: ${roleLabel(input.role)} sign-off on v${input.version} put back`,
+  );
+  return 'restored';
 }

@@ -26,6 +26,7 @@ import {
   AC_MATCH_SIMILARITY,
   CLASSIFY_CONFIG,
   COALESCE_WINDOW_MINUTES,
+  LATE_PUSH_WINDOW_MS,
 } from '../shared/config/defaults';
 import type { TrackingDeps } from './deps';
 import { propagateEpicChange } from './propagate-epic-change';
@@ -184,8 +185,9 @@ export async function recordRequirementChange(
         by,
         at: step.at,
         version: version.v,
-        // L5: the code as it was at the sign-off, not when this (maybe late) run happened.
-        codeBaseline: captureBaseline(record.code, step.at),
+        // L5: the code as it was at the sign-off, not when this (maybe late) run happened. A
+        // commit pushed after the sign-off may carry an earlier commit time: see the window.
+        codeBaseline: captureBaseline(record.code, step.at, LATE_PUSH_WINDOW_MS),
         source: `status:${step.to}`,
         state: 'valid',
       };

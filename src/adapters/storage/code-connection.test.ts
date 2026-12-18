@@ -67,6 +67,23 @@ describe('code connection store', () => {
     expect(await s.unlinked()).toHaveLength(MAX_UNLINKED);
   });
 
+  it('removes a PR or a commit with the same id separately', async () => {
+    const s = createCodeConnectionStore(new MemoryStore());
+    const sha = 'c'.repeat(40);
+    const commit = item(sha);
+    const pr = {
+      ...item(sha),
+      prId: 7,
+      pr: { id: 7, title: 't', state: 'OPEN' as const, action: 'opened' as const },
+    };
+    await s.addUnlinked([commit, pr]);
+    await s.removeUnlinked('w/r', sha, 7);
+    expect((await s.unlinked()).map((u) => u.pr?.id)).toEqual([undefined]);
+    await s.addUnlinked([pr]);
+    await s.removeUnlinked('w/r', sha);
+    expect((await s.unlinked()).map((u) => u.pr?.id)).toEqual([7]);
+  });
+
   it('keeps decisions and the code area map per project', async () => {
     const s = createCodeConnectionStore(new MemoryStore());
     expect(await s.decisions('PAY')).toEqual({ rejected: [], confirmed: [] });

@@ -136,6 +136,17 @@ export class FakeJiraDemo implements JiraDemoPort {
     return structuredClone(this.links);
   }
 
+  async findIssue(
+    projectKey: string,
+    label: string,
+    summary: string,
+  ): Promise<{ id: string; key: string } | undefined> {
+    const hit = this.created.find(
+      (c) => c.projectKey === projectKey && c.labels.includes(label) && c.summary === summary,
+    );
+    return hit ? { id: this.jira.issues.get(hit.key)!.id, key: hit.key } : undefined;
+  }
+
   async createIssue(issue: NewDemoIssue): Promise<{ id: string; key: string }> {
     this.writes++;
     const n = ++this.next;

@@ -3,6 +3,10 @@
  * push or PR: record the issue if it is new, add the commits as code events (known commits and
  * merge/squash copies of known PRs are skipped), update the PR, record PR sign-offs on open and
  * merge, then re-assess. Runs as the app.
+ *
+ * Simulated pushes (delivery id starting with DEMO_DELIVERY_PREFIX, T-1602) go through the same
+ * path for the issue records, but never count as repository activity (health, unlinked commits,
+ * code areas) and never post the automatic severity comment.
  */
 import type { CommitFilesPort } from '../adapters/code-hosts/commit-files';
 import type { Delivery, ParsedCommit, PushChange } from '../adapters/code-hosts/webhook-payloads';
@@ -26,6 +30,11 @@ import { recordRequirementChange } from './record-requirement-change';
 import { refreshIssue } from './refresh-issue';
 import { componentsOf, noteActivity, type DeliveryActivity } from './code-connection';
 import { ensureSetup, readTrackedIssue } from './setup';
+import { DEMO_DELIVERY_PREFIX } from '../shared/config/demo-content';
+
+/** A simulated push from the demo, not a real code host delivery. */
+export const isDemoDelivery = (d: { deliveryId?: string }): boolean =>
+  Boolean(d.deliveryId?.startsWith(DEMO_DELIVERY_PREFIX));
 
 export interface CodeDeps extends TrackingDeps {
   deliveries: DeliveryLog;
@@ -292,12 +301,21 @@ function activityOf(
   };
 }
 
+function withoutAutoNotify(deps: CodeDeps): TrackingDeps {
+  const rest: TrackingDeps = { ...deps };
+  delete rest.autoNotify;
+  return rest;
+}
+
 export async function recordCodeDelivery(deps: CodeDeps, delivery: Delivery): Promise<CodeOutcome> {
   if (delivery.kind === 'ping' || delivery.kind === 'ignored')
     return { status: 'ignored', issues: [] };
   if (delivery.deliveryId && (await deps.deliveries.seen(delivery.deliveryId)))
     return { status: 'duplicate', issues: [] };
 
+  const demo = isDemoDelivery(delivery);
+  // A simulated push never posts the automatic comment.
+  const assessDeps: TrackingDeps = demo ? withoutAutoNotify(deps) : deps;
   const global = await ensureSetup(deps);
   const projects = global.projectKeys ?? [];
   const pushByKey: ReturnType<typeof keysForPush> =
@@ -324,13 +342,13 @@ export async function recordCodeDelivery(deps: CodeDeps, delivery: Delivery): Pr
     const now = deps.now();
     let record =
       (await deps.records.load(issue.projectKey, issue.id)) ??
-      (await recordRequirementChange(deps, { issueId: issue.id })).record;
+      (await recordRequirementChange(assessDeps, { issueId: issue.id })).record;
     const applied =
       delivery.kind === 'push'
         ? applyPush(record, pushByKey.get(key)!, project, now)
         : applyPr(record, delivery, project, now, deps.newId);
     record = applied.record;
-    await refreshIssue(deps, record, issue, project, applied.audit);
+    await refreshIssue(assessDeps, record, issue, project, applied.audit);
     done.push(issue.key);
     if (delivery.kind === 'push') {
       const files = (pushByKey.get(key) ?? []).flatMap((e) =>
@@ -343,7 +361,7 @@ export async function recordCodeDelivery(deps: CodeDeps, delivery: Delivery): Pr
       });
     }
   }
-  if (deps.codeConnection) await noteActivity(deps.codeConnection, activity, deps.log);
+  if (deps.codeConnection && !demo) await noteActivity(deps.codeConnection, activity, deps.log);
   if (delivery.deliveryId) await deps.deliveries.remember(delivery.deliveryId);
   deps.log?.(
     `ChangeGuard webhook (${delivery.host} ${delivery.kind}): ${done.join(', ') || 'no linked issues'}`,

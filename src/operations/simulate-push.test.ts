@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FakeJira, FakeJiraDemo } from '../adapters/jira/fake';
+import { FakeJira, FakeJiraComments, FakeJiraDemo } from '../adapters/jira/fake';
 import { FakeProjectPermissions } from '../adapters/jira/permissions';
 import { createCodeConnectionStore } from '../adapters/storage/code-connection';
 import { createConfigStore } from '../adapters/storage/config';
 import { createDeliveryLog } from '../adapters/storage/deliveries';
 import { createDemoStateStore } from '../adapters/storage/demo-state';
 import { MemoryStore } from '../adapters/storage/memory';
+import { createNotificationLog } from '../adapters/storage/notifications';
 import { createRecordStore } from '../adapters/storage/records';
 import { recordCodeDelivery } from './record-code-event';
 import { demoPush, driftMessage, simulatePush } from './simulate-push';
@@ -104,9 +105,38 @@ describe('simulatePush (T-1602)', () => {
     const record = await roundingRecord();
     expect(record.code.events).toHaveLength(4);
     expect((await deps.demoState.load('KAN'))!.pushes).toBe(2);
-    expect((await deps.codeConnection!.repos()).map((r) => r.repo)).toEqual([
-      'demo/payment-service',
-    ]);
+    // Simulated pushes are not a real repository: repository health and code areas ignore them.
+    expect(await deps.codeConnection!.repos()).toEqual([]);
+    expect(await deps.codeConnection!.areas('KAN')).toEqual({});
+  });
+
+  it('never posts the automatic High risk comment, even when the project switched it on', async () => {
+    const comments = new FakeJiraComments();
+    deps = { ...deps, autoNotify: { comments, notifications: createNotificationLog(kv) } };
+    await useDemoData(deps, { projectKey: 'KAN', accountId: 'a', confirmed: true });
+    const project = await deps.config.getProject('KAN');
+    await deps.config.setProject('KAN', {
+      ...project,
+      highRiskPaths: ['src/payment/**'],
+      autoCommentHighRisk: true,
+    } as typeof project);
+    await simulatePush(deps, { projectKey: 'KAN' });
+    const record = await roundingRecord();
+    expect(['High', 'Critical']).toContain(record.assessment?.band);
+    expect(comments.comments).toHaveLength(0);
+
+    // the same drift from a real webhook delivery does comment
+    const state = (await deps.demoState.load('KAN'))!;
+    const real = demoPush(
+      'KAN',
+      state.issues.rounding!.key,
+      9,
+      [{ message: 'fix', files: ['src/payment/Rounding.java'] }],
+      't',
+    );
+    if (real.kind !== 'push') throw new Error('expected a push');
+    await recordCodeDelivery(deps, { ...real, deliveryId: 'github-1' });
+    expect(comments.comments).toHaveLength(1);
   });
 
   it('a replayed simulated delivery adds nothing (same path as the webhook)', async () => {

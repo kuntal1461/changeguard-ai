@@ -9,6 +9,9 @@
 /** Label put on every issue the in-app demo creates, so it is easy to find and delete. */
 export const DEMO_ISSUE_LABEL = 'changeguard-demo';
 
+/** Delivery ids of simulated pushes start with this ("Simulate a push" and the demo data). */
+export const DEMO_DELIVERY_PREFIX = 'changeguard-demo:';
+
 /** Repository name of simulated pushes: never a real repository, so never confused with one. */
 export const DEMO_REPO = 'demo/payment-service';
 

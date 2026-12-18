@@ -24,6 +24,14 @@ export interface DemoChoices {
   testsRecognised: boolean;
 }
 
+/** A sign-off the demo gave, so its last step can put it back if a concurrent save lost it. */
+export interface DemoSignOff {
+  role: DemoIssueRole;
+  kind: 'qa' | 'dev-start';
+  version: number;
+  at: IsoTime;
+}
+
 export interface DemoState {
   by: AccountId;
   startedAt: IsoTime;
@@ -38,6 +46,10 @@ export interface DemoState {
   completedAt?: IsoTime;
   /** Simulated pushes made so far. */
   pushes: number;
+  /** Sign-offs the demo gave (checked again by its last step). */
+  signOffs?: DemoSignOff[];
+  /** The limit story version that got the change reason. */
+  reasonVersion?: number;
 }
 
 export interface DemoStateStore {
