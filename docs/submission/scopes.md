@@ -4,7 +4,7 @@ Checked against `manifest.yml` on Dec 18, 2026 (app 4.x, development environment
 
 ## Scopes
 
-The manifest asks for five scopes (three Jira and storage, two Confluence read scopes added with the design doc merge on Dec 18). Nothing else.
+The manifest asks for eleven scopes: three for Jira and storage, two Confluence read scopes (design docs and echo search) and six read-only Teamwork Graph scopes, used as the viewing user only. An org admin grants the Teamwork Graph ones; without them those features hide themselves. Nothing else.
 
 | Scope | Why ChangeGuard needs it | Calls that use it | Could it be smaller? |
 | --- | --- | --- | --- |
@@ -13,6 +13,12 @@ The manifest asks for five scopes (three Jira and storage, two Confluence read s
 | `storage:app` | Forge key-value storage: one capped record per issue, project settings, code connection health, link suggestion decisions, the code-area map, demo progress (`demo:{projectKey}`). | `@forge/kvs` | No. This is the app's only database. |
 | `read:page:confluence` | Read the title and version number of Confluence pages linked to an issue as design docs, so a page edit after sign-off is noticed. | `GET /wiki/api/v2/pages/{id}` | No. The version number is the only way to see that a linked page changed. |
 | `search:confluence` | CQL search: Confluence pages that still mention a value the story removed (echo search), and design doc suggestions for an issue. | `GET /wiki/rest/api/search` | No. CQL search needs this scope. |
+| `read:graph:issue:jira` | Teamwork Graph: start a query from the Jira issue (read-only, as the viewing user). | Teamwork Graph curated queries | No: every work-item query starts here. |
+| `read:graph:commit:external` | Find commits linked to the issue that a webhook missed (cross-check). | Teamwork Graph | Could drop it; the cross-check would then hide itself. |
+| `read:graph:pull-request:external` | Read pull requests linked to the issue. | Teamwork Graph | Could drop it; only pull request status would go. |
+| `read:graph:deployment:external` | Deployments after a sign-off, for rule R17 (deployed code differs from what was approved). | Teamwork Graph | Could drop it; R17 would hide itself. |
+| `read:graph:project:jira` | Teams linked to the issue's projects ("notify the Checkout team"). | Teamwork Graph | Could drop it with the next scope; the team line would hide. |
+| `read:graph:team:atlassian` | Team names for that line. | Teamwork Graph | As above. |
 
 **Not requested, on purpose:**
 
