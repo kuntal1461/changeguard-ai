@@ -433,9 +433,8 @@ export interface SignOffControl {
   defaultRole: SignOffRole;
 }
 
-/** Shown while not yet approved, and to re-approve after a sign-off went stale. */
-export function signOffControl(headline: Headline, record: IssueRecord): SignOffControl | null {
-  if (headline.state === 'current') return null;
+/** Allow every role to sign off the current state, including after another role has approved. */
+export function signOffControl(headline: Headline, record: IssueRecord): SignOffControl {
   const roles = SIGN_OFF_ROLES.map((value) => ({ value, label: roleLabel(value) }));
   const staleKind = record.evidence.find(
     (e) =>
@@ -651,7 +650,7 @@ export interface PanelView {
   headline: Headline;
   timeline: TimelineModel;
   tabs: PanelTabs;
-  signOff: SignOffControl | null;
+  signOff: SignOffControl;
   nudge: Nudge | null;
   actions: PanelActions | null;
   ruleFeedback: RuleFeedbackView;

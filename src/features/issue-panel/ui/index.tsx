@@ -822,7 +822,7 @@ const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }
       {view.nudge ? <NudgeView nudge={view.nudge} busy={busy} run={run} /> : null}
       <Timeline model={view.timeline} summary={false} />
       <Headline h={view.headline} mark={view.mark} />
-      {view.signOff ? <SignOff control={view.signOff} busy={busy} run={run} /> : null}
+      <SignOff control={view.signOff} busy={busy} run={run} />
       {view.actions ? <NextSteps actions={view.actions} busy={busy} run={run} /> : null}
       {view.draftTests ? <DraftTests draft={view.draftTests} /> : null}
       {view.hidden ? <Text>{copy.headline.hiddenItems(view.hidden)}</Text> : null}

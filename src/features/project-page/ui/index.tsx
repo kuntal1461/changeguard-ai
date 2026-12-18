@@ -343,12 +343,16 @@ const StaleTable = ({ readiness, reload }: { readiness: Readiness; reload: () =>
 
 const Export = ({ readiness }: { readiness: Readiness }) => {
   const versions: Option[] = readiness.cards.map((c) => ({ label: c.name, value: c.name }));
-  const [version, setVersion] = useState<string>(versions[0]?.value ?? '');
+  const [version, setVersion] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CsvResponse | null>(null);
   const t = copy.csv;
 
   const build = async () => {
+    if (!version) {
+      setResult({ ok: false, reason: 'missing-version' });
+      return;
+    }
     setBusy(true);
     setResult(await call<CsvResponse>('exportCsv', { version }, { ok: false }));
     setBusy(false);
@@ -365,17 +369,22 @@ const Export = ({ readiness }: { readiness: Readiness }) => {
             inputId="csv-version"
             options={versions}
             value={versions.find((o) => o.value === version) ?? null}
-            onChange={(o: Option | null) => setVersion(o?.value ?? '')}
+            isClearable
+            isDisabled={busy}
+            onChange={(o: Option | null) => {
+              setVersion(o?.value ?? '');
+              setResult(null);
+            }}
           />
         </Stack>
-        <Button isDisabled={!version || busy} onClick={() => void build()}>
+        <Button isDisabled={busy} onClick={() => void build()}>
           {t.build}
         </Button>
       </Inline>
       {busy ? <Spinner /> : null}
       {result && !result.ok ? (
         <SectionMessage appearance="error">
-          <Text>{t.failed}</Text>
+          <Text>{result.reason === 'missing-version' ? t.pickVersion : t.failed}</Text>
         </SectionMessage>
       ) : null}
       {result && result.ok ? (

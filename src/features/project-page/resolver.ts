@@ -34,7 +34,7 @@ export type ReadinessResponse = { ok: true; readiness: Readiness } | { ok: false
 export type AuditResponse = { ok: true; key: string; lines: AuditLine[] } | { ok: false };
 export type CsvResponse =
   | { ok: true; version: string; text: string; rows: number; truncated: boolean; limit: number }
-  | { ok: false };
+  | { ok: false; reason?: 'missing-version' };
 export type OverrideResponse = OverrideResult | { ok: false; reason: 'unavailable' };
 export type ConnectionResponse = { ok: true; view: CodeConnectionView } | { ok: false };
 export type LinkDecisionResponse = LinkDecisionResult;
@@ -87,7 +87,8 @@ export async function loadAudit(context: unknown, payload: unknown): Promise<Aud
 export async function buildCsv(context: unknown, payload: unknown): Promise<CsvResponse> {
   const projectKey = projectKeyFrom(context);
   const version = str((payload as { version?: unknown } | undefined)?.version);
-  if (!projectKey || !version) return { ok: false };
+  if (!projectKey) return { ok: false };
+  if (!version) return { ok: false, reason: 'missing-version' };
   try {
     const data = await getVersionExport(projectPageDeps(), projectKey, version);
     const { text, rows } = auditCsv(data.hits);

@@ -344,10 +344,18 @@ describe('sign-off button (T-0503)', () => {
     });
   });
 
-  it('hidden while every sign-off is current', () => {
+  it('allows more sign-offs while every recorded sign-off is current', () => {
     const r = pay118Current();
-    expect(signOffControl(headlineFor(r), r)).toBeNull();
-    expect(panelView(r).signOff).toBeNull();
+    const control = signOffControl(headlineFor(r), r);
+    expect(control).toMatchObject({ label: 'Sign off this version', defaultRole: 'qa' });
+    expect(control.roles.map((role) => role.value)).toEqual([
+      'qa',
+      'product',
+      'uat',
+      'dev-start',
+      'design-review',
+    ]);
+    expect(panelView(r).signOff).toEqual(control);
   });
 });
 

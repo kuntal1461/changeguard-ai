@@ -23,7 +23,10 @@ describe('project page resolver', () => {
     const ctx = { accountId: 'a', extension: { project: { key: 'PAY' } } };
     expect(await loadAudit(ctx, { issueId: 'PAY-1; drop' })).toEqual({ ok: false });
     expect(await loadAudit({}, { issueId: '10102' })).toEqual({ ok: false });
-    expect(await buildCsv(ctx, { version: '' })).toEqual({ ok: false });
+    expect(await buildCsv(ctx, { version: '' })).toEqual({ ok: false, reason: 'missing-version' });
+    expect(await buildCsv(ctx, {})).toEqual({ ok: false, reason: 'missing-version' });
+    expect(await buildCsv(ctx, { version: '  ' })).toEqual({ ok: false, reason: 'missing-version' });
+    expect(await buildCsv({}, { version: '2.4' })).toEqual({ ok: false });
     expect(
       await giveOverride({ extension: { project: { key: 'PAY' } } }, { issueId: '1', reason: 'x' }),
     ).toEqual({
