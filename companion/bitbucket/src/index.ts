@@ -4,10 +4,11 @@ import {
   issueKeyResult,
   linkedIssueKeys,
   projectKeys,
+  qaPrecondition,
   qaResult,
   validQaUrl,
+  verdictsFrom,
   type CheckResult,
-  type Verdict,
 } from './checks';
 
 export async function checkIssueKey(event: CheckEvent): Promise<CheckResult> {
@@ -32,11 +33,8 @@ export async function checkQa(event: CheckEvent): Promise<CheckResult> {
       return { success: false, message: 'ChangeGuard QA connection is not configured.' };
     const facts = await readPullRequest(event, true);
     const issueKeys = linkedIssueKeys(facts, projectKeys(process.env.MERGE_CHECK_PROJECTS));
-    if (!issueKeys.length || issueKeys.length > 10 || !facts.messagesComplete)
-      return {
-        success: false,
-        message: 'Could not verify all linked QA approvals for this pull request.',
-      };
+    const blocked = qaPrecondition(issueKeys, facts);
+    if (blocked) return blocked;
     const response = await fetch(url, {
       method: 'POST',
       redirect: 'error',
@@ -44,8 +42,8 @@ export async function checkQa(event: CheckEvent): Promise<CheckResult> {
       body: JSON.stringify({ issueKeys, headSha: facts.headSha, files: facts.files }),
     });
     if (!response.ok) throw new Error('QA check unavailable');
-    const data = (await response.json()) as { verdicts?: Record<string, Verdict> };
-    return qaResult(issueKeys, data.verdicts ?? {});
+    // Only the verdict per requested key is used; any other reply content is ignored.
+    return qaResult(issueKeys, verdictsFrom(await response.json()));
   } catch {
     return {
       success: false,

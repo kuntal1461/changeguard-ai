@@ -50,6 +50,40 @@ export function issueKeyResult(facts: PullRequestFacts, projects: string[]): Che
   };
 }
 
+export const MAX_QA_ISSUES = 10;
+
+/** An explicit warning when the QA verdict cannot be asked for, or `undefined` to ask Jira. */
+export function qaPrecondition(keys: string[], facts: PullRequestFacts): CheckResult | undefined {
+  if (!facts.messagesComplete)
+    return {
+      success: false,
+      message:
+        'Could not read every commit message, so QA approval for all linked issues was not checked.',
+    };
+  if (!keys.length)
+    return {
+      success: false,
+      message:
+        'No linked Jira issue found, so QA approval was not checked. Add an issue key to the title, branch or a commit message.',
+    };
+  if (keys.length > MAX_QA_ISSUES)
+    return {
+      success: false,
+      message: `This pull request links more than ${MAX_QA_ISSUES} Jira issues, so QA approval was not checked.`,
+    };
+  return undefined;
+}
+
+/** Only `retest` / `no-retest` per key are kept from the Jira reply; anything else is unknown. */
+export function verdictsFrom(body: unknown): Record<string, Verdict> {
+  const raw = (body as { verdicts?: unknown } | null)?.verdicts;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, Verdict> = {};
+  for (const [key, value] of Object.entries(raw))
+    if (value === 'retest' || value === 'no-retest') out[key] = value;
+  return out;
+}
+
 export function qaResult(keys: string[], verdicts: Record<string, Verdict>): CheckResult {
   const retest = keys.filter((key) => verdicts[key] === 'retest');
   const unknown = keys.filter((key) => verdicts[key] !== 'retest' && verdicts[key] !== 'no-retest');

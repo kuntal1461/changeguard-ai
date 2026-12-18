@@ -63,14 +63,21 @@ export async function mergeQaWebhook(request: WebTriggerRequest): Promise<WebTri
   if (!allowed.size) return reply(503, { error: 'not configured' });
   const input = parseMergeQaRequest(request.body ?? '');
   if (!input) return reply(400, { error: 'invalid request' });
-  const verdicts = await checkMergeQa(
-    {
-      jira: createJiraIssues(jiraAs('app')),
-      records: createRecordStore(forgeKvs),
-      config: createConfigStore(forgeKvs),
-    },
-    input,
-    allowed,
-  );
-  return reply(200, { verdicts });
+  try {
+    const verdicts = await checkMergeQa(
+      {
+        jira: createJiraIssues(jiraAs('app')),
+        records: createRecordStore(forgeKvs),
+        config: createConfigStore(forgeKvs),
+        log: (message) => console.log(message),
+      },
+      input,
+      allowed,
+    );
+    // Only the verdict per requested key leaves Jira: no issue text, names or approvals.
+    return reply(200, { verdicts });
+  } catch {
+    // The companion shows "could not verify" for any non-200 reply.
+    return reply(503, { error: 'unavailable' });
+  }
 }

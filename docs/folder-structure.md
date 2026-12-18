@@ -168,6 +168,8 @@ Create folders when their milestone starts, not before. Empty folders confuse pe
 | A screen or a component used by one feature | `features/<feature>/ui/` | `Timeline.tsx` |
 | A component used by two or more features | `shared/ui/` | `RiskBadge.tsx` |
 | Any text a user reads | `shared/copy.ts` | "QA sign-off is stale" |
+| The Jira side of the Bitbucket merge check (web trigger) | `features/merge-check/` → `operations/check-merge-qa.ts` | `merge-check/webhook.ts` |
+| Code for the Bitbucket merge checks themselves | `companion/bitbucket/src/` (a separate Forge app; imports nothing from `src/`) | `checks.ts` |
 
 **When unsure:** put it in the feature folder. Move it to `shared/` or `core/` only once a second feature needs it.
 

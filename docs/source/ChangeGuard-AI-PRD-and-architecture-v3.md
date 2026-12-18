@@ -387,6 +387,8 @@ Three more pains sit next to the core problem. Each one makes approvals untrustw
 - **Component-to-code map (FR-44).** From linked PR history, ChangeGuard learns which repositories and paths each Jira component maps to. An issue with no linked code still gets "likely code area: `payment-service/src/payment/`" in its impact set.
 - **Merge check (FR-45, Bitbucket).** A PR without an issue key gets a warning, or is blocked if the team turns that on. A PR that would make an approved issue's QA sign-off stale gets: "PAY-118 is QA-approved; merging this will need a retest." The Forge merge-check module and its options still need to be confirmed.
 
+> **Difference (2026-12-18):** the merge check is a separate companion Forge app (`companion/bitbucket/`, `bitbucket:mergeCheck`) with two checks: issue key (can be Required, so it blocks) and QA retest (Not required, so it warns). The QA check asks the Jira app's `merge-qa-check` web trigger with a shared Bearer token and gets back only `retest`, `no-retest` or `unknown` per issue key. Issues with a security level, missing issues and issues without QA sign-off all answer `unknown`, which shows as "Could not verify QA approval", not as a pass. The warning text is "PAY-118 has QA approval needing a retest before merge." See docs/architecture.md, "Merge check (FR-45, T-1304)".
+
 ### 3. Jira's UI is hard to use
 
 **Problem.** People already find Jira cluttered. History, links, the development panel and comments sit in different places, and answering "is this approval still valid?" takes many clicks. Another dense panel would make this worse, and a tool nobody opens protects nothing.
