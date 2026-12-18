@@ -106,7 +106,7 @@ describe('Teamwork Graph cross-check (T-0408)', () => {
     const r = await currentRecord(deps(), '10118');
     const r17 = r.assessment?.rules.find((x) => x.id === 'R17');
     expect(r17?.reason).toBe(
-      'Deployed code may include 1 commit not covered by QA evidence (7a8b9c0)',
+      'Deployed code may include 1 commit not covered by the QA sign-off (7a8b9c0)',
     );
     // Stored without names; a later refresh as the app (no graph) keeps R17.
     expect(await graphChecks.get('10118')).toEqual({
@@ -127,7 +127,7 @@ describe('Teamwork Graph cross-check (T-0408)', () => {
     ]);
     const r = await currentRecord(deps(), '10118');
     expect(r.assessment?.rules.find((rule) => rule.id === 'R17')?.reason).toBe(
-      'Deployed code includes 1 commit not covered by QA evidence (7a8b9c0)',
+      'Deployed code includes 1 commit not covered by the QA sign-off (7a8b9c0)',
     );
     expect((await graphChecks.get('10118'))?.deployments).toEqual([
       { state: 'SUCCESSFUL', at: '2026-12-15T12:00:00Z', commits: [missed.sha] },

@@ -200,11 +200,13 @@ describe('connectionChanged', () => {
     expect(await store.list(10)).toEqual([]);
   });
 
-  it('starts over when the connection id changes', async () => {
+  it('starts over when the connection id changes, removing the old objects', async () => {
     await publishFinding(deps(), stale);
+    expect(connector.objects.size).toBe(1);
     await connectionChanged(deps(), { action: 'UPDATED', connectionId: 'conn-3' });
     expect(await store.connection()).toBe('conn-3');
     expect(await store.list(10)).toEqual([]);
+    expect(connector.objects.size).toBe(0);
   });
 
   it('ignores a payload without a connection id', async () => {

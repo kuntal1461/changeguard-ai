@@ -350,7 +350,7 @@ describe('every rule fires and stays quiet', () => {
 
   it('R17 lists deployed commits QA did not cover and is quiet otherwise', () => {
     expect(rule('R17').evaluate(base({ deploymentDrift: { shas: ['7a8b9c'] } }))?.reason).toBe(
-      'Deployed code includes 1 commit not covered by QA evidence (7a8b9c)',
+      'Deployed code includes 1 commit not covered by the QA sign-off (7a8b9c)',
     );
     expect(rule('R17').evaluate(base({ deploymentDrift: { shas: [] } }))).toBeNull();
   });

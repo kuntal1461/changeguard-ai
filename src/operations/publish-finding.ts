@@ -143,7 +143,8 @@ export async function reconcileFindings(
   try {
     const connectionId = await deps.store.connection();
     if (!connectionId) return out;
-    for (const issueId of await deps.store.list(MAX_PUBLISHED)) {
+    // More than the cap: concurrent publishes can pass it, and those must be swept too.
+    for (const issueId of await deps.store.list(MAX_PUBLISHED * 2)) {
       out.checked++;
       try {
         const entry = await deps.store.get(issueId);
@@ -167,6 +168,21 @@ export async function reconcileFindings(
   return out;
 }
 
+/** Delete the published objects of an old connection id (best effort; logged on failure). */
+async function removeAll(
+  connector: PublishDeps['connector'],
+  connectionId: string,
+  store: GraphPublishStore,
+  log?: (message: string) => void,
+): Promise<void> {
+  try {
+    const ids = await store.list(MAX_PUBLISHED * 2);
+    if (ids.length) await connector.remove(connectionId, ids.map(findingId));
+  } catch (err) {
+    log?.(`ChangeGuard: old Teamwork Graph objects not removed (${why(err)})`);
+  }
+}
+
 /** Forget every published entry (the graph side is removed by Atlassian or the new connection). */
 async function forgetAll(store: GraphPublishStore): Promise<void> {
   for (let page = 0; page < 50; page++) {
@@ -178,7 +194,7 @@ async function forgetAll(store: GraphPublishStore): Promise<void> {
 
 /** The connector's onConnectionChange: an admin connected, changed or removed ChangeGuard. */
 export async function connectionChanged(
-  deps: Pick<PublishDeps, 'store' | 'log'>,
+  deps: Pick<PublishDeps, 'store' | 'log'> & Partial<Pick<PublishDeps, 'connector'>>,
   change: { action?: string; connectionId?: string },
 ): Promise<void> {
   const current = await deps.store.connection();
@@ -189,7 +205,11 @@ export async function connectionChanged(
     return;
   }
   if ((change.action === 'CREATED' || change.action === 'UPDATED') && change.connectionId) {
-    if (current !== change.connectionId) await forgetAll(deps.store);
+    if (current !== change.connectionId) {
+      // Objects written under the old id are no longer swept: remove them before forgetting.
+      if (current && deps.connector) await removeAll(deps.connector, current, deps.store, deps.log);
+      await forgetAll(deps.store);
+    }
     await deps.store.setConnection(change.connectionId);
     deps.log?.(`ChangeGuard: Teamwork Graph connection ${change.action.toLowerCase()}`);
   }

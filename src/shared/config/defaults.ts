@@ -103,7 +103,7 @@ export const RULES: readonly RuleDefinition[] = [
     summary: 'Merged implementation was built against an older requirement',
   },
   { id: 'R16', points: 10, summary: 'Design document drift' },
-  { id: 'R17', points: 20, summary: 'Deployed code includes commits not covered by QA evidence' },
+  { id: 'R17', points: 20, summary: 'Deployed code includes commits not covered by the QA sign-off' },
 ];
 
 export const SCORE_CAP = 100;

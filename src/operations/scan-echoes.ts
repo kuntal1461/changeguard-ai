@@ -112,7 +112,7 @@ export async function scanEchoes(deps: EchoScanDeps, job: EchoJob): Promise<Echo
         // One failed search (bad query, a product not installed) must not lose the others.
         partial = true;
         deps.log?.(
-          `ChangeGuard ${issue.key}: echo search failed for "${value.value}" (${err instanceof Error ? err.message : String(err)})`,
+          `ChangeGuard ${issue.key}: echo search failed (${value.kind}${err instanceof Error && 'status' in err ? `, status ${String((err as { status?: unknown }).status)}` : ''})`,
         );
       }
     }

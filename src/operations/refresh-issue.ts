@@ -45,8 +45,10 @@ export function echoValuesOf(record: IssueRecord, result: AssessResult): EchoVal
   const latest = record.versions[record.versions.length - 1];
   const from = liveEvidence.length ? Math.min(...liveEvidence.map(coveredVersion)) : Infinity;
   const steps = record.versions.filter((v) => v.v > from);
+  const covered = new Set(liveEvidence.map(coveredVersion));
+  const signed = record.versions.filter((v) => covered.has(v.v));
   return echoValues(
-    echoChanges(result.context.requirementChanges, latest, liveEvidence.length > 0, steps),
+    echoChanges(result.context.requirementChanges, latest, liveEvidence.length > 0, steps, signed),
   );
 }
 

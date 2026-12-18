@@ -94,14 +94,20 @@ export function echoValues(changes: readonly RequirementChange[]): EchoValue[] {
     seen.add(key);
     out.push(v);
   };
-  for (const c of changes) {
-    if (c.diff.class !== 'material') continue;
-    for (const raw of c.diff.removedValues ?? []) {
-      if (digitCount(raw) < MIN_DIGITS) continue;
-      add({ kind: 'number', value: raw, forms: numberForms(raw) }, `n:${numericValue(raw)}`);
+  const numbers = (list: readonly RequirementChange[]) => {
+    for (const c of list) {
+      if (c.diff.class !== 'material') continue;
+      for (const raw of c.diff.removedValues ?? []) {
+        if (digitCount(raw) < MIN_DIGITS) continue;
+        add({ kind: 'number', value: raw, forms: numberForms(raw) }, `n:${numericValue(raw)}`);
+      }
     }
-  }
-  for (const c of changes) {
+  };
+  // Changes with text (the net change since the sign-off) come first, numbers then phrases;
+  // values from in-between steps (no text) only fill what is left of the cap.
+  const withText = changes.filter((c) => c.before || c.after);
+  numbers(withText);
+  for (const c of withText) {
     if (c.diff.class !== 'material') continue;
     const removed = (c.diff.conditions ?? [])
       .filter((x) => x.startsWith('-'))
@@ -109,6 +115,7 @@ export function echoValues(changes: readonly RequirementChange[]): EchoValue[] {
     for (const phrase of conditionPhrases(c.before, c.after, removed))
       add({ kind: 'phrase', value: phrase, forms: [phrase] }, `p:${phrase.toLowerCase()}`);
   }
+  numbers(changes.filter((c) => !c.before && !c.after));
   return out.slice(0, MAX_ECHO_VALUES);
 }
 
@@ -127,15 +134,26 @@ export function echoChanges(
    * dropped it): each step's stored diff adds what it removed, unless the story holds it again.
    */
   steps: readonly Version[] = [],
+  /**
+   * The versions a live sign-off approved. A step value counts only when one of them held it:
+   * a draft amount nobody signed off (₹40,000 typed and changed again) is not searched.
+   */
+  signed: readonly Version[] = [],
 ): RequirementChange[] {
   if (!hasLiveSignOff)
     return (latest?.diffFromPrevious ?? []).map((diff) => ({ diff, before: '', after: '' }));
-  const now = new Set(extractNumbers(versionText(latest)).map((n) => numericValue(n.raw)));
+  const numbersIn = (vs: readonly (Version | undefined)[]) =>
+    new Set(vs.flatMap((v) => extractNumbers(versionText(v)).map((n) => numericValue(n.raw))));
+  const now = numbersIn([latest]);
+  const seen = numbersIn(signed);
   const stepChanges = steps.flatMap((v) =>
     v.diffFromPrevious.map((diff) => ({
       diff: {
         ...diff,
-        removedValues: (diff.removedValues ?? []).filter((raw) => !now.has(numericValue(raw))),
+        removedValues: (diff.removedValues ?? []).filter((raw) => {
+          const n = numericValue(raw);
+          return seen.has(n) && !now.has(n);
+        }),
       },
       before: '',
       after: '',

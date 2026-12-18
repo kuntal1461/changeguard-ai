@@ -72,9 +72,9 @@ describe('echoValues', () => {
 
   it('skips small numbers, non-material changes and duplicates; adds removed phrases', () => {
     const values = echoValues([
-      change({ removedValues: ['30', '2,000'] }),
-      change({ class: 'editorial', removedValues: ['9999'] }),
-      change({ removedValues: ['2000'] }),
+      change({ removedValues: ['30', '2,000'] }, 'Limit 30 or 2,000.', 'Limit 50.'),
+      change({ class: 'editorial', removedValues: ['9999'] }, 'x 9999', 'y'),
+      change({ removedValues: ['2000'] }, 'Up to 2000.', 'Up to 50.'),
       change(
         { conditions: ['-unless'] },
         'Block the payment unless the customer is premium.',
@@ -121,6 +121,20 @@ describe('echoChanges', () => {
   });
 });
 
+describe('echoValues order', () => {
+  it('searches the net change (numbers, then phrases) before in-between step values', () => {
+    const values = echoValues([
+      change({ removedValues: ['5,000'] }),
+      change(
+        { removedValues: ['1,00,000'], conditions: ['-unless'] },
+        'Max ₹1,00,000 unless the customer is premium.',
+        'Max ₹50,000.',
+      ),
+    ]);
+    expect(values.map((v) => v.value)).toEqual(['1,00,000', 'unless the customer is', '5,000']);
+  });
+});
+
 describe('echoChanges with the steps in between', () => {
   const version = (v: number, removed: string[], description: string) => ({
     v,
@@ -142,8 +156,9 @@ describe('echoChanges with the steps in between', () => {
       version(4, ['50,000'], 'Maximum is ₹40,000.'),
       version(5, ['40,000'], 'Maximum is ₹42,000.'),
     ];
-    const values = echoValues(echoChanges([], steps[3], true, steps));
-    expect(values.map((v) => v.value)).toEqual(['1,00,000', '50,000', '40,000']);
+    // QA signed v2 (₹1,00,000); ₹50,000 and ₹40,000 were drafts nobody approved.
+    const values = echoValues(echoChanges([], steps[3], true, steps, [steps[0]!]));
+    expect(values.map((v) => v.value)).toEqual(['1,00,000']);
   });
 
   it('drops a value that came back in the current story', () => {
@@ -151,7 +166,7 @@ describe('echoChanges with the steps in between', () => {
       version(2, ['1,00,000'], 'Max ₹50,000.'),
       version(3, ['50,000'], 'Max ₹1,00,000.'),
     ];
-    const values = echoValues(echoChanges([], steps[1], true, steps));
+    const values = echoValues(echoChanges([], steps[1], true, steps, steps));
     expect(values.map((v) => v.value)).toEqual(['50,000']);
   });
 });

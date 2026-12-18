@@ -12,7 +12,7 @@ export const r17: Rule = {
       ? 'Deployed code may include'
       : 'Deployed code includes';
     return {
-      reason: `${lead} ${plural(shas.length, 'commit')} not covered by QA evidence (${shas.join(', ')})`,
+      reason: `${lead} ${plural(shas.length, 'commit')} not covered by the QA sign-off (${shas.join(', ')})`,
     };
   },
 };
