@@ -615,6 +615,8 @@ export const copy = {
     failed:
       'ChangeGuard could not finish the demo data. Click the button again: it carries on where it stopped.',
     done: 'Demo data is ready.',
+    panelHint:
+      'On each issue, open ChangeGuard once from the Apps button next to the issue title. Jira then shows the panel on that issue. The ChangeGuard box in the issue sidebar shows the short status straight away.',
     open: (key: string) => `Open ${key}`,
     limitLine: (key: string) =>
       `${key}: the limit changed after QA approved it. Open it to see the stale sign-off and what to retest.`,

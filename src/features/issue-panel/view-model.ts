@@ -239,7 +239,7 @@ export function compareVersions(
   };
 }
 
-/** The version a sign-off approved (earliest stale one first), else the one before now. */
+/** The version a sign-off approved (the latest stale one first), else the one before now. */
 function defaultFrom(
   record: IssueRecord,
   withText: readonly Version[],
@@ -251,7 +251,7 @@ function defaultFrom(
     .filter((e) => e.state !== 'valid' && e.staleCause === 'requirement')
     .map(coveredVersion)
     .filter(has);
-  if (staleReq.length) return Math.min(...staleReq);
+  if (staleReq.length) return Math.max(...staleReq);
   const approved = live.map(coveredVersion).filter(has);
   if (approved.length) return Math.max(...approved);
   const earlier = withText.filter((v) => v.v < latest.v);

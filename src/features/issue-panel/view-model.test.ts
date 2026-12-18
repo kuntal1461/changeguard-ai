@@ -162,6 +162,14 @@ describe('tabs (T-0804)', () => {
     });
   });
 
+  it('What changed: with Dev stale on v1 and QA stale on v2, starts at the latest one (v2)', () => {
+    const r = pay102Assessed();
+    const qa = r.evidence.find((e) => e.state === 'stale')!;
+    const dev = { ...qa, id: 'dev-v1', kind: 'dev-start' as const, version: 1 };
+    const t = tabsFor({ ...r, evidence: [dev, ...r.evidence] }).whatChanged;
+    expect([t.from, t.to]).toEqual([2, 3]);
+  });
+
   it('What changed: with no sign-off, compares the previous version → now', () => {
     const t = tabsFor(pay102NotApproved()).whatChanged;
     expect([t.from, t.to]).toEqual([2, 3]);

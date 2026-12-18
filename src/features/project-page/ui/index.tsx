@@ -865,6 +865,11 @@ const Demo = () => {
           {issueLine(st.roundingKey, d.roundingLine)}
         </List>
       ) : null}
+      {st.limitKey ? (
+        <SectionMessage appearance="information">
+          <Text>{d.panelHint}</Text>
+        </SectionMessage>
+      ) : null}
       {st.testsRecognised === false ? (
         <SectionMessage appearance="warning">
           <Text>{d.testsNotRecognised}</Text>
