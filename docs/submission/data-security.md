@@ -23,6 +23,7 @@ Draft answers for the partner portal questionnaire. The portal's exact questions
 | Personal data | Yes, limited | Atlassian account ids (who edited, signed off, dismissed, overrode, confirmed a link, ran the demo); reasons people type; commit authors as the code host sends them (Bitbucket account id, or the raw author string, which can contain a name and email; GitHub username). |
 | Design documents | Yes, metadata | Linked Confluence page ids, titles, version numbers and repository design file metadata. Up to 10 docs × 20 versions per tracked issue. |
 | Teamwork Graph | Yes, metadata | Commit, pull request and deployment metadata used for the graph cross-check, subject to granted access. |
+| Teamwork Graph (written) | Yes, when an org admin connects the connector | One finding per issue with an out-of-date sign-off: issue key and id, roles, "stale" or "may be out of date", kind of change, risk score and band, issue link. Readable only by the account ids Jira lists as able to browse that issue (sent as the object's access list, not stored by the app). Withdrawn when resolved; all of it is deleted by Atlassian when the admin disconnects the connector (T-1502). |
 | Source code | No | Metadata only (see above). File contents are never fetched. |
 | Credentials | Yes, as encrypted Forge variables set by the app's administrators | `WEBHOOK_SECRET` (signature secret), `WEBHOOK_URL_TOKEN` (URL token for Bitbucket), `BITBUCKET_TOKEN` (repository access token, Repositories: Read only). Optional merge check: `MERGE_CHECK_TOKEN` (separate encrypted token), project allowlist in `MERGE_CHECK_PROJECTS`, and encrypted companion `MERGE_CHECK_URL`. Never stored in app storage, never shown in the UI (the Code connection tab shows the webhook address with a `<URL token>` placeholder), never logged. |
 | Payment or financial data | No | (The demo data mentions payment limits; that is issue text.) |
@@ -77,7 +78,7 @@ Recorded actions (sign-off, reasons, dismissals, overrides, link decisions, demo
 | `write:jira-work` | Issue property; after the user confirms: comments, retest tasks, issue links, remote links, saved filters, demo issues |
 | `storage:app` | Forge storage |
 
-The manifest also includes `read:page:confluence`, `search:confluence`, and the six read-only Teamwork Graph scopes listed in [scopes.md](scopes.md). Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger`, `webtrigger`, `consumer`, `rovo:agent`, `action` (8), `rovo:mcp`. `rovo:mcp` is off per site until an admin enables it.
+The manifest also includes `read:page:confluence`, `search:confluence`, the six read-only Teamwork Graph scopes and the four Teamwork Graph connector scopes (`write:object:jira`, `read:object:jira`, `delete:object:jira`, `read:jira-user`) listed in [scopes.md](scopes.md). Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger`, `webtrigger`, `consumer`, `rovo:agent`, `action` (8), `rovo:mcp`, `graph:connector`, `scheduledTrigger`. `rovo:mcp` is off per site until an admin enables it.
 
 ## Security practices
 

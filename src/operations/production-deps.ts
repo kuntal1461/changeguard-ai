@@ -26,7 +26,7 @@ import { createDeliveryLog } from '../adapters/storage/deliveries';
 import { createDemoStateStore } from '../adapters/storage/demo-state';
 import { createDesignStore } from '../adapters/storage/design-docs';
 import { createGateOverrideStore } from '../adapters/storage/gate-overrides';
-import { forgeKvs } from '../adapters/storage/kv';
+import { forgeKeyLister, forgeKvs } from '../adapters/storage/kv';
 import { createNotificationLog } from '../adapters/storage/notifications';
 import { createPanelPrefsStore } from '../adapters/storage/panel-prefs';
 import { createRecordStore } from '../adapters/storage/records';
@@ -46,7 +46,11 @@ import type { OverrideDeps } from './override-release-gate';
 import type { RuleFeedbackDeps } from './rule-feedback';
 import type { FilterDeps } from './saved-filters';
 import type { EchoScanDeps } from './scan-echoes';
-import { ECHO_SEARCH_CONFLUENCE, TEAMWORK_GRAPH } from '../shared/config/defaults';
+import { ECHO_SEARCH_CONFLUENCE, GRAPH_PUBLISH, TEAMWORK_GRAPH } from '../shared/config/defaults';
+import { createIssueAudience } from '../adapters/jira/audience';
+import { createGraphPublishStore } from '../adapters/storage/graph-publish';
+import { createGraphConnector } from '../adapters/teamwork-graph/connector';
+import type { PublishDeps } from './publish-finding';
 import type { CodeConnectionDeps } from './get-code-connection';
 import type { LinkDecisionDeps } from './decide-link';
 import type { DemoDeps } from './use-demo-data';
@@ -81,8 +85,30 @@ export function productionDeps(who: Who): TrackingDeps {
           },
           echoes: { queue: createEchoQueue(), scans: createEchoScanLog(forgeKvs) },
           hierarchy: { search: createJiraSearch(jiraAs('app')) },
+          ...(GRAPH_PUBLISH ? { publish: graphPublishParts() } : {}),
         }
       : {}),
+  };
+}
+
+/** Teamwork Graph publishing (T-1502): connector, Jira readers and state, all as the app. */
+function graphPublishParts(): Omit<PublishDeps, 'now' | 'log'> {
+  return {
+    connector: createGraphConnector(),
+    audience: createIssueAudience(jiraAs('app')),
+    store: createGraphPublishStore(forgeKvs, forgeKeyLister),
+  };
+}
+
+/** Hourly sweep and connection changes (T-1502): as the app, stored records only. */
+export function graphPublishDeps(): PublishDeps & {
+  records: ReturnType<typeof createRecordStore>;
+} {
+  return {
+    ...graphPublishParts(),
+    records: createRecordStore(forgeKvs),
+    now: () => new Date().toISOString(),
+    log: (message) => console.log(message),
   };
 }
 

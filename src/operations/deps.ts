@@ -12,6 +12,7 @@ import type { NotificationLog } from '../adapters/storage/notifications';
 import type { RecordStore } from '../adapters/storage/records';
 import type { IsoTime } from '../core/types';
 import type { DesignDeps } from './sync-design-docs';
+import type { PublishDeps } from './publish-finding';
 
 export interface TrackingDeps {
   jira: JiraIssuesPort;
@@ -53,4 +54,10 @@ export interface TrackingDeps {
   graph?: { port: TeamworkGraphPort; cloudId: string };
   /** Design docs (T-1201). Left out in tests that do not need them: no design tracking. */
   design?: DesignDeps;
+  /**
+   * Teamwork Graph publishing (T-1502). Only the background paths set it (as the app, when
+   * GRAPH_PUBLISH is on): after each re-assessment the issue's finding is written, updated or
+   * withdrawn. Failures are logged only.
+   */
+  publish?: Omit<PublishDeps, 'now' | 'log'>;
 }

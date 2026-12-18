@@ -17,12 +17,13 @@
     "seed:demo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed-demo.ts"
   },
   "dependencies": {
-    "@forge/api": "^8.6.0",
+    "@forge/api": "^8.6.1",
     "@forge/bridge": "^7.5.0",
     "@forge/events": "^3.0.12",
     "@forge/kvs": "^2.1.4",
     "@forge/react": "^12.6.1",
     "@forge/resolver": "^2.0.2",
+    "@forge/teamwork-graph": "^5.5.0",
     "react": "^18.2.0"
   },
   "devDependencies": {

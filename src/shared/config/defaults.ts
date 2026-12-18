@@ -163,6 +163,14 @@ export const ECHO_SEARCH_CONFLUENCE = true;
  */
 export const TEAMWORK_GRAPH = true;
 
+/**
+ * Publish findings into Teamwork Graph (T-1502) through the `graph:connector` module, from the
+ * background paths only. Nothing is written until an org admin connects ChangeGuard under
+ * Connected apps > ChangeGuard > Connections. Set to false to stop writing; findings already in
+ * the graph stay until the admin disconnects the connector.
+ */
+export const GRAPH_PUBLISH = true;
+
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   statusMap: DEFAULT_STATUS_MAP,
   ruleWeights: Object.fromEntries(RULES.map((r) => [r.id, 1])),
