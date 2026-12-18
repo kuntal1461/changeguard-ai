@@ -442,3 +442,129 @@ describe('recordRequirementChange', () => {
     });
   });
 });
+
+describe('engine follow-ups (L1, L4, L5, L6)', () => {
+  const descEdit = (minute: number, author = 'po') =>
+    jira.addHistory('10102', {
+      created: at(minute),
+      author,
+      items: [{ field: 'description', fieldId: 'description' }],
+    });
+
+  beforeEach(async () => {
+    jira.put(payIssue('Maximum transaction amount is ₹1,00,000.'));
+    await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+  });
+
+  it('L6: a version takes the time of the edit in Jira, not the time the trigger ran', async () => {
+    clock = 20;
+    descEdit(20);
+    jira.put(payIssue('Maximum transaction amount is ₹50,000.'));
+    clock = 27;
+    const { record } = await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+    expect(record.versions.map((v) => [v.v, v.capturedAt])).toEqual([
+      [1, at(0)],
+      [2, at(20)],
+    ]);
+  });
+
+  it('L4: a status change handled in an earlier run still ends the merge window', async () => {
+    clock = 20;
+    descEdit(20);
+    jira.put(payIssue('Maximum transaction amount is ₹50,000.'));
+    await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+    clock = 21;
+    jira.put(payIssue('Maximum transaction amount is ₹50,000.', 'In QA'));
+    const moved = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'po',
+      changelog: statusChange('In Progress', 'In QA', 'po'),
+    });
+    expect(moved.outcome).toBe('reassessed');
+    clock = 22;
+    descEdit(22);
+    jira.put(payIssue('Maximum transaction amount is ₹40,000.', 'In QA'));
+    const { record, outcome } = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'po',
+    });
+    expect(outcome).toBe('new-version');
+    expect(record.versions.map((v) => v.v)).toEqual([1, 2, 3]);
+  });
+
+  it('L4: without a status change, the same editor still merges across runs', async () => {
+    clock = 20;
+    descEdit(20);
+    jira.put(payIssue('Maximum transaction amount is ₹50,000.'));
+    await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+    clock = 22;
+    descEdit(22);
+    jira.put(payIssue('Maximum transaction amount is ₹40,000.'));
+    const { outcome } = await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+    expect(outcome).toBe('coalesced');
+  });
+
+  it('L1: when older history could not be read, it notes it and does not merge', async () => {
+    clock = 20;
+    descEdit(20);
+    jira.put(payIssue('Maximum transaction amount is ₹50,000.'));
+    await recordRequirementChange(deps, { issueId: '10102', actor: 'po' });
+    const read = jira.getChangelog.bind(jira);
+    // The page cap was hit: only the newest entry was read, not back to the stored mark.
+    jira.getChangelog = async (id: string, after?: string) => ({
+      histories: (await read(id, after)).histories.slice(-1),
+      fromStart: false,
+      complete: false,
+    });
+    clock = 22;
+    descEdit(22);
+    jira.put(payIssue('Maximum transaction amount is ₹40,000.'));
+    const { record, outcome } = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'po',
+    });
+    expect(outcome).toBe('new-version');
+    expect(record.audit.some((a) => a.detail.includes('could not be read'))).toBe(true);
+  });
+
+  it('L5: a late sign-off covers the code as it was when it was given', async () => {
+    const stored = (await deps.records.load('PAY', '10102'))!;
+    const push = (sha: string, minute: number, type: 'push' | 'pr-opened' | 'pr-updated') => ({
+      at: at(minute),
+      type,
+      sha,
+      branch: 'PAY-102-limit',
+      ...(type === 'push' ? {} : { prId: 41 }),
+      class: 'material' as const,
+      highRisk: false,
+    });
+    await deps.records.save({
+      ...stored,
+      code: {
+        ...stored.code,
+        prs: [{ id: 41, title: 'PAY-102 limit', state: 'OPEN', headSha: 'p2' }],
+        events: [
+          push('p1', 1, 'push'),
+          push('p1', 1, 'pr-opened'),
+          push('p2', 5, 'push'),
+          push('p2', 5, 'pr-updated'),
+        ],
+      },
+    });
+    clock = 3;
+    jira.put(payIssue('Maximum transaction amount is ₹1,00,000.', 'QA Approved'));
+    const approval = statusChange('In QA', 'QA Approved');
+    // The trigger runs after the push at minute 5.
+    clock = 6;
+    const { record } = await recordRequirementChange(deps, {
+      issueId: '10102',
+      actor: 'qa',
+      changelog: approval,
+    });
+    expect(record.evidence[0]).toMatchObject({
+      at: at(3),
+      codeBaseline: { shas: ['p1'], prs: [{ id: 41, headSha: 'p1' }] },
+      state: 'stale',
+    });
+  });
+});

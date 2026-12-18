@@ -421,8 +421,9 @@ const PanelTabsView = ({
       {tabs.impact.length ? (
         <Stack space="space.150">
           {tabs.impact.map((g) => (
-            <Stack key={g.kind} space="space.050">
+            <Stack key={g.label} space="space.050">
               <Text weight="bold">{g.label}</Text>
+              {g.note ? <Text>{g.note}</Text> : null}
               <More
                 items={g.items}
                 render={(x, i) => <Text key={i}>{copy.tabs.impactLine(x.action, x.name)}</Text>}

@@ -4,7 +4,7 @@ import type { IssuePropertySummary } from '../../core/types';
 import type { CommentPart, JiraCommentsPort } from './comments';
 import type { JiraFiltersPort, SavedFilter } from './filters';
 import type { JiraTasksPort, NewTask } from './tasks';
-import type { FieldInfo, IssueData, JiraIssuesPort } from './issues';
+import type { ChangelogRead, FieldInfo, IssueData, JiraIssuesPort } from './issues';
 
 /** The in-memory search port lives next to its adapter; re-exported so fakes come from one place. */
 export { FakeJiraSearch } from './search';
@@ -25,9 +25,10 @@ export class FakeJira implements JiraIssuesPort {
     return id;
   }
 
-  async getChangelog(idOrKey: string): Promise<IssueHistory[]> {
+  async getChangelog(idOrKey: string, _after?: string): Promise<ChangelogRead> {
     const id = this.issues.get(idOrKey)?.id ?? idOrKey;
-    return structuredClone(this.histories.get(id) ?? []);
+    const histories = structuredClone(this.histories.get(id) ?? []);
+    return { histories, fromStart: true, complete: true };
   }
 
   put(issue: IssueData): void {

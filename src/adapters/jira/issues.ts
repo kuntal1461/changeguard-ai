@@ -1,6 +1,6 @@
 /** Issue reads and the `changeguard` issue property, behind a port so operations can be tested with a fake. */
 import { route } from '@forge/api';
-import type { IssueHistory } from '../../core/evidence/history';
+import { isNewer, type IssueHistory } from '../../core/evidence/history';
 import type { ChangelogItem } from '../../core/evidence/status-map';
 import type { RawTrackedFields } from '../../core/requirement/normalise';
 import type { IssuePropertySummary } from '../../core/types';
@@ -33,10 +33,25 @@ export interface FieldInfo {
 
 export interface JiraIssuesPort {
   getIssue(idOrKey: string, acFieldId?: string): Promise<IssueData>;
-  /** The issue's most recent change history (up to 100 entries), oldest first. */
-  getChangelog(idOrKey: string): Promise<IssueHistory[]>;
+  /**
+   * The issue's recent change history, oldest first: back to the entry `after` (the stored
+   * high-water mark) when given, else the latest page. Pages back at most HISTORY_MAX_PAGES.
+   */
+  getChangelog(idOrKey: string, after?: string): Promise<ChangelogRead>;
   getFields(): Promise<FieldInfo[]>;
   setProperty(idOrKey: string, value: IssuePropertySummary): Promise<void>;
+}
+
+export interface ChangelogRead {
+  /** Entries, oldest first. */
+  histories: IssueHistory[];
+  /** The read holds the issue's whole history, back to its first entry. */
+  fromStart: boolean;
+  /**
+   * The read reaches back to `after` (an entry with id <= after) or to the start. False means
+   * the page cap was hit and older entries since `after` were not read.
+   */
+  complete: boolean;
 }
 
 export const PROPERTY_KEY = 'changeguard';
@@ -119,7 +134,7 @@ export function toIssueData(raw: RawIssue, acFieldId?: string): IssueData {
   };
 }
 
-interface RawChangelogPage {
+export interface RawChangelogPage {
   total?: number;
   values?: Array<{
     id: string;
@@ -130,6 +145,38 @@ interface RawChangelogPage {
 }
 
 const HISTORY_PAGE = 100;
+/** At most this many pages (of 100) are read back per run. */
+export const HISTORY_MAX_PAGES = 5;
+
+/**
+ * Read the changelog back from its newest page until an entry with id <= `after` is reached,
+ * the start is reached, or HISTORY_MAX_PAGES pages were read. The endpoint returns entries
+ * oldest first and at most 100 per page. Exported for tests.
+ */
+export async function readChangelog(
+  fetchPage: (startAt: number) => Promise<RawChangelogPage>,
+  after?: string,
+): Promise<ChangelogRead> {
+  const first = await fetchPage(0);
+  const total = first.total ?? first.values?.length ?? 0;
+  if (total <= HISTORY_PAGE) {
+    return { histories: toHistories(first), fromStart: true, complete: true };
+  }
+  const pages: IssueHistory[][] = [];
+  let startAt = total;
+  let reached = false;
+  while (startAt > 0 && !reached && pages.length < HISTORY_MAX_PAGES) {
+    startAt = Math.max(0, startAt - HISTORY_PAGE);
+    const page = toHistories(startAt === 0 ? first : await fetchPage(startAt));
+    pages.unshift(page);
+    // With no mark yet, the latest page is enough.
+    reached = after === undefined || page.some((h) => !isNewer(h.id, after));
+  }
+  const seen = new Set<string>();
+  const histories = pages.flat().filter((h) => !seen.has(h.id) && Boolean(seen.add(h.id)));
+  const fromStart = startAt === 0;
+  return { histories, fromStart, complete: fromStart || reached };
+}
 
 /** Raw changelog page → IssueHistory[]. Exported for tests. */
 export function toHistories(page: RawChangelogPage): IssueHistory[] {
@@ -151,19 +198,14 @@ export function createJiraIssues(jira: JiraRequester): JiraIssuesPort {
       const raw = await jira.json<RawIssue>(route`/rest/api/3/issue/${idOrKey}?fields=${fields}`);
       return toIssueData(raw, acFieldId);
     },
-    async getChangelog(idOrKey) {
-      const first = await jira.json<RawChangelogPage>(
-        route`/rest/api/3/issue/${idOrKey}/changelog?startAt=0&maxResults=${HISTORY_PAGE}`,
-      );
-      const total = first.total ?? 0;
-      if (total <= HISTORY_PAGE) return toHistories(first);
-      const startAt = total - HISTORY_PAGE;
-      return toHistories(
-        await jira.json<RawChangelogPage>(
-          route`/rest/api/3/issue/${idOrKey}/changelog?startAt=${startAt}&maxResults=${HISTORY_PAGE}`,
-        ),
-      );
-    },
+    getChangelog: (idOrKey, after) =>
+      readChangelog(
+        (startAt) =>
+          jira.json<RawChangelogPage>(
+            route`/rest/api/3/issue/${idOrKey}/changelog?startAt=${startAt}&maxResults=${HISTORY_PAGE}`,
+          ),
+        after,
+      ),
     getFields: () => jira.json<FieldInfo[]>(route`/rest/api/3/field`),
     setProperty: (idOrKey, value) =>
       jira.send(route`/rest/api/3/issue/${idOrKey}/properties/${PROPERTY_KEY}`, {

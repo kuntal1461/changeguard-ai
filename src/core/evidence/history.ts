@@ -30,6 +30,8 @@ export interface HistoryPlan {
   lastId?: string;
   /** Author of the latest edit to a tracked field. */
   lastEditor?: AccountId;
+  /** Jira's time of the latest edit to a tracked field: the version's time (not the run's). */
+  lastEditAt?: IsoTime;
   /** Any status change at all: it ends the quick-save merge window. */
   statusChanged: boolean;
   signOffs: SignOffStep[];
@@ -91,6 +93,7 @@ export function planHistories(
     plan.lastId = h.id;
     if (editsTracked(h.items, tracked)) {
       if (h.author) plan.lastEditor = h.author;
+      if (h.created) plan.lastEditAt = h.created;
       for (const s of plan.signOffs) s.editedAfter = true;
     }
     const transition = statusTransition({ items: h.items });
@@ -109,4 +112,16 @@ export function planHistories(
     }
   }
   return plan;
+}
+
+/**
+ * True when the status changed at or after `since` (e.g. the latest version's time). A status
+ * change ends the quick-save merge window, also when it was handled in an earlier run.
+ */
+export function statusChangedSince(histories: readonly IssueHistory[], since: IsoTime): boolean {
+  const from = Date.parse(since);
+  return histories.some((h) => {
+    const at = Date.parse(h.created);
+    return !Number.isNaN(at) && at >= from && statusTransition({ items: h.items }) !== undefined;
+  });
 }

@@ -13,6 +13,7 @@ import type {
   Band,
   CodeBaseline,
   Evidence,
+  ImpactItem,
   ImpactKind,
   IssueRecord,
   RuleHit,
@@ -314,6 +315,8 @@ export interface CodeTab {
 export interface ImpactGroup {
   kind: ImpactKind;
   label: string;
+  /** One line under the label, e.g. why likely code areas are shown. */
+  note?: string;
   items: Array<{ action: string; name: string; key?: string }>;
 }
 
@@ -338,19 +341,34 @@ const IMPACT_ORDER: ImpactKind[] = [
 
 function impactGroups(record: IssueRecord): ImpactGroup[] {
   const items = record.assessment?.impact ?? [];
-  return IMPACT_ORDER.flatMap((kind) => {
+  const toItem = (i: ImpactItem) => ({
+    action: i.action,
+    name: [i.key, i.title].filter(Boolean).join(' ') || i.path || i.pageId || '',
+    ...(i.key ? { key: i.key } : {}),
+  });
+  return IMPACT_ORDER.flatMap((kind): ImpactGroup[] => {
     const list = items.filter((i) => i.kind === kind);
     if (!list.length) return [];
+    if (kind !== 'file')
+      return [{ kind, label: copy.tabs.impactKind[kind] ?? kind, items: list.map(toItem) }];
+    // Files of linked PRs, then likely code areas (T-1303): file items with no PR, shown only
+    // while no code is linked, labelled as a guess.
+    const linked = list.filter((i) => i.pr !== undefined);
+    const areas = list.filter((i) => i.pr === undefined);
     return [
-      {
-        kind,
-        label: copy.tabs.impactKind[kind] ?? kind,
-        items: list.map((i) => ({
-          action: i.action,
-          name: [i.key, i.title].filter(Boolean).join(' ') || i.path || i.pageId || '',
-          ...(i.key ? { key: i.key } : {}),
-        })),
-      },
+      ...(linked.length
+        ? [{ kind, label: copy.tabs.impactKind.file ?? kind, items: linked.map(toItem) }]
+        : []),
+      ...(areas.length
+        ? [
+            {
+              kind,
+              label: copy.tabs.impactKind['area'] ?? kind,
+              note: copy.tabs.likelyAreasNote,
+              items: areas.map(toItem),
+            },
+          ]
+        : []),
     ];
   });
 }

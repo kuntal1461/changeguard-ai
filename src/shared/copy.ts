@@ -111,8 +111,12 @@ export const copy = {
       dependent: 'Dependent issues',
       page: 'Confluence pages',
       file: 'Code files',
+      area: 'Likely code areas',
       design: 'Designs',
     } as Record<string, string>,
+    /** Under "Likely code areas" in the Impact tab (T-1303). */
+    likelyAreasNote:
+      'No code is linked to this issue yet. These areas usually change with its components: worth a check.',
     reasonEntry: (v: number, reason: string) => `Reason for v${v}: ${reason}`,
   },
   /** "Sign off this version" and "Re-approve current state" (T-0503, FR-7). */

@@ -9,6 +9,7 @@ import { addEvidence } from '../core/evidence/lifecycle';
 import {
   isNewer,
   planHistories,
+  statusChangedSince,
   type IssueHistory,
   type SignOffStep,
 } from '../core/evidence/history';
@@ -30,6 +31,7 @@ import type { TrackingDeps } from './deps';
 import { propagateEpicChange } from './propagate-epic-change';
 import { refreshIssue } from './refresh-issue';
 import { ensureSetup, rememberProject } from './setup';
+import type { ChangelogRead } from '../adapters/jira/issues';
 
 export interface IssueEvent {
   issueId: string;
@@ -51,16 +53,34 @@ function maxId(histories: readonly IssueHistory[]): string | undefined {
   );
 }
 
+/** The event's own history id, if any. */
+const eventMark = (event: IssueEvent) =>
+  event.changelog?.id !== undefined ? String(event.changelog.id) : undefined;
+
+/** The read reaches back to `mark` (or to the issue's first entry). */
+const reaches = (read: ChangelogRead, mark: string) =>
+  read.fromStart || read.histories.some((h) => !isNewer(h.id, mark));
+
+/** The read covers everything since `time`: it starts at the first entry or at/before it. */
+const coversSince = (read: ChangelogRead, time: string) =>
+  read.fromStart ||
+  read.histories.some((h) => {
+    const at = Date.parse(h.created);
+    return !Number.isNaN(at) && at <= Date.parse(time);
+  });
+
 export async function recordRequirementChange(
   deps: TrackingDeps,
   event: IssueEvent,
 ): Promise<{ record: IssueRecord; outcome: ChangeOutcome }> {
   const global = await ensureSetup(deps);
   // History first, then fields: the fields then hold at least every edit in that history.
-  let history: IssueHistory[] | undefined;
+  // The stored mark is not known yet (it needs the project key from the issue), so the read
+  // pages back to the event's own entry; the cap is checked against the mark below.
+  let read: ChangelogRead | undefined;
   let historyError: unknown;
   try {
-    history = await deps.jira.getChangelog(event.issueId);
+    read = await deps.jira.getChangelog(event.issueId, eventMark(event));
   } catch (err) {
     historyError = err;
     deps.log?.(`ChangeGuard: could not read history for ${event.issueId}: ${String(err)}`);
@@ -72,6 +92,10 @@ export async function recordRequirementChange(
   // Once we track history, a failed read must not fall back (it would replay or skip entries):
   // throw so the trigger is retried.
   if (historyError !== undefined && stored?.lastHistoryId !== undefined) throw historyError;
+  // L1: page back to the stored mark when the event's entry was not far enough.
+  if (read && stored?.lastHistoryId !== undefined && !reaches(read, stored.lastHistoryId))
+    read = await deps.jira.getChangelog(event.issueId, stored.lastHistoryId);
+  const history = read?.histories;
   let record: IssueRecord = {
     ...(stored ??
       emptyRecord({ issueId: issue.id, issueKey: issue.key, projectKey: issue.projectKey })),
@@ -83,7 +107,7 @@ export async function recordRequirementChange(
   // 0. What happened since last time, in Jira's order. With no usable history (first sight,
   //    a record from before history tracking, or a failed read) fall back to this event alone.
   const useHistory = Boolean(stored?.lastHistoryId !== undefined && history);
-  const eventHistoryId = event.changelog?.id !== undefined ? String(event.changelog.id) : undefined;
+  const eventHistoryId = eventMark(event);
   const steps: IssueHistory[] = useHistory
     ? history!
     : event.changelog?.items?.length
@@ -105,12 +129,45 @@ export async function recordRequirementChange(
   // two reads). Then every sign-off in this batch counts as edited after: errs towards stale.
   if (useHistory && plan.signOffs.length) {
     const recheck = await deps.jira.getChangelog(event.issueId);
-    const [first, second] = [maxId(history!), maxId(recheck)];
+    const [first, second] = [maxId(history!), maxId(recheck.histories)];
     if (second && isNewer(second, first)) for (const s of plan.signOffs) s.editedAfter = true;
   }
   const actor = plan.lastEditor ?? event.actor ?? UNKNOWN_ACTOR;
-  // A status change ends the quick-save merge window.
-  const allowMerge = !plan.statusChanged;
+  // L1: more history arrived than one run reads (page cap). Older entries since the mark were
+  // skipped: say so, and do not merge (we cannot see what happened in between).
+  const truncated = useHistory && !reaches(read!, stored!.lastHistoryId!);
+  if (truncated) {
+    deps.log?.(`ChangeGuard ${issue.key}: history too long, older entries skipped`);
+    audit.push({
+      at: now,
+      type: 'version',
+      detail:
+        'Some older changes could not be read (very long history); sign-offs among them were not recorded',
+    });
+  }
+  const latestBefore = last(record.versions);
+  // A status change ends the quick-save merge window, also one handled in an earlier run (L4):
+  // any status change since the latest version was captured. When the history read does not
+  // reach back that far, do not merge.
+  const allowMerge =
+    !plan.statusChanged &&
+    !truncated &&
+    !(
+      useHistory &&
+      latestBefore &&
+      (statusChangedSince(history!, latestBefore.capturedAt) ||
+        !coversSince(read!, latestBefore.capturedAt))
+    );
+  // L6: a version's time is the time of the edit in Jira (when history shows it), never
+  // earlier than the version before it.
+  const editAt =
+    useHistory && plan.lastEditAt && !Number.isNaN(Date.parse(plan.lastEditAt))
+      ? plan.lastEditAt
+      : now;
+  const savedAt =
+    latestBefore && Date.parse(editAt) < Date.parse(latestBefore.capturedAt)
+      ? latestBefore.capturedAt
+      : editAt;
 
   const addSignOffs = (steps: readonly SignOffStep[]) => {
     for (const step of steps) {
@@ -128,7 +185,8 @@ export async function recordRequirementChange(
         by,
         at: step.at,
         version: version.v,
-        codeBaseline: captureBaseline(record.code),
+        // L5: the code as it was at the sign-off, not when this (maybe late) run happened.
+        codeBaseline: captureBaseline(record.code, step.at),
         source: `status:${step.to}`,
         state: 'valid',
       };
@@ -153,7 +211,7 @@ export async function recordRequirementChange(
   const snap = snapshot(normaliseFields(issue.tracked), latest?.acItems, AC_MATCH_SIMILARITY);
   const coalesce =
     allowMerge &&
-    shouldCoalesce(latest, { by: actor, at: now }, record.evidence, COALESCE_WINDOW_MINUTES);
+    shouldCoalesce(latest, { by: actor, at: savedAt }, record.evidence, COALESCE_WINDOW_MINUTES);
   const evidenced = new Set(record.evidence.map((e) => e.version));
   const diffBase: Version | undefined =
     [...record.versions].reverse().find((v) => evidenced.has(v.v)) ??
@@ -167,7 +225,7 @@ export async function recordRequirementChange(
         CLASSIFY_CONFIG,
       )
     : [];
-  const candidate = versionFor(latest, snap, { capturedAt: now, by: actor }, diff);
+  const candidate = versionFor(latest, snap, { capturedAt: savedAt, by: actor }, diff);
   if (candidate) {
     const versions = addVersion(
       record.versions,

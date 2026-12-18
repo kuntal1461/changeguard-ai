@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toHistories } from './issues';
+import { HISTORY_MAX_PAGES, readChangelog, toHistories, type RawChangelogPage } from './issues';
 
 describe('toHistories', () => {
   it('turns a Jira changelog page into history entries with ISO times', () => {
@@ -25,5 +25,67 @@ describe('toHistories', () => {
       },
       { id: '10235', created: '', items: [] },
     ]);
+  });
+});
+
+describe('readChangelog (L1: page back to the high-water mark)', () => {
+  /** A changelog of `total` entries with ids 1..total, served 100 per page, oldest first. */
+  const server = (total: number) => {
+    const calls: number[] = [];
+    const fetchPage = async (startAt: number): Promise<RawChangelogPage> => {
+      calls.push(startAt);
+      const values = Array.from(
+        { length: Math.max(0, Math.min(100, total - startAt)) },
+        (_, i) => ({
+          id: String(startAt + i + 1),
+          created: '2026-12-16T06:00:00Z',
+        }),
+      );
+      return { total, values };
+    };
+    return { calls, fetchPage };
+  };
+  const ids = (r: { histories: Array<{ id: string }> }) => r.histories.map((h) => Number(h.id));
+
+  it('reads one page when the history is short', async () => {
+    const s = server(40);
+    const r = await readChangelog(s.fetchPage, '10');
+    expect(s.calls).toEqual([0]);
+    expect(r).toMatchObject({ fromStart: true, complete: true });
+    expect(ids(r)).toHaveLength(40);
+  });
+
+  it('pages back until it reaches the stored mark, oldest first', async () => {
+    const s = server(350);
+    const r = await readChangelog(s.fetchPage, '120');
+    expect(s.calls).toEqual([0, 250, 150, 50]);
+    expect(r).toMatchObject({ fromStart: false, complete: true });
+    expect(ids(r)[0]).toBe(51);
+    expect(ids(r).at(-1)).toBe(350);
+    expect(ids(r)).toEqual([...ids(r)].sort((a, b) => a - b));
+  });
+
+  it('reuses the first page when it pages back to the start', async () => {
+    const s = server(250);
+    const r = await readChangelog(s.fetchPage, '20');
+    expect(s.calls).toEqual([0, 150, 50]);
+    expect(r).toMatchObject({ fromStart: true, complete: true });
+    expect(ids(r)).toHaveLength(250);
+    expect(new Set(ids(r)).size).toBe(250);
+  });
+
+  it('stops at the page cap and says older entries were not read', async () => {
+    const s = server(1000);
+    const r = await readChangelog(s.fetchPage, '5');
+    expect(s.calls).toHaveLength(1 + HISTORY_MAX_PAGES);
+    expect(r).toMatchObject({ fromStart: false, complete: false });
+    expect(ids(r)[0]).toBe(1000 - 100 * HISTORY_MAX_PAGES + 1);
+  });
+
+  it('reads only the latest page when there is no mark yet', async () => {
+    const s = server(300);
+    const r = await readChangelog(s.fetchPage);
+    expect(s.calls).toEqual([0, 200]);
+    expect(ids(r)[0]).toBe(201);
   });
 });

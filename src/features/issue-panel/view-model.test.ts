@@ -214,6 +214,23 @@ describe('tabs (T-0804)', () => {
     expect(groups[0]!.items[0]).toEqual({ action: 'Retest', name: 'PAY-110', key: 'PAY-110' });
   });
 
+  it('Impact: likely code areas (no linked code yet) get their own labelled group', () => {
+    const r = pay102Assessed();
+    r.assessment!.impact = [
+      { kind: 'test', key: 'PAY-110', action: 'Retest' },
+      { kind: 'file', path: 'src/payments/limits/', action: 'Check' },
+      { kind: 'file', path: 'src/payments/upi/', action: 'Check' },
+    ];
+    const groups = tabsFor(r).impact;
+    expect(groups.map((g) => [g.label, g.items.length])).toEqual([
+      ['Tests', 1],
+      [copy.tabs.impactKind['area'], 2],
+    ]);
+    expect(groups[1]).toMatchObject({ kind: 'file', note: copy.tabs.likelyAreasNote });
+    expect(groups[1]!.items[0]).toEqual({ action: 'Check', name: 'src/payments/limits/' });
+    expect(JSON.stringify(groups)).not.toMatch(BANNED);
+  });
+
   it('Echoes and Risk: PAY-102', () => {
     const t = tabsFor(pay102Assessed());
     expect(t.echoes.map((e) => e.name)).toEqual(['PAY-130', 'Payment limits spec']);
