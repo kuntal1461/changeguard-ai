@@ -267,7 +267,16 @@ const StaleTable = ({ readiness, reload }: { readiness: Readiness; reload: () =>
       </Inline>
       <DynamicTable
         caption={p.tableHeading}
-        emptyView={<Text>{readiness.rows.length ? p.noMatch : p.noStale}</Text>}
+        emptyView={
+          readiness.rows.length ? (
+            <Text>{p.noMatch}</Text>
+          ) : (
+            <Stack space="space.050">
+              <Text>{p.noStale}</Text>
+              <Text>{p.noStaleHint}</Text>
+            </Stack>
+          )
+        }
         rowsPerPage={20}
         head={{
           cells: [

@@ -32,7 +32,7 @@ import { recordRequirementChange } from './record-requirement-change';
 import { saveChangeReason } from './save-change-reason';
 import { signOffVersion } from './sign-off-version';
 import { DEMO_READY_STEP, demoPush, type SimulatePushDeps } from './simulate-push';
-import { ensureSetup } from './setup';
+import { acFieldFor, ensureSetup } from './setup';
 
 export interface DemoDeps extends SimulatePushDeps {
   /** Must act as the viewing user (asUser). */
@@ -193,10 +193,11 @@ export const DEMO_STEPS: readonly Step[] = [
     run: async (r) => {
       await create('limit', 'story', LIMIT_STORY.summary, { paragraphs: [LIMIT_STORY.v1] })(r);
       const global = await ensureSetup(r.deps);
+      const field = acFieldFor(global, await r.deps.config.getProject(r.input.projectKey));
       const ac = { paragraphs: [], bullets: [...LIMIT_STORY.acceptanceCriteria] };
       try {
-        if (!global.acFieldId) throw new Error('no acceptance criteria field');
-        await r.deps.demo.setRichField(issueOf(r, 'limit').key, global.acFieldId, ac);
+        if (!field) throw new Error('no acceptance criteria field');
+        await r.deps.demo.setRichField(issueOf(r, 'limit').key, field, ac);
       } catch (err) {
         r.deps.log?.(
           `ChangeGuard demo: acceptance criteria go in the description (${String(err)})`,

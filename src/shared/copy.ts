@@ -61,7 +61,7 @@ export const copy = {
       `${role} approved v${version}; a parent item changed since. Check whether it still applies.`,
     notApprovedTitle: 'Not yet approved',
     notApprovedBody:
-      'No sign-offs yet. Click "Sign off this version" below, or move the issue to an approval status such as QA Approved.',
+      'No sign-offs yet. Click "Sign off this version" below to record one. Moving the issue to an approval status chosen in the ChangeGuard project settings also counts.',
     hiddenItems: (n: number) =>
       `${plural(n, 'linked item')} not shown because you do not have access.`,
   },
@@ -474,6 +474,9 @@ export const copy = {
     releaseDate: (date: string) => `Release date ${date}`,
     tableHeading: 'Issues with stale sign-offs',
     noStale: 'No issue in this project has a stale sign-off.',
+    /** Fresh site (T-1604): how to get a first stale sign-off, so the empty table is not a dead end. */
+    noStaleHint:
+      'To see one: open any issue, click "Sign off this version" in the ChangeGuard panel, then edit the description. Or add sample issues from the Demo tab.',
     noMatch: 'No issue matches these filters.',
     filters: {
       version: 'Fix version',

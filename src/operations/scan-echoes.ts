@@ -19,7 +19,7 @@ import {
 import type { Echo, IssueRecord } from '../core/types';
 import type { TrackingDeps } from './deps';
 import { assessWithEchoes, refreshIssue } from './refresh-issue';
-import { ensureSetup } from './setup';
+import { ensureSetup, readTrackedIssue } from './setup';
 
 export interface EchoScanDeps extends TrackingDeps {
   textSearch: JiraTextSearchPort;
@@ -45,15 +45,14 @@ export async function scanEchoes(deps: EchoScanDeps, job: EchoJob): Promise<Echo
   if (latest.v !== job.version) return { status: 'skipped', reason: 'newer version' };
 
   const global = await ensureSetup(deps);
-  const issue = await deps.jira.getIssue(job.issueId, global.acFieldId);
-  const project = await deps.config.getProject(issue.projectKey);
+  const { issue, project, acFieldId } = await readTrackedIssue(deps, global, job.issueId);
   const { values } = assessWithEchoes(record, issue, project, deps.now());
   if (echoSignature(latest.v, values) !== job.signature)
     return { status: 'skipped', reason: 'values changed' };
 
   const started = Date.parse(deps.now());
   const overBudget = () => Date.parse(deps.now()) - started > ECHO_BUDGET_MS;
-  const extraFields = global.acFieldId ? [global.acFieldId] : [];
+  const extraFields = acFieldId ? [acFieldId] : [];
   const found: Echo[] = [];
   let partial = false;
 

@@ -16,7 +16,7 @@ import { copy } from '../shared/copy';
 import type { TrackingDeps } from './deps';
 import { currentRecord } from './open-issue';
 import { refreshIssue } from './refresh-issue';
-import { ensureSetup } from './setup';
+import { acFieldFor, ensureSetup } from './setup';
 import { SETTINGS_LIMITS, validateProjectSettings } from './update-project-settings';
 
 export const FEEDBACK_STEP = 0.25;
@@ -86,7 +86,7 @@ async function reassess(
   audit: IssueRecord['audit'][number],
 ): Promise<IssueRecord> {
   const global = await ensureSetup(deps);
-  const issue = await deps.jira.getIssue(record.issueId, global.acFieldId);
+  const issue = await deps.jira.getIssue(record.issueId, acFieldFor(global, project));
   return refreshIssue(deps, record, issue, project, [audit]);
 }
 

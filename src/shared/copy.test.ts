@@ -16,3 +16,15 @@ describe('copy.panel.versionLine', () => {
     );
   });
 });
+
+describe('fresh-site copy (T-1604)', () => {
+  it('never points at statuses a fresh site does not have', () => {
+    expect(copy.headline.notApprovedBody).toMatch(/Sign off this version/);
+    expect(copy.headline.notApprovedBody).not.toMatch(/QA Approved/);
+  });
+  it('the empty stale table says how to get a first stale sign-off', () => {
+    expect(copy.project.noStaleHint).toMatch(/Sign off this version/);
+    expect(copy.project.noStaleHint).toMatch(/Demo tab/);
+    expect(copy.project.noStaleHint).not.toMatch(/hash|baseline|evidence/i);
+  });
+});
