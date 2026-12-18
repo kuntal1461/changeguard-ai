@@ -17,6 +17,19 @@ describe('hasProjectAdmin', () => {
   });
 });
 
+describe('hasProjectAdmin for Jira admins', () => {
+  it('counts a Jira admin (global ADMINISTER) without the project admin role', () => {
+    expect(
+      hasProjectAdmin({
+        permissions: {
+          ADMINISTER_PROJECTS: { havePermission: false },
+          ADMINISTER: { havePermission: true },
+        },
+      }),
+    ).toBe(true);
+  });
+});
+
 describe('hasEditOrAdmin', () => {
   it('is true with EDIT_ISSUES or ADMINISTER_PROJECTS', () => {
     expect(hasEditOrAdmin({ permissions: { EDIT_ISSUES: { havePermission: true } } })).toBe(true);

@@ -1,7 +1,8 @@
 /**
  * Is the caller a project admin? One Jira call (`mypermissions`) made as the viewing user, so
  * the settings resolver can refuse non-admins on the server, not only hide the page (T-1103).
- * Jira admins also have ADMINISTER_PROJECTS. Uses the existing read:jira-work scope.
+ * A Jira admin (global ADMINISTER) counts too: Jira can answer ADMINISTER_PROJECTS false for a
+ * site admin who is not in the project's admin role. Uses the existing read:jira-work scope.
  */
 import { route } from '@forge/api';
 import type { JiraRequester } from './client';
@@ -22,7 +23,8 @@ interface RawMyPermissions {
 
 /** Raw mypermissions response → can administer. Exported for tests. */
 export const hasProjectAdmin = (raw: RawMyPermissions): boolean =>
-  raw.permissions?.ADMINISTER_PROJECTS?.havePermission === true;
+  raw.permissions?.ADMINISTER_PROJECTS?.havePermission === true ||
+  raw.permissions?.ADMINISTER?.havePermission === true;
 
 /** Raw mypermissions response → may edit the issue or administer the project. Exported for tests. */
 export const hasEditOrAdmin = (raw: RawMyPermissions): boolean =>
@@ -33,14 +35,14 @@ export function createProjectPermissions(jira: JiraRequester): ProjectPermission
     async canAdministerProject(projectKey) {
       return hasProjectAdmin(
         await jira.json<RawMyPermissions>(
-          route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=ADMINISTER_PROJECTS`,
+          route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=ADMINISTER_PROJECTS,ADMINISTER`,
         ),
       );
     },
     async canEditIssueOrAdminister(issueId) {
       return hasEditOrAdmin(
         await jira.json<RawMyPermissions>(
-          route`/rest/api/3/mypermissions?issueId=${issueId}&permissions=EDIT_ISSUES,ADMINISTER_PROJECTS`,
+          route`/rest/api/3/mypermissions?issueId=${issueId}&permissions=EDIT_ISSUES,ADMINISTER_PROJECTS,ADMINISTER`,
         ),
       );
     },
