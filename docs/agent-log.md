@@ -21,6 +21,11 @@ Entry format:
 
 
 
+## 2026-12-18 — Forge demo site for Rovo and the fresh-site test
+
+- Free developer sites have no Rovo (Atlassian lists it for Standard/Premium/Enterprise; Codegeist forum threads confirm). Provisioned the free Forge demo site `one-atlas-o8r4w.atlassian.net` (enterprise Jira, Confluence and Rovo; expires 2027-03-18) with the user's approval.
+- Installed the development app there: Jira in 49 s (`forge install --demo-site`), then Confluence. Used for Rovo checks (T-1004, T-1401 to T-1404) and the fresh-site test (T-1604).
+
 ## 2026-12-18 — Development deployment 6.0.0
 
 - Authenticated Forge lint: zero errors, the `app.rovo` metadata warning and an egress web-trigger major-version approval. CLI 16.2.0's manifest validator is still the latest published schema (13.11.0) and rejects the documented `app.rovo` field.
