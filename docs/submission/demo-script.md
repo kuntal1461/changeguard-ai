@@ -1,29 +1,37 @@
 # T-1704 Demo video script (target 4:40, hard limit under 5:00)
 
-Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Times are cumulative. Voice-over lines are written to be read at about 150 words a minute; each block's line fits its slot.
+Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Updated Dec 18, 2026 for what is built: echoes (Jira issues only), the project page **Demo** tab ("Use demo data", "Simulate a push"), the Code connection and Exports tabs. Times are cumulative. Voice-over lines are written to be read at about 150 words a minute; each block's line fits its slot.
 
 **Rules for the recording**
 
 - The app must work in the video exactly as a judge will see it after installing from the distribution link. Record on the **production** environment install, not the development one (no "DEV" badge in the panel).
-- Never show: Bitbucket's webhook settings or request log (the URL contains a secret token), the terminal with `forge variables`, API tokens, personal emails or real names. Use demo accounts such as "Priya (Product)", "Quinn (QA)", "Dev Dana" `<choose names>`.
+- Never show: Bitbucket's webhook settings or request log (the URL contains a secret token), the terminal with `forge variables`, API tokens, personal emails or real names. Use demo accounts such as "Priya (Product)", "Quinn (QA)", "Dev Dana". TODO(user): choose the demo account names.
 - No third-party music without a licence (rules). Use none, or a licensed / royalty-free track you can name.
 - Do not say "hash", "baseline" or "evidence". Say "sign-off", "the version QA approved", "the code QA tested".
 - Do not show or describe anything listed as **not built** below.
 
 ## Before recording: what must be true
 
+**Which data to record on.** Two ways to get the demo content:
+
+- **Seeded PAY project** (`scripts/seed-demo.ts --apply`, T-1603): PAY keys from requirements.md §6, fix version 2.4, real Bitbucket commits and PRs #41 and #57. Needed for the release card, the release gate and "Is release 2.4 ready?". This script follows that path.
+- **Demo tab** ("Use demo data", T-1602): one click in any project, no repository, no fix version, no custom statuses. Issue keys are whatever the project gives. Use it for segment 9b below and as the fallback if the seed run fails. The code change then comes from "Simulate a push" (commit marked `[simulated]`, repository `demo/payment-service`) instead of a real push.
+
+
 | Needed for | Check | Task / status (Dec 17) |
 | --- | --- | --- |
-| Everything | Seed script run on the recording site (`scripts/seed-demo.ts --apply`), PAY keys match the table in requirements.md §6. If the keys differ, replace them in this script. | T-1603 built, never run on a site |
+| Everything | Seed script run on the recording site (`scripts/seed-demo.ts --apply`), PAY keys match the table in requirements.md §6. If the keys differ, replace them in this script. | T-1603 built, never run on a site; fallback: Demo tab |
 | PAY-118 score 76 | Project settings: high-risk path `src/payment/**`; `BITBUCKET_TOKEN` set so file lists come through; PAY-118 in QA Approved; fix version 2.4 unreleased | T-1103 built; ADR-0002 amendment 2 just built |
-| PAY-102 score | **94 needs echo search** (R11 +10). Echo search is not built (T-0703). Without it PAY-102 scores **84**, still Critical. Say "Critical", not the number, unless T-0703 ships. | T-0703 open |
+| PAY-102 score and echo | **94 needs an echo** (R11 +10): PAY-130 must still say ₹1,00,000 and the echo search must have run (it runs in the background after the edit; allow a minute). Echo search covers Jira issues only, so the "Payment limits spec" Confluence page is **not** found. Without the echo PAY-102 scores **84**, still Critical. Say "Critical", not the number, unless the echo shows. | T-0703 built (Jira only), live check pending |
 | Code lane turns red | Webhook on `payment-service` delivering 202 (works since Dec 17, "webhook check 8") | T-0405 live |
 | Release gate | Status "Ready for Release" exists in the PAY workflow (the live workflow had none on Dec 16); ChangeGuard release gate added to that transition; gate switched on in settings | T-1104 built, live pending |
 | Rovo segment | Rovo on the recording site; agent "ChangeGuard" answers the starters | T-1403 built, live pending |
 | MCP segment (optional) | `rovo:mcp` enabled in Atlassian Administration for the install; an MCP client connected | T-1404 built, enablement pending |
 | Retest tasks | PAY-110…112 linked as tests of PAY-102 | T-1001 built, live pending |
 
-**Not built on Dec 17, so cut from the PRD script unless shipped first:** echoes (PRD step 4 "two echoes"), Teamwork Graph owning team (step 8), the "Draft test updates" panel button (use Rovo chat instead), "Use demo data" button, design docs, audit export in a file (the CSV shows as text to copy).
+| Demo tab segment | Recording user is a project admin; a second, empty project to run "Use demo data" in live | T-1602 built, live pending |
+
+**Not built (Dec 18), so cut from the PRD script:** the Confluence echo (PRD step 4 has two echoes; only the Jira one, PAY-130, is built), Teamwork Graph owning team (step 8), the "Draft test updates" panel button (use Rovo chat instead), design docs, audit export in a file (the CSV shows as text to copy). Never say "Runs on Atlassian".
 
 ## Shot list
 
@@ -69,7 +77,7 @@ Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Times 
 **Voice-over:**
 > QA sees it in the sidebar, before opening anything. The panel says which sign-off is stale and why. What changed shows the edit word by word, with the number called out. Impact lists the tests to rerun, the linked work, and the two files from pull request 41 that implemented the old limit. The risk is Critical, and every point has a rule and a reason: QA's approval is stale, a number changed, an exemption was added, three tests are linked, and release 2.4 is not out yet.
 
-*(If echo search ships: add the **Echoes** tab — "PAY-130 and the Payment limits spec still say 1,00,000" — and say "94, Critical". Add 10 s and take them from section 9.)*
+*(If the echo shows live: point to it — "PAY-130 still says 1,00,000" — and say "94, Critical". Add 8 s and take them from section 9. Do not mention the Confluence page: Confluence search is not switched on.)*
 
 ### 5. Code change after QA — 2:15 to 2:50
 
@@ -118,7 +126,16 @@ Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Times 
 
 **Clicks:**
 1. Project page: **Export** for 2.4 → the CSV text (one row per sign-off). Show it pasted in a spreadsheet for 2 s.
-2. End card: "ChangeGuard — a sign-off covers the story and the code." Install link `<install link or Marketplace URL>`.
+2. End card: "ChangeGuard — a sign-off covers the story and the code." Install link: TODO(user): install link or Marketplace URL.
+
+### 9b. Optional replacement for segment 6: try it without a repository — 10 s
+
+Use only if the video is under 4:50 without it; otherwise mention it in the Devpost judge instructions only.
+
+**Clicks:** In an empty project: project page → **Demo** tab → **Use demo data** → confirm → "Demo data is ready." → **Simulate a push** → open the rounding story: the code lane is red.
+
+**Voice-over:**
+> No repository? The Demo tab builds the same example in any project, and Simulate a push shows code drift in one click.
 
 **Voice-over:**
 > For audits, export every sign-off in a release, with the version and code it covered. ChangeGuard: never let an outdated approval become a production defect.
@@ -138,7 +155,7 @@ Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Times 
 | 9 | Audit and close | 4:25 | 15 s |
 | | **Total** | | **4:40** |
 
-20 s of slack under the 5:00 limit, for the echoes shot or a slower Rovo answer. If over: cut the MCP shot, then shorten segment 6.
+20 s of slack under the 5:00 limit, for the echoes shot or a slower Rovo answer. If over: cut the MCP shot, then segment 9b, then shorten segment 6.
 
 ## Recording tips
 

@@ -1,8 +1,10 @@
 # T-1705 Devpost submission text (draft)
 
-Paste section by section into the Devpost form. Fill every `<placeholder>`. Before submitting, check each feature claim against `docs/features.md`: anything still `[ ]` must be removed or marked "planned". Status below is as of Dec 17, 2026.
+Paste section by section into the Devpost form. Fill every `TODO(user)`. Before submitting, check each feature claim against `docs/features.md` and the production install: anything that fails its live check must be removed. Status below is as of Dec 18, 2026: most features are built and deployed to development, with live checks pending.
 
 **Deadline:** Tue Dec 22, 2026, 12:00 pm PT / 3:00 pm EST = **Wed Dec 23, 1:30 am IST**. Submit a day early.
+
+**Do not claim** (not built): Confluence design-document tracking, owners and teams from Teamwork Graph, echoes in Confluence pages, the Bitbucket merge check, deployment drift, "Runs on Atlassian".
 
 ## Project basics
 
@@ -12,12 +14,12 @@ Paste section by section into the Devpost form. Fill every `<placeholder>`. Befo
 | Tagline (elevator pitch) | Know when a Jira sign-off no longer covers the story or the code. |
 | Category | **Apps for Software Teams** |
 | Bonus prize (primary) | **Best Agents with Rovo** |
-| Other bonus materials (a submission can win at most one bonus) | Best app with Atlassian MCP *(only if T-1404 passes)*; Best Marketplace published app *(listing or review ticket link)*. Do not enter Teamwork Graph: not built. |
+| Other bonus materials (a submission can win at most one bonus) | Best app with Atlassian MCP *(only if T-1404 passes live)*; Best Marketplace published app *(listing or review ticket link)*. Do not enter Teamwork Graph: not built. |
 | Built with | Atlassian Forge, Jira Cloud, Rovo, Bitbucket Cloud, TypeScript, Forge UI Kit, Vitest |
-| Video | `<YouTube URL, public>` |
-| Install link | `<Forge distribution link from the production environment>` |
-| Repository (if asked) | `<public repo URL, or "private, available to judges on request">` |
-| Team | `<team member names>` |
+| Video | TODO(user): public YouTube URL |
+| Install link | TODO(user): Forge distribution link from the production environment (T-1701) |
+| Repository (if asked) | TODO(user): public repo URL, or "private, available to judges on request" |
+| Team | TODO(user): team member names |
 
 ## Bonus entry: Best Agents with Rovo
 
@@ -25,7 +27,7 @@ Paste section by section into the Devpost form. Fill every `<placeholder>`. Befo
 
 - "Which approved stories in PAY changed after sign-off, in the story or the code?"
 - "Is release 2.4 ready? What is still stale?"
-- "What changed in PAY-102 since QA approved it?"
+- "What changed in PAY-102 since QA approved it, and where is the old limit still used?"
 - "Which commits landed on PAY-118 after QA signed off?"
 - "Draft updated test cases for PAY-102." (The agent writes Given/When/Then from the changed criteria; nothing is created.)
 - "Create the retest tasks for PAY-102." (The action first returns the list; it creates tasks only after the user says yes in the conversation.)
@@ -35,7 +37,8 @@ Paste section by section into the Devpost form. Fill every `<placeholder>`. Befo
 - Seven read actions (`GET`) and one write action (`CREATE`): get-change-impact, list-stale-approvals, get-requirement-history, get-code-activity, get-retest-plan, find-echoes, draft-test-updates, create-remediation-tasks.
 - Every action runs **as the user**, so the agent never shows an issue the user cannot open.
 - The actions call the same shared operations as the issue panel and project page, so the agent and the UI give the same answer from the same rules. The agent explains; it does not decide. Scores come from the deterministic rule engine, and answers cite issue keys, commit ids and rule ids.
-- The actions are reusable: other Rovo agents can call them, and the same eight are exposed as MCP tools through `rovo:mcp`.
+- `find-echoes` returns the other Jira issues that still mention a removed value (Jira only; Confluence search is not switched on).
+- The actions are reusable: other Rovo agents can call them, and the same eight are exposed as MCP tools through `rovo:mcp` (off per site until an admin enables it).
 
 **Materials to show judges.**
 
@@ -43,7 +46,7 @@ Paste section by section into the Devpost form. Fill every `<placeholder>`. Befo
 - Video segments 7 and 8 (Rovo drafts the test; "Is release 2.4 ready?").
 - Screenshot: the agent asking for confirmation before creating tasks.
 
-*(Status: built and deployed to development; live answers still to be checked, T-1402/T-1403. The `find-echoes` action returns stored echoes; echo search itself is not built yet, so it returns none until T-0703 ships. Say so, or drop that starter.)*
+*(Status: built and deployed to development; live answers still to be checked, T-1402/T-1403. Rovo must be on the judge's site.)*
 
 ## Inspiration
 
@@ -57,32 +60,35 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 
 - **Story changes.** It keeps a version of each story's requirement fields, merges quick saves by the same person, splits acceptance criteria into items (AC-1, AC-2 …), and classes each change: cosmetic, editorial or material. A typo fix stays quiet; a changed number, a new exception or a changed criterion makes the sign-off stale.
 - **Code changes.** A Bitbucket Cloud or GitHub webhook reports commits and pull requests that carry the issue key. A material commit after QA's sign-off makes it stale. Tests-only or docs-only commits do not; commits under a high-risk path such as `src/payment/**` raise the risk.
+- **Code connection.** A project page tab shows whether each repository is delivering and how many recent commits name an issue, with setup steps. Commits without an issue key get suggested issues with a confidence level and the reason; people confirm or reject them. Stories with no linked code get "likely code areas" learned from their components.
 - **Sign-offs** come from status changes ("QA Approved", "PO Approved", "UAT Passed", found by name), from pull request events, or from a "Sign off" button in the panel.
 - **Issue panel and sidebar.** A two-lane timeline (story versions and code), a headline ("QA sign-off is stale"), and tabs for what changed, code, impact, risk and history. The sidebar status gives the answer without opening the panel.
-- **Explainable risk.** A 0–100 score from 17 named rules, each with points and a sentence. "Not relevant here" lowers a rule's weight for the project, with undo.
+- **Echoes.** When a story drops a value, such as the old limit "1,00,000", ChangeGuard searches the project's other issues in every number form and lists the ones that still say it.
+- **Explainable risk.** A 0–100 score from named rules, each with points and a sentence. "Not relevant here" lowers a rule's weight for the project, with undo.
 - **Actions, after confirmation.** Notify approvers, create retest tasks (once per change, never duplicated), re-approve, or mark a change as not material with a reason.
-- **Project page.** Readiness per fix version, a filterable table of stale sign-offs, history per issue and a CSV export per release.
+- **Project page.** Readiness per fix version, a filterable table of stale sign-offs, history per issue; exports: a CSV audit export, a release sign-off pack and a release notes draft.
 - **Release gate.** An opt-in workflow validator stops a chosen transition while a High or Critical sign-off is stale; admins can override with a logged reason.
 - **JQL.** `changeguardStale = "true"`, `changeguardDrift = "code"`, `changeguardRisk`, ready to save as filters or board quick filters.
 - **Rovo agent and MCP tools** over the same operations.
-
-**Planned, not in this submission:** finding where an old value still appears in other issues and Confluence pages ("echoes"); owners and teams from Teamwork Graph; design document tracking; link suggestions for commits without an issue key; a "Use demo data" button.
+- **Demo tab.** "Use demo data" builds both worked examples in any project; "Simulate a push" shows code drift with no repository.
 
 ## How we built it
 
-- **One Forge app**, UI Kit (`render: native`) on the Node.js 22 runtime. Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created/updated, ignoring the app's own events), `webtrigger` (code webhooks, static responses), `rovo:agent`, eight `action` modules, `rovo:mcp`.
-- **A pure rule engine** (`src/core/`): no Forge imports, no network, no clock. Time is passed in. It covers text normalisation, acceptance-criteria items that keep their ids across rewording, line and word diffs, number parsing (₹1,00,000 = 100000, lakh/crore, %, units), the materiality classifier, issue-key matching, file path patterns, code drift, the sign-off lifecycle and rules R1–R17.
-- **Feature folders on a shared operations layer.** The panel, project page, validator, Rovo actions and MCP tools all call the same operations, so they never disagree (ADR-0001).
-- **Tests first for the engine.** `<N>` automated tests *(519 on Dec 17; update)*, including golden tests that reproduce both worked examples exactly: PAY-102 requirement drift scores Critical and PAY-118 code drift scores 76 High, rule by rule.
-- **Storage** in Forge's key-value store, one capped record per issue (20 versions, 50 code events, 50 history entries, 100 files per commit), and a small indexed issue property for JQL.
-- **Who it acts as:** UI and agent read as the user; only triggers, the webhook and the validator act as the app.
+- **One Forge app**, UI Kit (`render: native`) on the Node.js 22 runtime. Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created/updated, ignoring the app's own events), `webtrigger` (code webhooks, static responses), `consumer` (echo search queue), `rovo:agent`, eight `action` modules, `rovo:mcp`.
+- **A pure rule engine** (`src/core/`): no Forge imports, no network, no clock. Time is passed in. It covers text normalisation, acceptance-criteria items that keep their ids across rewording, line and word diffs, number parsing (₹1,00,000 = 100000, lakh/crore, %, units), the materiality classifier, issue-key matching, file path patterns, code drift, the sign-off lifecycle, link inference and rules R1–R17.
+- **Feature folders on a shared operations layer.** The panel, project page, validator, Rovo actions and MCP tools all call the same operations, so they never disagree (ADR-0001). "Simulate a push" calls the same operation the real webhook uses.
+- **Tests first for the engine.** TODO(user): test count from `npm test` *(771 on Dec 17)*, including golden tests that reproduce both worked examples exactly: PAY-102 requirement drift scores Critical and PAY-118 code drift scores 76 High, rule by rule.
+- **Storage** in Forge's key-value store, one capped record per issue (20 versions, 50 code events, 50 history entries, 10 echoes, 100 files per commit), and a small indexed issue property for JQL.
+- **Who it acts as:** UI, Demo tab and agent act as the user; only triggers, the webhook, the echo worker and the validator act as the app.
+- **Scopes:** `read:jira-work`, `write:jira-work`, `storage:app`, and one egress host, `api.bitbucket.org` (see scopes.md).
 
 ## Challenges we ran into
 
 - **Code events in a Jira app.** A Forge app cannot take Bitbucket events and run in Jira at the same time, and Jira's development information is not readable by Forge apps. We switched to repository webhooks sent to a Forge web trigger (ADR-0002), which also works for GitHub.
 - **Bitbucket signatures behind the web trigger.** Every signed Bitbucket delivery failed HMAC verification, even though the body arrived byte for byte and our check accepted requests we signed ourselves. We could not reproduce Bitbucket's signature. We added a second, separate secret token in the webhook URL, compared in constant time, and kept full signature checks for GitHub.
 - **No file lists in Bitbucket pushes.** Without them every commit counted as material, so a comment-only commit raised the risk from 55 to 75 in testing, and high-risk paths could never fire. We now fetch each linked commit's changed files from Bitbucket's API with a read-only token. That cost us the "Runs on Atlassian" eligibility, a trade-off we chose deliberately.
-- **Late triggers.** An edit and a status change can arrive out of order. Early on, an edit made after QA approval was folded into the approved version, so the sign-off never went stale. We now read the Jira changelog in order, end the quick-save merge window at every status change, and err towards "stale" when the order is unclear.
+- **Late triggers.** An edit and a status change can arrive out of order. Early on, an edit made after QA approval was folded into the approved version, so the sign-off never went stale. We now read the Jira changelog in order (paging back as far as needed), take each version's time from Jira's edit, end the quick-save merge window at every status change, and err towards "stale" when the order is unclear.
+- **Judges without a repository.** Code drift needs a webhook and secrets that a judge does not have. The Demo tab's "Simulate a push" feeds a marked sample commit through the same code path, so code drift is visible on any site.
 - **Alert fatigue.** "Any edit resets approval" is easy and annoying. The classifier, per-criterion diffs, minor paths and merged saves exist so that typo fixes and test-only commits stay quiet.
 
 ## Accomplishments we are proud of
@@ -90,7 +96,7 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 - Both halves of the problem, story and code, flag the same sign-off, and the panel says which side moved.
 - The rule engine reproduces the PRD's worked examples exactly, and every point in a score is explainable.
 - Writes to Jira happen only after a person confirms, and repeating an action never duplicates a comment or a task.
-- It works on a fresh project with no settings: statuses and the acceptance criteria field are found by name.
+- It works on a fresh project with no settings: statuses and the acceptance criteria field are found by name, and the demo builds itself with the site's own issue types.
 
 ## What we learned
 
@@ -100,43 +106,54 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 
 ## What's next for ChangeGuard
 
-- Echo search: find where a removed value ("1,00,000") still appears in other issues and Confluence pages.
+- Echoes in Confluence pages, not only Jira issues.
 - Teamwork Graph: name the owners and teams of affected work.
 - Design documents as sign-offs: design review on a Confluence page version.
-- Link suggestions for commits without an issue key, and a code connection health card.
+- Per-site webhook secrets, so every team can connect its own repository from the Code connection tab.
+- A Bitbucket merge check that warns before a merge makes QA's sign-off stale.
 - Deployment drift: flag a production build that contains code QA never approved.
-- A "Use demo data" button and a simulated push, so new users see code drift without a repository.
 
 ## Instructions for judges
 
-`<Rewrite once T-1602 / T-1701 are done. Each step must be reproducible on a clean site.>`
+No repository and no configuration are needed. Everything below runs on your own Jira Cloud site in about five minutes. You need to be an admin of one Jira Software project (company-managed or team-managed; a new empty project is best).
 
-1. **Install.** Open `<install link>` and install on your Jira Cloud site. No configuration needed to start.
-2. **Demo data.** `<If the "Use demo data" button ships: Project page → ChangeGuard → Use demo data → Confirm.>` Otherwise: `<instructions for the seed script, or a pre-seeded site we provide>`.
-3. **Story change.** Open PAY-102 (status QA Approved). Edit the description: change "₹1,00,000" to "₹50,000" and save. Within a few seconds the ChangeGuard panel shows "QA sign-off is stale" and a Critical risk.
-4. **Code change.** Code drift needs a repository webhook. `<Either: a simulated signed push from the demo data (T-1602), or: steps to add the web trigger URL to a Bitbucket/GitHub repo — never paste our own token.>` Push a commit with "PAY-118" in the branch or message that changes `src/payment/…`; PAY-118 turns stale within a minute.
-5. **Quiet changes.** Fix a typo in PAY-140; it stays green.
-6. **Actions.** On PAY-102: Create retest tasks (confirm), then Sign off as QA → Re-approve current state.
-7. **Project page.** Project sidebar → ChangeGuard: release 2.4 readiness and the stale table.
-8. **Release gate (optional).** Project settings → ChangeGuard: switch on the gate and choose "Ready for Release"; add the "ChangeGuard release gate" validator to that transition in the workflow editor (company-managed project).
-9. **Rovo.** Open Rovo chat, choose the ChangeGuard agent, ask "Is release 2.4 ready?". Rovo must be enabled on your site.
-10. **MCP (optional).** Atlassian Administration → Apps → Connected apps → enable ChangeGuard's MCP tools; connect a client to `https://mcp.atlassian.com/forge/<appId>`.
+1. **Install.** Open TODO(user): install link, and install ChangeGuard on your Jira Cloud site.
+2. **Open the project page.** In your project's sidebar, open **ChangeGuard** (under Apps if the sidebar groups them). Choose the **Demo** tab.
+3. **Use demo data.** Click **Use demo data**, then **Add demo data** in the dialog. ChangeGuard creates 8 issues as you (all labelled `changeguard-demo`), edits the limit story twice and records sign-offs from you. It takes under a minute; if it stops part way, click again and it carries on. Running it twice creates nothing new.
+4. **Story change.** Click **Open** next to "Implement payment transaction limit". The ChangeGuard panel says the **QA sign-off is stale**: QA approved v2 (₹1,00,000) and the story is now v3 (₹50,000, premium customers exempt). Look at:
+   - **What changed**: the number struck and replaced, the new exemption.
+   - **Impact**: the three linked tests to rerun. On a site without a "Test" issue type they are linked with "relates to" and still count as tests, because their titles start with "Test:".
+   - **Risk**: each rule with its points and a sentence.
+   - **History**: v3 with the reason "Compliance asked for a lower cap".
+   - The sidebar status ("Stale") gives the same answer without opening the panel.
+5. **Echo.** After a minute, reload the limit story. ChangeGuard lists "Show the transaction limit in the confirmation email" as still mentioning ₹1,00,000. (The search runs in the background, once per version.)
+6. **Code change.** Open the rounding story ("Round limit checks to two decimals"): QA approved it on the code it tested, so its sign-offs are current. Back on the Demo tab, click **Simulate a push**. ChangeGuard records a sample commit, "Refactor limit rounding [simulated]", changing `src/payment/Rounding.java` and `LimitValidator.java`, through the same code path a real repository webhook uses. Reload the rounding story: the code lane turns red and the **Code** tab marks the commit as material. *(Optional: in the project settings, add `src/payment/**` as a high-risk path before simulating, and the risk rises.)*
+7. **Quiet changes.** Fix a typo in the limit story's description, or reword a sentence without changing its meaning. No new stale sign-off appears.
+8. **Act on it.** On the limit story: **Create retest tasks** (a confirmation lists the tests first; clicking again creates no duplicates), **Notify** the approvers, then **Sign off** → re-approve the current state. The headline turns green and the History tab keeps every step.
+9. **Project page.** The **Releases** tab lists every stale sign-off in the project with filters. Readiness cards appear per unreleased fix version: the demo creates none, so create a version (for example 2.4) and add it to the demo stories to see one. Adding a fix version counts as a material change, so it also makes that story's sign-offs stale. The **Exports** tab gives the CSV audit export, the release sign-off pack and the release notes draft for a version.
+10. **Rovo** (if Rovo is on your site). Open Rovo chat, choose the **ChangeGuard** agent and ask, with your own project and issue keys: "Which approved stories in `<project key>` changed after sign-off?", "What changed in `<limit story key>` since QA approved it?", "Which commits landed on `<rounding story key>` after QA signed off?", "Draft updated test cases for `<limit story key>`."
+11. **Release gate (optional, company-managed project).** Project settings → ChangeGuard: switch the gate on and choose a status such as "Ready for Release". Then add the "ChangeGuard release gate" validator to that transition in the workflow editor. Moving a story with a stale High or Critical sign-off to that status is blocked.
+12. **MCP (optional).** Atlassian Administration → Apps → Connected apps → enable ChangeGuard's MCP tools, then connect an MCP client to `https://mcp.atlassian.com/forge/<appId>`. TODO(user): fill in the app id from the production app, and remove this step if T-1404 does not pass live.
+
+**Cleaning up.** Search `labels = changeguard-demo` and delete the demo issues.
+
+**Connecting a real repository.** The **Code connection** tab shows project admins the webhook address and setup steps for Bitbucket Cloud and GitHub. The address needs a secret token held by the app's administrators, so judges should use **Simulate a push**, which exercises the same code path. TODO(user): decide whether to offer judges a token on request, or leave this sentence as is.
 
 ## How it meets the technology requirement
 
-ChangeGuard is a single Atlassian Forge app built during the hackathon period. It integrates **Jira** (issue panel, sidebar, project page, project settings, workflow validator, issue triggers, indexed issue property), **Rovo** (an agent and eight actions) and the **Atlassian MCP server** (`rovo:mcp`), and receives code activity from **Bitbucket Cloud** (and GitHub) through a Forge web trigger. Data is stored in Forge storage. Forge LLM is not used.
+ChangeGuard is a single Atlassian Forge app built during the hackathon period. It integrates **Jira** (issue panel, sidebar, project page, project settings, workflow validator, issue triggers, indexed issue property), **Rovo** (an agent and eight actions) and the **Atlassian MCP server** (`rovo:mcp`), and receives code activity from **Bitbucket Cloud** (and GitHub) through a Forge web trigger. Data is stored in Forge storage. Forge LLM is not used. The app makes one outbound call, to `api.bitbucket.org` for commit file lists, so it is not "Runs on Atlassian".
 
 ## Submission checklist (from requirements.md §1 and §8)
 
 - [ ] Category: Apps for Software Teams
-- [ ] Installation link (Forge distribution, production environment) tested on a second, clean site with no setup (T-1701)
-- [ ] App keeps working on judges' sites through the judging period, Jan 5 – Feb 3, 2027 (`app.rovo` added to the manifest before Jan 5 for `rovo:mcp`; needs Forge CLI 16.2+)
-- [ ] Judge instructions cover every configuration step and integration, including how to see code drift without our secrets
+- [ ] Installation link (Forge distribution, production environment) tested on a second, clean site with no setup, following the judge instructions above word for word (T-1701)
+- [ ] App keeps working on judges' sites through the judging period, Jan 5 – Feb 3, 2027 (`app.rovo` added to the manifest before Jan 5 for `rovo:mcp`; needs a newer Forge CLI)
+- [ ] Judge instructions cover every configuration step and integration, including how to see code drift without our secrets (Simulate a push)
 - [ ] Demo video under 5 minutes, public on YouTube, shows the app working as installed, no unlicensed music or third-party trademarks (T-1704)
 - [ ] Bonus entry named with materials: Best Agents (manifest excerpt, video segment, screenshot)
 - [ ] Optional bonus materials: MCP tool list and client recording; Marketplace listing URL or review ticket link
 - [ ] Explanation of the technology requirement (section above)
 - [ ] Built new for Codegeist (after Oct 27, 2026)
-- [ ] Every feature claim checked against features.md; planned items labelled planned
+- [ ] Every feature claim checked against features.md and the production install
 - [ ] No secrets, tokens, webhook URLs or personal emails in the text, screenshots or video
 - [ ] Devpost form submitted before Dec 22, 2026, 3:00 pm EST (Dec 23, 1:30 am IST)

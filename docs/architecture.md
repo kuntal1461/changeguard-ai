@@ -313,6 +313,8 @@ A merge of a PR whose head commit equals the code baseline that QA approved is *
 
 These are starting weights for the pilot, and each project can tune them. Rules R7, R8, R9, R11 and R12 describe context and only count when at least one other rule fired, so an issue with no drift scores 0. Fired rules are listed with the drift rules first, then the context rules.
 
+A linked issue counts as a **test** (R7, retest plan, retest tasks) when its issue type or its link type contains "test", or, on sites with neither, when its title starts with "Test:" or "[Test]" (`operations/issue-facts.ts`, Dec 18). The in-app demo data titles its tests this way, so it works on a plain site.
+
 **Worked example A: requirement drift on PAY-102, "Implement payment transaction limit"**
 
 - Version 1: development started ("In Progress").
