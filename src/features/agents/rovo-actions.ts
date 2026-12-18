@@ -19,6 +19,7 @@ import { copy } from '../../shared/copy';
 import {
   accountIdFrom,
   bandFrom,
+  cloudIdFrom,
   driftTypeFrom,
   fixVersionFrom,
   flagFrom,
@@ -51,27 +52,36 @@ export async function run(
 
 /** A read action keyed by issue. */
 const byIssue =
-  (name: string, op: (input: { issueKey: string; siteUrl?: string }) => Promise<object>) =>
+  (
+    name: string,
+    op: (input: { issueKey: string; siteUrl?: string }, cloudId?: string) => Promise<object>,
+  ) =>
   async (payload: unknown): Promise<ActionResult> => {
     const key = issueKeyFrom(payload);
     if (!key.ok) return { ok: false, error: key.error };
     const siteUrl = siteUrlFrom(payload);
-    return run(name, key.value, () => op({ issueKey: key.value, ...(siteUrl ? { siteUrl } : {}) }));
+    return run(name, key.value, () =>
+      op({ issueKey: key.value, ...(siteUrl ? { siteUrl } : {}) }, cloudIdFrom(payload)),
+    );
   };
 
-export const getChangeImpactAction = byIssue('getChangeImpact', (i) =>
-  getChangeImpactReport(agentDeps(), i),
+export const getChangeImpactAction = byIssue('getChangeImpact', (i, cloudId) =>
+  getChangeImpactReport(agentDeps(cloudId), i),
 );
-export const getRequirementHistoryAction = byIssue('getRequirementHistory', (i) =>
-  getRequirementHistory(agentDeps(), i),
+export const getRequirementHistoryAction = byIssue('getRequirementHistory', (i, cloudId) =>
+  getRequirementHistory(agentDeps(cloudId), i),
 );
-export const getCodeActivityAction = byIssue('getCodeActivity', (i) =>
-  getCodeActivity(agentDeps(), i),
+export const getCodeActivityAction = byIssue('getCodeActivity', (i, cloudId) =>
+  getCodeActivity(agentDeps(cloudId), i),
 );
-export const getRetestPlanAction = byIssue('getRetestPlan', (i) => getRetestPlan(agentDeps(), i));
-export const findEchoesAction = byIssue('findEchoes', (i) => findEchoes(agentDeps(), i));
-export const draftTestUpdatesAction = byIssue('draftTestUpdates', (i) =>
-  draftTestUpdates(agentDeps(), i),
+export const getRetestPlanAction = byIssue('getRetestPlan', (i, cloudId) =>
+  getRetestPlan(agentDeps(cloudId), i),
+);
+export const findEchoesAction = byIssue('findEchoes', (i, cloudId) =>
+  findEchoes(agentDeps(cloudId), i),
+);
+export const draftTestUpdatesAction = byIssue('draftTestUpdates', (i, cloudId) =>
+  draftTestUpdates(agentDeps(cloudId), i),
 );
 
 const firstError = (...parsed: Parsed<unknown>[]) =>

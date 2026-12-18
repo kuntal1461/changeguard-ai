@@ -337,3 +337,12 @@ permissions:
     - read:jira-work
     - write:jira-work # the changeguard issue property
     - storage:app
+    # Teamwork Graph, read-only and as the user only (T-0408, T-1206, T-1501). An org admin must
+    # grant these at install (Connected apps > ChangeGuard > Permissions); a scope that is not
+    # granted gives empty results, and the graph features hide themselves.
+    - read:graph:issue:jira # start of every work-item query
+    - read:graph:commit:external # cross-check: commits linked to the issue
+    - read:graph:pull-request:external # cross-check: pull requests linked to the issue
+    - read:graph:deployment:external # deployment drift, rule R17
+    - read:graph:project:jira # teams by project (Jira space)
+    - read:graph:team:atlassian # owning teams

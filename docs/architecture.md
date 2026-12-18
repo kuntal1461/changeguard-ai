@@ -146,6 +146,7 @@ All state lives in Forge storage (key-value store) inside the customer's site, w
 | `echoscan:{issueId}` | Last echo search: `{ signature, state: "queued" \| "done", at }`, where the signature is the requirement version plus the removed values (`v3:1,00,000`), so echo search runs once per version. A search left `queued` (or partial) for 15 minutes is queued again by the next trigger | Issue trigger / code webhook (`operations/refresh-issue.ts`), echo worker (`operations/scan-echoes.ts`) |
 | `feedback:{projectKey}` | Last 50 "Not relevant here" entries: `{ id, rule, from, to, by, at, issueId, issueKey, undone? }` | Panel rule feedback and its undo (`operations/rule-feedback.ts`) |
 | `prefs:{accountId}` | One user's panel preferences: `{ role?, tourDoneAt? }` (the view they picked: `qa`, `product`, `dev` or `release`; when they finished or skipped the first-run tour) | Panel "View as" and the tour buttons, for the signed-in user only (`operations/panel-preferences.ts`, `adapters/storage/panel-prefs.ts`) |
+| `graph:{issueId}` | Teamwork Graph cross-check state (T-0408/T-1206): `{ checkedAt, deployments: [{ state?, at? }] }`, newest 10 deployments, no names or links (storage is shared by every viewer; R17 needs only state and time). `checkedAt` throttles the graph to once per 2 minutes per issue | Panel and Rovo reads as the user (`operations/graph-cross-check.ts`, `adapters/storage/graph-checks.ts`); read by every re-assessment for R17 (`operations/refresh-issue.ts`) |
 | `code:repos` | Code connection health (T-1301): per repository (`workspace/repo`, at most 20, oldest delivery dropped) `{ repo, host, firstSeenAt, lastDeliveryAt, deliveries, recent: [{ sha, at, linked }] }` with the last 50 non-merge commits, each marked linked (named a tracked issue, or confirmed from a suggestion) or not (`core/code/connection-health.ts`) | Code webhook (`operations/record-code-event.ts` → `operations/code-connection.ts`), confirmed suggestions (`operations/decide-link.ts`) |
 | `code:unlinked` | Last 50 commits and PRs that named no tracked issue (`StoredUnlinked`: repo, host, sha, time, first line of the message or PR title ≤ 300 chars, branch, author, ≤ 30 files, PR description ≤ 1000 chars, code-host URL, PR id/state/action). Install-wide; a commit already counted as linked is never added, and it leaves the list once linked or confirmed | Code webhook; confirmed suggestions remove their item |
 | `code:links:{projectKey}` | Link suggestion decisions: `rejected` (`"{sha}|{issueKey}"`, last 200) and `confirmed` (`{ repo, sha, issueKey, by, at }`, last 200) | Project page "Confirm link" / "Not this issue" (`operations/decide-link.ts`) |
@@ -309,6 +310,8 @@ A merge of a PR whose head commit equals the code baseline that QA approved is *
 | R16 | A linked design document changed after development or QA evidence, or the requirement changed after design review | 10 |
 | R17 | Deployed code includes commits not covered by QA evidence (deployment drift) | 20 |
 
+*R17 (T-1206, `core/code/deploy-drift.ts`):* takes the newest non-superseded QA sign-off (or its later "not material" dismissal), and the linked commits after it that are not in its code baseline. A commit counts as deployed when a deployment with state `SUCCESSFUL` lists it, or, because the curated query gives no commit list per deployment (`ExternalDeployment` has no commit field; that needs a persisted Cypher query), when a successful deployment finished at or after the commit time. The deployments come from the `graph:{issueId}` key, so triggers and the webhook (as the app) keep R17 without calling the graph. No deployments, no QA sign-off, or no graph access → R17 never fires and nothing is shown.
+
 These are starting weights for the pilot, and each project can tune them. Rules R7, R8, R9, R11 and R12 describe context and only count when at least one other rule fired, so an issue with no drift scores 0. Fired rules are listed with the drift rules first, then the context rules.
 
 **Worked example A: requirement drift on PAY-102, "Implement payment transaction limit"**
@@ -399,6 +402,10 @@ Every integration is a thin adapter over the same eight operations, so each surf
 - Consume: owners, teams and related work for impact items and echoes, so the panel can say "notify the Checkout team (owner of PAY-130)".
 - Write: publish ChangeGuard findings into the graph, so other tools can see that an approval is stale.
 - Depends on the app being able to call the Teamwork Graph API on the site.
+- *Implemented Dec 17 (T-0408, T-1206, T-1501; held for scope approval, live check pending):* `adapters/teamwork-graph/client.ts` calls `asUser().requestTeamworkGraph(query, variables, operationName)` (there is no asApp variant) with three curated queries: `jiraWorkItemDevelopmentArtifacts` (commits: `hash`, `message`, `createdAt`; PRs: `pullRequestId`, `title`, `status`), `jiraWorkItemLinkedExternalDeployments` (`state`, `lastUpdatedAt`, `environment.displayName`) and `atlassianTeamsBySpace` (`displayName`, `profileUrl`). Work item ARI `ari:cloud:jira:{cloudId}:issue/{issueId}`, space ARI `ari:cloud:jira:{cloudId}:project/{projectId}`; the cloud id comes from the resolver context (`context.cloudId`) or the action payload (`payload.context.cloudId`). Operation names are `changeguard_*` (the API requires `company_operation`); pages of 25, at most 4 pages; errors inside HTTP 200, HTTP errors and missing `data` throw `GraphUnavailable`.
+  - *Cross-check* (`operations/graph-cross-check.ts`, called from `currentRecord`, so the panel and every issue-keyed Rovo action use it): commits the webhooks missed are added as material `push` events with unknown files (`core/code/graph-commits.ts`; known SHAs skipped, so it is idempotent), with one audit entry, then the issue is re-assessed. PRs are read but not merged into `code.prs` because the graph gives no head commit. Throttled per issue by `graph:{issueId}.checkedAt`.
+  - *Teams* (`operations/owning-teams.ts`, `core/impact/owning-teams.ts`): the projects of the issue, its visible impact items and echoes (at most 4, project id looked up as the user) → teams linked to each project → "Notify the Checkout team: PAY-102 and CHK-7" in the panel and `teamsToTell` in the `get-change-impact` answer. Read fresh per request and never stored, because the graph filters by viewer.
+  - *Fallback:* the graph returns no rows for a scope the admin did not grant, so every feature hides itself (no error, no UI). Any graph error is logged and the record is returned unchanged. Switch: `TEAMWORK_GRAPH` in `shared/config/defaults.ts`.
 
 **Code hosts**
 
@@ -426,7 +433,13 @@ The app asks for the smallest set of scopes that covers reading issues and devel
 | `read:confluence-content.summary` or the current equivalent | CQL echo search and linked page titles |
 | Bitbucket repository and pull request read scopes | Code events and file lists (Bitbucket Cloud only) |
 | `storage:app` | Store versions, code baselines, evidence and assessments |
-| Rovo, Teamwork Graph, MCP and workflow validator scopes | As those modules require |
+| Rovo, MCP and workflow validator scopes | As those modules require |
+| `read:graph:issue:jira` | Teamwork Graph: start of every work-item query (T-0408, T-1206) |
+| `read:graph:commit:external`, `read:graph:pull-request:external` | Teamwork Graph cross-check: commits and PRs linked to the issue (T-0408) |
+| `read:graph:deployment:external` | Teamwork Graph deployments for deployment drift, R17 (T-1206) |
+| `read:graph:project:jira`, `read:graph:team:atlassian` | Teams linked to a project, for "notify the Checkout team" (T-1501) |
+
+The six `read:graph:*` scopes are read-only, used as the user only, and must be granted by an **org admin** at install (Connected apps → ChangeGuard → Permissions). Adding them is a scope change: `forge deploy` creates a major version and the site needs `forge install --upgrade` (the user approves) before the graph answers. Without them the graph silently returns no rows and those features hide.
 
 **Who the app acts as**
 

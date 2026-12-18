@@ -16,6 +16,9 @@ import { createIssueVisibility } from '../adapters/jira/visibility';
 import { codeWebhookUrl } from '../adapters/code-hosts/webhook-url';
 import { createJiraRemoteLinks } from '../adapters/jira/remote-links';
 import { createCodeConnectionStore } from '../adapters/storage/code-connection';
+import { createGraphCheckStore } from '../adapters/storage/graph-checks';
+import { createJiraProjects } from '../adapters/jira/projects';
+import { createTeamworkGraph } from '../adapters/teamwork-graph/client';
 import { createConfigStore } from '../adapters/storage/config';
 import { createGateOverrideStore } from '../adapters/storage/gate-overrides';
 import { forgeKvs } from '../adapters/storage/kv';
@@ -38,7 +41,7 @@ import type { OverrideDeps } from './override-release-gate';
 import type { RuleFeedbackDeps } from './rule-feedback';
 import type { FilterDeps } from './saved-filters';
 import type { EchoScanDeps } from './scan-echoes';
-import { ECHO_SEARCH_CONFLUENCE } from '../shared/config/defaults';
+import { ECHO_SEARCH_CONFLUENCE, TEAMWORK_GRAPH } from '../shared/config/defaults';
 import type { CodeConnectionDeps } from './get-code-connection';
 import type { LinkDecisionDeps } from './decide-link';
 
@@ -55,6 +58,7 @@ export function productionDeps(who: Who): TrackingDeps {
     newId: () => randomUUID(),
     log: (message) => console.log(message),
     codeConnection: createCodeConnectionStore(forgeKvs),
+    graphChecks: createGraphCheckStore(forgeKvs),
     ...(who === 'app'
       ? {
           autoNotify: {
@@ -78,9 +82,22 @@ export function echoScanDeps(): EchoScanDeps {
   };
 }
 
-/** Panel reads: everything as the viewing user, including what they may see. */
-export function panelDeps(): ChangeImpactDeps {
-  return { ...productionDeps('user'), visibility: createIssueVisibility(jiraAs('user')) };
+/**
+ * Panel reads: everything as the viewing user, including what they may see. With the site's
+ * cloud id (from the resolver or action context) they also read Teamwork Graph as the user
+ * (T-0408, T-1206, T-1501); without it, those features stay hidden.
+ */
+export function panelDeps(cloudId?: string): ChangeImpactDeps {
+  return {
+    ...productionDeps('user'),
+    visibility: createIssueVisibility(jiraAs('user')),
+    ...(TEAMWORK_GRAPH && cloudId
+      ? {
+          graph: { port: createTeamworkGraph(), cloudId },
+          projects: createJiraProjects(jiraAs('user')),
+        }
+      : {}),
+  };
 }
 
 /** Settings page: the admin check and the field list run as the viewing user. */
@@ -119,8 +136,8 @@ export function projectPageDeps(): ReadinessDeps & VersionExportDeps & OverrideD
 }
 
 /** Rovo actions and MCP tools: every Jira call as the user who asked (asUser). */
-export function agentDeps(): ChangeImpactDeps {
-  return panelDeps();
+export function agentDeps(cloudId?: string): ChangeImpactDeps {
+  return panelDeps(cloudId);
 }
 
 /** "Which approvals are stale in PAY?": the JQL search runs as the user. */

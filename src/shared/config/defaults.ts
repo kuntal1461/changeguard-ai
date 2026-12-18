@@ -143,6 +143,13 @@ export const CAPS = {
  */
 export const ECHO_SEARCH_CONFLUENCE = false;
 
+/**
+ * Teamwork Graph reads (T-0408 cross-check, T-1206 deployments, T-1501 teams), as the user only.
+ * Needs the read:graph:* scopes in the manifest and an org admin to grant them; when they are
+ * missing the graph returns no rows (or an error) and every graph feature hides itself.
+ */
+export const TEAMWORK_GRAPH = true;
+
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   statusMap: DEFAULT_STATUS_MAP,
   ruleWeights: Object.fromEntries(RULES.map((r) => [r.id, 1])),

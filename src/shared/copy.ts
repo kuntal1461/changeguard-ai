@@ -65,6 +65,12 @@ export const copy = {
     hiddenItems: (n: number) =>
       `${plural(n, 'linked item')} not shown because you do not have access.`,
   },
+  /** Owning teams from Teamwork Graph (T-1501). Shown only when the graph named a team. */
+  teams: {
+    title: 'Teams to tell',
+    /** "Notify the Checkout team: PAY-102, CHK-7" */
+    line: (team: string, items: readonly string[]) => `Notify the ${team} team: ${someOf(items)}`,
+  },
   tabs: {
     whatChanged: 'What changed',
     code: 'Code',

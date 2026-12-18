@@ -824,6 +824,14 @@ const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }
       {view.actions ? <NextSteps actions={view.actions} busy={busy} run={run} /> : null}
       {view.draftTests ? <DraftTests draft={view.draftTests} /> : null}
       {view.hidden ? <Text>{copy.headline.hiddenItems(view.hidden)}</Text> : null}
+      {view.teams ? (
+        <Stack space="space.050">
+          <Text weight="bold">{view.teams.title}</Text>
+          {view.teams.lines.map((l) => (
+            <Text key={l.text}>{l.text}</Text>
+          ))}
+        </Stack>
+      ) : null}
       <ViewAs role={view.role} projectKey={projectKey} busy={busy} run={run} />
       <PanelTabsView
         tabs={view.tabs}

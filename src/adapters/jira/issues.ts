@@ -18,6 +18,8 @@ export interface IssueData {
   id: string;
   key: string;
   projectKey: string;
+  /** Numeric project id (for the Teamwork Graph space ARI); missing in older fakes. */
+  projectId?: string;
   status: string;
   issueType: string;
   tracked: RawTrackedFields;
@@ -75,7 +77,7 @@ interface RawIssue {
   key: string;
   fields: Record<string, unknown> & {
     status?: { name?: string };
-    project?: { key?: string };
+    project?: { key?: string; id?: string | number };
     issuetype?: { name?: string };
     fixVersions?: Array<{ name?: string; released?: boolean }>;
     issuelinks?: Array<{
@@ -111,6 +113,7 @@ export function toIssueData(raw: RawIssue, acFieldId?: string): IssueData {
     id: raw.id,
     key: raw.key,
     projectKey: f.project?.key ?? raw.key.split('-')[0] ?? '',
+    ...(f.project?.id !== undefined ? { projectId: String(f.project.id) } : {}),
     status: f.status?.name ?? '',
     issueType: f.issuetype?.name ?? '',
     tracked: {

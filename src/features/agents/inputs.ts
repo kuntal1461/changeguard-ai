@@ -12,6 +12,7 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** What Jira passes along when the chat is opened from an issue. */
 interface ActionContext {
+  cloudId?: string;
   jira?: { url?: string; issueKey?: string; projectKey?: string };
   confluence?: { url?: string };
 }
@@ -87,6 +88,12 @@ export function siteUrlFrom(payload: unknown): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The site's cloud id from the action context, for Teamwork Graph (T-0408); else undefined. */
+export function cloudIdFrom(payload: unknown): string | undefined {
+  const id = actionContext(payload).cloudId;
+  return typeof id === 'string' && /^[\w-]{1,64}$/.test(id) ? id : undefined;
 }
 
 /** The signed-in user from the function context. */

@@ -502,3 +502,14 @@ describe('Draft test updates (T-1004)', () => {
     expect(draftTestsFor(r, tabsFor(r))).toBeNull();
   });
 });
+
+describe('teamsView (T-1501)', () => {
+  it('lists teams to notify, and hides when the graph named none', async () => {
+    const { teamsView } = await import('./view-model');
+    expect(teamsView([])).toBeNull();
+    expect(teamsView([{ id: 't', name: 'Checkout', items: ['PAY-102', 'CHK-7'] }])).toEqual({
+      title: 'Teams to tell',
+      lines: [{ text: 'Notify the Checkout team: PAY-102 and CHK-7' }],
+    });
+  });
+});
