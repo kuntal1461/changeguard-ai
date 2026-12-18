@@ -590,6 +590,8 @@ The engine is deterministic code, not an LLM: the same change always gives the s
 
 > **Difference (2026-12-16):** the build adds a "Step 0" that reads the Jira changelog in order before coalescing, so late triggers cannot merge an after-approval edit into the approved version. See docs/architecture.md, Step 0.
 
+> **Difference (2026-12-18):** Step 0 now pages back through the changelog to the stored mark (at most 5 pages of 100, with an audit note and no merge if the cap is hit); a version's time is the Jira time of the edit, not the run time; a status change at or after the latest version closes the merge window across runs; a late sign-off takes the code as of its own time. See docs/architecture.md, Step 0.
+
 **Step 2: normalise.** Description and acceptance criteria arrive as Atlassian Document Format and are flattened to plain text, one line per paragraph or list item. Acceptance criteria are split into items: one per list item, or one per Given/When/Then block. Each new item is matched to the most similar old item (60% similarity or more keeps the id), and unmatched items get new ids. Multi-value fields become sorted lists.
 
 **Step 3: diff.** A line-level diff per field and per AC item, then a word-level diff inside changed lines.
@@ -779,6 +781,8 @@ The app asks for the smallest set of scopes that covers reading issues and devel
 - Forge LLM is not used, because Rovo covers the language tasks.
 - "Runs on Atlassian" eligibility: no external egress keeps the Marketplace security review simple.
 
+> **Difference (2026-12-17, noted 2026-12-18):** "Runs on Atlassian" is **given up**. The build declares one egress host, `api.bitbucket.org`, to read the files each Bitbucket commit changed (read-only repository token, ADR-0002 amendment 2). The scopes are `read:jira-work`, `write:jira-work` and `storage:app` only: no `read:jira-user`, no Confluence, no Bitbucket or Teamwork Graph scopes. See docs/architecture.md, "Forge platform constraints", and docs/submission/scopes.md.
+
 ---
 
 ## Competitive landscape and differentiation
@@ -899,3 +903,11 @@ Each of the five judging criteria (20% each) maps to something a judge can see i
 > **Difference (2026-12-17):** the build adds a project settings page (`jira:projectSettingsPage`, project admins only, checked on the server), a sidebar glance that only reads the stored record, panel actions (sign off, save a change reason, notify approvers with one Jira comment per version and code, stored under `notified:{issueId}`). See docs/architecture.md.
 
 > **Difference (2026-12-17):** hierarchy propagation (FR-16) runs only on the issue trigger path, finds children with `parent = KEY` (fallback "Epic Link"), changes only the children's stored records (no Jira write, no re-score) and is idempotent per epic version. The release manager's role-aware view (FR-47) opens on Risk with a button to the project page, because a panel cannot show the readiness view itself; the role is inferred from the viewer's own activity on the issue, and a picked view and the tour state are stored per user in `prefs:{accountId}`. If Rovo chat cannot open, "Draft test updates" shows the request to paste. See docs/architecture.md, "Hierarchy propagation" and "Panel view and usability".
+
+> **Difference (2026-12-18):** changes since the last mirror, all described in docs/architecture.md and docs/design.md:
+> - **Storage keys added** (Data model): `echoscan:{issueId}` (echo search once per version), `code:repos` (code connection health), `code:unlinked` (commits and PRs without an issue key), `code:links:{projectKey}` (confirmed and rejected link suggestions), `code:areas:{projectKey}` (component-to-code map), `demo:{projectKey}` (in-app demo progress, so "Use demo data" is idempotent and resumable). `codesync:cursor` is not used: code arrives by webhook (ADR-0002).
+> - **Project page** has three tabs (design.md): Releases (readiness, stale table, history, overrides), Code connection (repository health, setup steps with the webhook address, link suggestions with confirm/reject; FR-42, FR-43) and Exports (CSV audit export, release sign-off pack, release notes draft; FR-39, FR-40); plus a fourth, **Demo** (T-1602, project admins only): "Use demo data" builds worked examples A and B in the current project as the user, and "Simulate a push" feeds a marked sample commit (`demo/payment-service`, `[simulated]`) through the same operation as the code webhook, so judges see code drift without a repository. The demo creates no fix version, custom statuses or Confluence page.
+> - **Likely code areas** (FR-44): an issue with no linked code gets the folders most often changed for its components, shown as their own group in the Impact tab.
+> - **Tests** (Assumptions): a linked issue also counts as a test when its title starts with "Test:" or "[Test]", for sites with no "Test" issue type or test link type.
+> - **Echoes** search Jira issues only (same project, every number form); the Confluence half is built but off until a Confluence search scope is approved. Design-document tracking (FR-36 to FR-38) and Teamwork Graph are not built.
+> - **Runs on Atlassian** is given up (see the note under "Forge platform constraints").

@@ -174,9 +174,9 @@ Goal: a deployed "hello" panel on the dev site, a working test setup, and a yes/
 
 ## F17 — Ship (FR-34 and submission)
 
-- [ ] **T-1701** `M7` `forge lint` clean, minimal scopes, deploy to the production environment, create the distribution install link, and test it on a second clean site.
+- [ ] **T-1701** `M7` `forge lint` clean, minimal scopes, deploy to the production environment, create the distribution install link, and test it on a second clean site. *(Prep Dec 18: scope and egress review in docs/submission/scopes.md, with the remaining user steps: production variables, production deploy, distribution link, second-site test.)*
 - [~] **T-1702** `M7` Marketplace: listing copy, screenshots (timeline as hero), privacy policy, support contact, data-security answers; submit for review and keep the ticket link. *(Drafted Dec 17: listing copy, privacy policy and data-security answers in docs/submission/. Screenshots, support contact and submission pending.)*
 - [ ] **T-1703** `M7` Usability test with 5 new people using the PRD's task script; record times and fix the top 3 issues.
 - [~] **T-1704** `M7` Demo video under 5 minutes following the PRD script; uploaded to YouTube as public. *(Script drafted Dec 17 in docs/submission/demo-script.md. Recording pending.)*
-- [~] **T-1705** `M7` Devpost form: category, bonus entries with evidence, explanation, install link, judge instructions. Submit before **Dec 22, 2026, 3:00 pm EST (Dec 23, 1:30 am IST)**. *(Drafted Dec 17 in docs/submission/devpost.md. Team names, links and submission pending.)*
+- [~] **T-1705** `M7` Devpost form: category, bonus entries with evidence, explanation, install link, judge instructions. Submit before **Dec 22, 2026, 3:00 pm EST (Dec 23, 1:30 am IST)**. *(Drafted Dec 17 in docs/submission/devpost.md; updated Dec 18 with judge instructions around the Demo tab. Team names, links and submission pending: see the `TODO(user)` markers.)*
 - [~] **T-1706** `M7` Competitive check: search the Marketplace for "suspect link", "requirement change", "approval" and "commits after approval", and update the PRD's table. *(Drafted Dec 17 in docs/submission/competitive-check.md. PRD table update pending.)*

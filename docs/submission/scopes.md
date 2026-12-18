@@ -1,0 +1,57 @@
+# Scopes and egress: minimal-scope review (T-1701 prep)
+
+Checked against `manifest.yml` on Dec 18, 2026 (app 4.x, development environment). Use this page for the Marketplace security questions, the Devpost technology section and the T-1701 "minimal scopes" check. Re-check it after any manifest change.
+
+## Scopes
+
+The manifest asks for three scopes. Nothing else.
+
+| Scope | Why ChangeGuard needs it | Calls that use it | Could it be smaller? |
+| --- | --- | --- | --- |
+| `read:jira-work` | Read the story text and its history, so the app knows what changed and when. Read links, statuses, fix versions and permissions, so it knows the tests, the release and what the viewer may see. JQL for the project page, the Rovo actions and echo search. | `GET /rest/api/3/issue/{key}`, `/issue/{key}/changelog`, `/field`, `/status/{id}`, `/project/{key}`, `/project/{key}/versions`, `/issueLinkType`, `/mypermissions`, `/filter/my`; `POST /rest/api/3/search/jql`, `POST /rest/api/3/issue/bulkfetch` (drops linked issues the viewer cannot open) | No. Every read surface (panel, glance, project page, validator, Rovo, MCP, triggers) needs issue data. There is no narrower classic Jira read scope that covers changelogs and JQL. |
+| `write:jira-work` | Write the `changeguard` issue property (JQL search and board filters). After a person confirms: comments asking approvers to re-approve, retest tasks and their links, saved filters, remote links for confirmed link suggestions, and the demo issues from "Use demo data". | `PUT /issue/{key}/properties/changeguard`, `POST /issue`, `PUT /issue/{key}`, `POST /issue/{key}/comment`, `POST /issueLink`, `POST /issue/{key}/remotelink`, `POST /filter` | No. The issue property alone needs it. Every other write runs only after the user confirms, and is idempotent per story version and code state. |
+| `storage:app` | Forge key-value storage: one capped record per issue, project settings, code connection health, link suggestion decisions, the code-area map, demo progress (`demo:{projectKey}`). | `@forge/kvs` | No. This is the app's only database. |
+
+**Not requested, on purpose:**
+
+- No Confluence scopes. Echo search covers Jira issues only; the Confluence half is built but switched off (`ECHO_SEARCH_CONFLUENCE = false`). Design-document tracking (T-1201 to T-1203) is held unmerged because it needs `read:page:confluence` and `search:confluence`.
+- No Teamwork Graph scopes. Owners and teams (T-1501, T-1502) and the Teamwork Graph cross-check (T-0408) are not built.
+- No `manage:jira-configuration`. The release gate is a `jira:workflowValidator` module; a Jira admin adds it to a transition by hand.
+- No `read:jira-user` or `report:personal-data`. The app stores account ids only, never display names or emails from Jira. *(TODO(user): confirm in the partner portal whether a personal-data reporting declaration is still asked for apps that store account ids. If it is, add the personal data reporting API and update data-security.md.)*
+
+## Who the app acts as
+
+`asUser()` in every resolver (panel, glance, project page, settings), every Rovo action and MCP tool, the Demo tab and link-suggestion confirmations. `asApp()` only in the issue trigger, the code web trigger, the echo worker and the release gate validator, where no user is present. Details: data-security.md, "Who the app acts as".
+
+## Egress
+
+| Address | Declared in | Why | What is sent | What comes back |
+| --- | --- | --- | --- | --- |
+| `api.bitbucket.org` | `permissions.external.fetch.backend` | Bitbucket push webhooks carry no file lists. Without them every commit counts as material, tests-only commits cannot stay quiet and high-risk paths never fire. | `GET /2.0/repositories/{workspace}/{repo}/diffstat/{sha}` with a read-only repository access token (`BITBUCKET_TOKEN`, encrypted Forge variable) in the `Authorization` header. Only the workspace, repository name and commit id. No Jira data. | File paths and change counts. At most 20 commits per delivery, 3 pages, 100 files per commit. |
+
+No other outbound host. GitHub webhooks include file lists, so no GitHub API call is made.
+
+**Consequence: not "Runs on Atlassian".** Any declared egress makes the app ineligible for the badge. This was a deliberate choice on Dec 17 (ADR-0002 amendment 2). Do not claim the badge in the listing, the Devpost text or the video.
+
+**Without the token:** if `BITBUCKET_TOKEN` is not set, no call is made and Bitbucket commits count as material (the PRD's fallback). The app still works; it is just less precise for Bitbucket.
+
+## Inbound
+
+One Forge web trigger (`code-webhook`) with static responses (202, 401, 500), so it returns no data. Bitbucket deliveries need the URL token (`WEBHOOK_URL_TOKEN`); GitHub deliveries need a valid HMAC-SHA256 signature (`WEBHOOK_SECRET`). "Simulate a push" on the Demo tab does not use the web trigger at all: it calls the same operation inside the app.
+
+## Modules (for reference)
+
+`jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created and updated, `ignoreSelf`), `webtrigger`, `consumer` (echo queue), `rovo:agent`, `action` (8), `rovo:mcp` (off per site until an admin enables it).
+
+## What remains for T-1701
+
+All of these change live sites or create public links, so each needs the user's go-ahead. Claude does not run them unasked.
+
+- [ ] **Final manifest review.** Merge any last branches, then re-read this page against `manifest.yml`. If the held Confluence branch is merged, add its two scopes here and in data-security.md and privacy-policy.md.
+- [ ] **`app.rovo` block.** Needed for `rovo:mcp` before Jan 5, 2027 (judging period). Forge CLI 14.2 rejects it: upgrade the CLI, then uncomment the block in `manifest.yml`.
+- [ ] **`forge lint`** clean on the final manifest (today: clean apart from the `app.rovo` warning).
+- [ ] **Production variables (user).** `forge variables set --encrypt -e production` for `WEBHOOK_SECRET`, `WEBHOOK_URL_TOKEN` and `BITBUCKET_TOKEN`. Use fresh values, not the development ones.
+- [ ] **Production deploy (user).** `forge deploy -e production`.
+- [ ] **Distribution link (user).** Developer console → the app → Distribution → share, which gives the install link for Devpost. TODO(user): paste it into devpost.md and listing.md.
+- [ ] **Second-site test (user).** Install from the link on a second, clean Jira Cloud site with no setup. Pass: the panel shows on an issue; project page → ChangeGuard → Demo → "Use demo data" finishes; the limit story shows a stale QA sign-off; "Simulate a push" makes the rounding story stale; Rovo answers if Rovo is on that site (T-1604: first tracked change in under 2 minutes).
+- [ ] **Keep it running** through judging (Jan 5 to Feb 3, 2027): no production deploy that changes scopes after submission, since that asks every site to re-consent.
