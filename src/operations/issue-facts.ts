@@ -3,8 +3,11 @@ import type { IssueData } from '../adapters/jira/issues';
 import type { IssueFacts } from '../core/assess';
 import type { Echo, IssueRecord } from '../core/types';
 
+/** A test: a Test issue type, a test link type, or a title starting "Test:" / "[Test]" (plain sites). */
 const isTest = (l: IssueData['links'][number]) =>
-  /test/i.test(l.issueType) || /test/i.test(l.relation);
+  /test/i.test(l.issueType) ||
+  /test/i.test(l.relation) ||
+  /^\s*(\[test\]|test\s*:)/i.test(l.title ?? '');
 /** This issue blocks / is depended on by the other issue → the other issue depends on it. */
 const isDependent = (l: IssueData['links'][number]) =>
   /^(blocks|is depended on by|is required by)$/i.test(l.relation.trim());

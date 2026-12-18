@@ -619,7 +619,7 @@ export const copy = {
     roundingLine: (key: string) =>
       `${key}: QA approved the rounding code. Simulate a push to change that code after sign-off.`,
     testsNotRecognised:
-      'This site has no "Test" issue type or test link type, so the demo tests are linked with "relates to" and ChangeGuard does not count them as tests.',
+      'This site has no "Test" issue type or test link type, so the demo tests are linked with "relates to". ChangeGuard still counts them as tests because their titles start with "Test:".',
     pushHeading: 'Simulate a push',
     pushIntro:
       'Sends a sample commit for the rounding story, as if it came from a repository webhook. It shows as repository demo/payment-service and is marked [simulated].',
