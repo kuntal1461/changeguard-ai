@@ -15,7 +15,13 @@ import { getRequirementHistory } from '../../operations/get-requirement-history'
 import { getRetestPlan } from '../../operations/get-retest-plan';
 import { listStaleApprovals } from '../../operations/list-stale-approvals';
 import { notifyApprovers } from '../../operations/notify-approvers';
-import { agentDeps, notifyDeps, remediationDeps, staleListDeps } from '../../operations/production-deps';
+import {
+  agentDeps,
+  notifyDeps,
+  remediationDeps,
+  siteUrlAsUser,
+  staleListDeps,
+} from '../../operations/production-deps';
 import { staleSignOffs } from '../../operations/stale-comment';
 import { copy } from '../../shared/copy';
 import {
@@ -61,7 +67,7 @@ const byIssue =
   async (payload: unknown): Promise<ActionResult> => {
     const key = issueKeyFrom(payload);
     if (!key.ok) return { ok: false, error: key.error };
-    const siteUrl = siteUrlFrom(payload);
+    const siteUrl = siteUrlFrom(payload) ?? (await siteUrlAsUser());
     return run(name, key.value, () =>
       op({ issueKey: key.value, ...(siteUrl ? { siteUrl } : {}) }, cloudIdFrom(payload)),
     );
@@ -98,7 +104,7 @@ export async function listStaleApprovalsAction(payload: unknown): Promise<Action
   if (bad || !project.ok || !fixVersion.ok || !band.ok || !drift.ok) {
     return { ok: false, error: bad?.error ?? e.failed };
   }
-  const siteUrl = siteUrlFrom(payload);
+  const siteUrl = siteUrlFrom(payload) ?? (await siteUrlAsUser());
   return run('listStaleApprovals', project.value, () =>
     listStaleApprovals(staleListDeps(), {
       projectKey: project.value,
@@ -118,7 +124,7 @@ export async function createRemediationTasksAction(
   if (!key.ok) return { ok: false, error: key.error };
   const accountId = accountIdFrom(context);
   if (!accountId) return { ok: false, error: e.noUser };
-  const siteUrl = siteUrlFrom(payload);
+  const siteUrl = siteUrlFrom(payload) ?? (await siteUrlAsUser());
   const confirmed = flagFrom(payload, 'confirmed', false);
   const shouldNotify = flagFrom(payload, 'notifyApprovers', true);
   return run('createRemediationTasks', key.value, async () => {

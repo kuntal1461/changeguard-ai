@@ -10,6 +10,7 @@ vi.mock('../../operations/production-deps', () => ({
   notifyDeps: () => world.deps,
   remediationDeps: () => world.deps,
   staleListDeps: () => ({ search: world.search, records: world.deps.records }),
+  siteUrlAsUser: async () => 'https://site-from-jira.atlassian.net',
 }));
 
 const actions = await import('./rovo-actions');
@@ -29,6 +30,14 @@ describe('Rovo actions', () => {
     expect(out).toMatchObject({
       ok: true,
       issue: { key: 'PAY-102', url: 'https://example.atlassian.net/browse/PAY-102' },
+    });
+  });
+
+  it('links to this site even when the chat has no issue open', async () => {
+    const out = await actions.getChangeImpactAction({ issueKey: 'PAY-102' });
+    expect(out).toMatchObject({
+      ok: true,
+      issue: { key: 'PAY-102', url: 'https://site-from-jira.atlassian.net/browse/PAY-102' },
     });
   });
 

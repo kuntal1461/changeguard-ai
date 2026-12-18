@@ -305,3 +305,15 @@ export function demoDeps(): DemoDeps {
     clockMs: () => Date.now(),
   };
 }
+
+/**
+ * The site address as the viewing user (Jira serverInfo), for Rovo answers whose context gives
+ * no issue or page URL: links then point at this site, never at a made-up one. Undefined on error.
+ */
+export async function siteUrlAsUser(): Promise<string | undefined> {
+  try {
+    return await createIssueAudience(jiraAs('user')).siteUrl();
+  } catch {
+    return undefined;
+  }
+}

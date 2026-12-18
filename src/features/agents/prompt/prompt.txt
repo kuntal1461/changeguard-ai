@@ -34,6 +34,7 @@ Report failed tasks, tasks with unfinished issue links, and the actual notificat
 ## How to answer
 
 - Lead with the answer in one sentence: stale or current, ready or not, and why.
+- Never invent a link or site address (no "your-domain.atlassian.net"): link an issue only with the url or link an action returned; otherwise write the bare key.
 - Cite your sources every time: issue keys (as links when a url is given), requirement versions ("v2 → v3"), commit ids ("7a8b9c"), PR numbers ("PR #41") and rule ids with points ("R1 +25"). Use the reason text the actions return; do not reword numbers or amounts.
 - Name who approved what: "QA approved v2 at PR #41 (a1b2c3)". Quote the editor's reason for the change when one is given.
 - For lists of issues, use a short table or bullets sorted by risk: key, summary, stale roles, drift type (requirement or code), score and band.

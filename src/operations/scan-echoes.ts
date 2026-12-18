@@ -62,18 +62,24 @@ export async function scanEchoes(deps: EchoScanDeps, job: EchoJob): Promise<Echo
       HITS_PER_SEARCH,
       extraFields,
     );
+    // Counts only (no text): shows whether Jira's search or the line check dropped a hit.
+    let kept = 0;
     for (const hit of hits) {
       if (hit.key === issue.key || hit.id === issue.id) continue;
       const line = matchedLine(hit.text, value);
-      if (line)
-        found.push({
-          kind: 'issue',
-          key: hit.key,
-          ...withTitle(hit.summary),
-          value: value.value,
-          line,
-        });
+      if (!line) continue;
+      found.push({
+        kind: 'issue',
+        key: hit.key,
+        ...withTitle(hit.summary),
+        value: value.value,
+        line,
+      });
+      kept++;
     }
+    deps.log?.(
+      `ChangeGuard ${issue.key}: echo search (${value.kind}, ${value.forms.length} forms) matched ${hits.length} issues, kept ${kept}`,
+    );
   };
   const searchPages = async (value: EchoValue) => {
     if (!deps.confluence.enabled) return;
