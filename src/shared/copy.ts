@@ -894,7 +894,7 @@ export const copy = {
       `${plural(n, 'change')}${sha ? `, last in ${sha.slice(0, 7)}` : ''}`,
     changedAfter: (role: string, from: number | undefined, to: number) =>
       from === undefined
-        ? `Changed after the ${role} sign-off`
+        ? `Added after the ${role} sign-off`
         : `Changed after the ${role} sign-off (v${from} → v${to})`,
     compare: 'Compare versions',
     open: 'Open page',

@@ -77,7 +77,9 @@ const ROLE: Partial<Record<EvidenceKind, string>> = {
 
 const label = (c: DesignChange) =>
   c.doc.kind === 'page'
-    ? `"${c.doc.title}" changed${c.from !== undefined ? ` (v${c.from} → v${c.to})` : ''}`
+    ? c.from !== undefined
+      ? `"${c.doc.title}" changed (v${c.from} → v${c.to})`
+      : `"${c.doc.title}" was added`
     : `${c.doc.title} changed in a commit`;
 
 /**
