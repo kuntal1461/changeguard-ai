@@ -38,4 +38,23 @@ describe('owningTeams (T-1501)', () => {
     ).toEqual([]);
     expect(log).toHaveLength(1);
   });
+
+  it('keeps teams from accessible projects when another project lookup fails', async () => {
+    const graph = new FakeTeamworkGraph();
+    graph.teams.set(jiraSpaceAri('c', '10000'), [{ id: 't1', name: 'Checkout' }]);
+    const record = pay102Assessed();
+    record.assessment!.impact.push({ kind: 'dependent', key: 'OTHER-4', action: 'Review' });
+    const failingProjects = {
+      projectId: async (key: string) => {
+        if (key === 'OTHER') throw new Error('not available');
+        return '10000';
+      },
+    };
+    expect(
+      await owningTeams(
+        { graph: { port: graph, cloudId: 'c' }, projects: failingProjects },
+        record,
+      ),
+    ).toMatchObject([{ id: 't1', name: 'Checkout' }]);
+  });
 });

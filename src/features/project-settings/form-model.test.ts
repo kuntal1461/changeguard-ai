@@ -11,6 +11,7 @@ describe('settings form model (T-1103)', () => {
     expect(form.statuses.pr).toBe('');
     expect(form.weights.R14).toBe('1');
     expect(form.highRiskPaths).toBe('');
+    expect(form.autoCommentHighRisk).toBe(false);
   });
 
   it('round-trips the defaults unchanged through the server check', () => {
@@ -18,7 +19,26 @@ describe('settings form model (T-1103)', () => {
       fromForm(toForm(DEFAULT_PROJECT_CONFIG)),
       DEFAULT_PROJECT_CONFIG,
     );
-    expect(r).toEqual({ ok: true, config: DEFAULT_PROJECT_CONFIG });
+    expect(r).toEqual({
+      ok: true,
+      config: { ...DEFAULT_PROJECT_CONFIG, autoCommentHighRisk: false },
+    });
+  });
+
+  it('round-trips enabling and disabling automatic comments', () => {
+    const form = toForm(DEFAULT_PROJECT_CONFIG);
+    const enabled = validateProjectSettings(
+      fromForm({ ...form, autoCommentHighRisk: true }),
+      DEFAULT_PROJECT_CONFIG,
+    );
+    expect(enabled.ok).toBe(true);
+    if (!enabled.ok) throw new Error('valid settings rejected');
+    expect(toForm(enabled.config).autoCommentHighRisk).toBe(true);
+    const disabled = validateProjectSettings(
+      fromForm({ ...toForm(enabled.config), autoCommentHighRisk: false }),
+      enabled.config,
+    );
+    expect(disabled).toMatchObject({ ok: true, config: { autoCommentHighRisk: false } });
   });
 
   it('sends high-risk paths one per line', () => {

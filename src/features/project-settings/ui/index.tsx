@@ -148,6 +148,18 @@ const SettingsPage = ({ initial }: { initial: SettingsView }) => {
       </Stack>
 
       <Stack space="space.100">
+        <Heading size="small">{t.notifications.heading}</Heading>
+        <Label labelFor="auto-comment">{t.notifications.autoComment}</Label>
+        <Toggle
+          id="auto-comment"
+          isChecked={form.autoCommentHighRisk}
+          onChange={() => set({ autoCommentHighRisk: !form.autoCommentHighRisk })}
+        />
+        <HelperMessage>{t.notifications.help}</HelperMessage>
+        <FieldError field="auto-comment" errors={errors} />
+      </Stack>
+
+      <Stack space="space.100">
         <Heading size="small">{t.gate.heading}</Heading>
         <Label labelFor="gate-enabled">{t.gate.enabled}</Label>
         <Toggle

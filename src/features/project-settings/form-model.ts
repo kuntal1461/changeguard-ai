@@ -4,7 +4,8 @@
  * tested without a UI. The server validates again (operations/update-project-settings.ts).
  */
 import { roleLabel } from '../../core/summary/property-summary';
-import type { EvidenceKind, ProjectConfig } from '../../core/types';
+import type { EvidenceKind } from '../../core/types';
+import type { ProjectConfigWithPolicy } from '../../operations/severity-policy';
 import {
   SIGN_OFF_KINDS,
   type ProjectSettingsInput,
@@ -23,6 +24,7 @@ export interface SettingsForm {
   gateEnabled: boolean;
   gateTargetStatus: string;
   gateAllowOverride: boolean;
+  autoCommentHighRisk: boolean;
 }
 
 /** Status names are stored lower-case (matching ignores case); show them in title case. */
@@ -33,7 +35,7 @@ const titleCase = (s: string) =>
     .map((w) => (ACRONYMS.has(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(' ');
 
-export function toForm(config: ProjectConfig): SettingsForm {
+export function toForm(config: ProjectConfigWithPolicy): SettingsForm {
   const statuses = Object.fromEntries(SIGN_OFF_KINDS.map((k) => [k, ''])) as Record<
     EvidenceKind,
     string
@@ -53,6 +55,7 @@ export function toForm(config: ProjectConfig): SettingsForm {
     gateEnabled: config.releaseGate.enabled,
     gateTargetStatus: config.releaseGate.targetStatus,
     gateAllowOverride: config.releaseGate.allowOverride,
+    autoCommentHighRisk: config.autoCommentHighRisk === true,
   };
 }
 
@@ -90,6 +93,7 @@ export function fromForm(form: SettingsForm): ProjectSettingsInput {
       targetStatus: form.gateTargetStatus,
       allowOverride: form.gateAllowOverride,
     },
+    autoCommentHighRisk: form.autoCommentHighRisk,
   };
 }
 

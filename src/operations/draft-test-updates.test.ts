@@ -28,7 +28,7 @@ describe('draftTestUpdates', () => {
       }),
     ]);
     expect(out.otherChanges.map((c) => c.field)).toEqual(['description']);
-    expect(out.testsToUpdate.map((t) => t.key)).toEqual(['PAY-110', 'PAY-111', 'PAY-112']);
+    expect(out.testsToUpdate.map((t) => t.key)).toEqual(['PAY-110', 'PAY-112']);
     expect(out.instructions).toContain('Given/When/Then');
   });
 

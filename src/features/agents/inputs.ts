@@ -98,6 +98,7 @@ export function cloudIdFrom(payload: unknown): string | undefined {
 
 /** The signed-in user from the function context. */
 export function accountIdFrom(context: unknown): string | undefined {
-  const id = (context as { accountId?: unknown } | undefined)?.accountId;
+  const trusted = context as { accountId?: unknown; principal?: { accountId?: unknown } } | undefined;
+  const id = trusted?.principal?.accountId ?? trusted?.accountId;
   return typeof id === 'string' && id ? id : undefined;
 }

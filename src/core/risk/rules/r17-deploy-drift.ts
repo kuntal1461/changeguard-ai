@@ -8,8 +8,11 @@ export const r17: Rule = {
   evaluate(ctx) {
     const shas = ctx.deploymentDrift?.shas ?? [];
     if (shas.length === 0) return null;
+    const lead = ctx.deploymentDrift?.inferred
+      ? 'Deployed code may include'
+      : 'Deployed code includes';
     return {
-      reason: `Deployed code includes ${plural(shas.length, 'commit')} not covered by QA evidence (${shas.join(', ')})`,
+      reason: `${lead} ${plural(shas.length, 'commit')} not covered by QA evidence (${shas.join(', ')})`,
     };
   },
 };

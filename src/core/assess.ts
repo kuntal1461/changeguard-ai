@@ -42,7 +42,7 @@ export interface IssueFacts {
   designDrift?: { reason: string };
   /** Linked design docs with their versions (FR-36); drives design drift and R16 (FR-37). */
   designDocs?: readonly DesignDoc[];
-  deploymentDrift?: { shas: readonly string[] };
+  deploymentDrift?: { shas: readonly string[]; inferred?: true };
   /** Linked tests, sub-tasks, children, dependents, pages and PR files for the impact set. */
   related?: Omit<ImpactSources, 'changedAcIds'>;
 }

@@ -111,6 +111,14 @@ describe('getReleaseReadiness', () => {
     const r = await getReleaseReadiness(deps, 'PAY');
     expect(r.canOverride).toBe(true);
     expect(r.rows[0]).toMatchObject({ blocksRelease: true, overridden: true });
+
+    await createConfigStore(kv).setProject('PAY', {
+      ...DEFAULT_PROJECT_CONFIG,
+      releaseGate: { enabled: true, targetStatus: 'Ready for Release', allowOverride: false },
+    });
+    const disabled = await getReleaseReadiness(deps, 'PAY');
+    expect(disabled.canOverride).toBe(false);
+    expect(disabled.rows[0]).toMatchObject({ blocksRelease: true, overridden: false });
   });
 });
 

@@ -40,7 +40,12 @@ export async function crossCheckWithGraph(
 
     let commits: GraphCommit[] = [];
     try {
-      commits = (await graph.port.developmentArtifacts(ari)).commits;
+      // The graph can reveal repository details that another issue viewer cannot access.
+      // Retain only the hash and timestamp needed to compare a recorded code baseline.
+      commits = (await graph.port.developmentArtifacts(ari)).commits.map(({ sha, at }) => ({
+        sha,
+        ...(at ? { at } : {}),
+      }));
     } catch (err) {
       deps.log?.(`ChangeGuard ${issue.key}: Teamwork Graph commits not read (${why(err)})`);
     }
@@ -50,6 +55,7 @@ export async function crossCheckWithGraph(
         (await graph.port.deployments(ari)).map((d: GraphDeployment) => ({
           ...(d.state ? { state: d.state } : {}),
           ...(d.at ? { at: d.at } : {}),
+          ...(d.commits ? { commits: d.commits } : {}),
         })),
       );
     } catch (err) {

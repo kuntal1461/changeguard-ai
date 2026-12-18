@@ -73,6 +73,7 @@ describe('Teamwork Graph cross-check (T-0408)', () => {
     const r = await currentRecord(deps(), '10118');
     expect(r.code.events.map((e) => e.sha)).toEqual(['7a8b9c0d1e2f3a4b']);
     expect(r.code.events[0]).toMatchObject({ class: 'material', type: 'push' });
+    expect(r.code.events[0]?.message).toBeUndefined();
     expect(r.evidence.find((e) => e.kind === 'qa')?.state).toBe('stale');
     expect(r.audit.some((a) => a.detail.includes('Teamwork Graph'))).toBe(true);
     expect(r.assessment?.rules.map((x) => x.id)).toContain('R13');
@@ -105,13 +106,32 @@ describe('Teamwork Graph cross-check (T-0408)', () => {
     const r = await currentRecord(deps(), '10118');
     const r17 = r.assessment?.rules.find((x) => x.id === 'R17');
     expect(r17?.reason).toBe(
-      'Deployed code includes 1 commit not covered by QA evidence (7a8b9c0)',
+      'Deployed code may include 1 commit not covered by QA evidence (7a8b9c0)',
     );
     // Stored without names; a later refresh as the app (no graph) keeps R17.
     expect(await graphChecks.get('10118')).toEqual({
       checkedAt: now,
       deployments: [{ state: 'SUCCESSFUL', at: '2026-12-15T12:00:00Z' }],
     });
+  });
+
+  it('uses exact deployment membership and saves only the needed facts', async () => {
+    graph.artifacts.set(ARI, { commits: [missed], pullRequests: [] });
+    graph.deploys.set(ARI, [
+      {
+        id: 'd1',
+        state: 'SUCCESSFUL',
+        at: '2026-12-15T12:00:00Z',
+        commits: [missed.sha],
+      },
+    ]);
+    const r = await currentRecord(deps(), '10118');
+    expect(r.assessment?.rules.find((rule) => rule.id === 'R17')?.reason).toBe(
+      'Deployed code includes 1 commit not covered by QA evidence (7a8b9c0)',
+    );
+    expect((await graphChecks.get('10118'))?.deployments).toEqual([
+      { state: 'SUCCESSFUL', at: '2026-12-15T12:00:00Z', commits: [missed.sha] },
+    ]);
   });
 
   it('hides itself when the graph is unavailable or not set up: no error, nothing changes', async () => {

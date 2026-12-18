@@ -45,5 +45,5 @@ export interface RiskContext {
   /** Design document drift (R16), with the reason already worded. */
   designDrift?: { reason: string };
   /** Deployed commits not covered by QA evidence (R17). */
-  deploymentDrift?: { shas: readonly string[] };
+  deploymentDrift?: { shas: readonly string[]; inferred?: true };
 }

@@ -1,0 +1,11 @@
+{
+  "name": "changeguard-bitbucket",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0"
+  }
+}

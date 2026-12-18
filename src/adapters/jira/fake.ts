@@ -75,6 +75,7 @@ export class FakeJiraTasks implements JiraTasksPort {
   readonly tasks: Array<NewTask & { key: string }> = [];
   readonly links: Array<[string, string]> = [];
   failOn?: string;
+  failLinkTo?: string;
   private next = 900;
 
   async createTask(task: NewTask): Promise<{ key: string }> {
@@ -85,7 +86,10 @@ export class FakeJiraTasks implements JiraTasksPort {
   }
 
   async linkRelates(fromKey: string, toKey: string): Promise<void> {
-    this.links.push([fromKey, toKey]);
+    if (this.failLinkTo === toKey) throw new Error('Jira 400');
+    if (!this.links.some(([from, to]) => from === fromKey && to === toKey)) {
+      this.links.push([fromKey, toKey]);
+    }
   }
 }
 

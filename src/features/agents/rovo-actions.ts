@@ -14,7 +14,9 @@ import { getCodeActivity } from '../../operations/get-code-activity';
 import { getRequirementHistory } from '../../operations/get-requirement-history';
 import { getRetestPlan } from '../../operations/get-retest-plan';
 import { listStaleApprovals } from '../../operations/list-stale-approvals';
-import { agentDeps, remediationDeps, staleListDeps } from '../../operations/production-deps';
+import { notifyApprovers } from '../../operations/notify-approvers';
+import { agentDeps, notifyDeps, remediationDeps, staleListDeps } from '../../operations/production-deps';
+import { staleSignOffs } from '../../operations/stale-comment';
 import { copy } from '../../shared/copy';
 import {
   accountIdFrom,
@@ -118,6 +120,7 @@ export async function createRemediationTasksAction(
   if (!accountId) return { ok: false, error: e.noUser };
   const siteUrl = siteUrlFrom(payload);
   const confirmed = flagFrom(payload, 'confirmed', false);
+  const shouldNotify = flagFrom(payload, 'notifyApprovers', true);
   return run('createRemediationTasks', key.value, async () => {
     const deps = remediationDeps();
     if (!confirmed) {
@@ -129,6 +132,7 @@ export async function createRemediationTasksAction(
         outcome: 'confirmation-needed',
         ...(siteUrl ? { link: `${siteUrl}/browse/${record.issueKey}` } : {}),
         wouldCreate: testsToRetest(record).map((t) => ({ test: t.key, title: t.title })),
+        wouldNotify: shouldNotify ? staleSignOffs(record).roles : [],
       };
     }
     const result = await createRemediationTasks(deps, {
@@ -136,6 +140,17 @@ export async function createRemediationTasksAction(
       confirm: true,
       accountId,
     });
+    // Preserve task results even if the optional comment fails. A retry is safe for both.
+    let notification: string = 'not-requested';
+    if (shouldNotify) {
+      try {
+        const notice = await notifyApprovers(notifyDeps(), { issueId: key.value, accountId });
+        notification = notice.outcome;
+      } catch (err) {
+        notification = 'failed';
+        console.error(`ChangeGuard could not notify approvers for ${key.value}`, err);
+      }
+    }
     return {
       issueKey: result.record.issueKey,
       confirmed: true,
@@ -143,6 +158,8 @@ export async function createRemediationTasksAction(
       created: result.created,
       existing: result.existing,
       failed: result.failed,
+      unlinked: result.unlinked,
+      notification,
       ...(siteUrl ? { link: `${siteUrl}/browse/${result.record.issueKey}` } : {}),
     };
   });

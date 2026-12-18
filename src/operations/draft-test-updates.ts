@@ -13,6 +13,7 @@ import {
   type TextChange,
 } from './citations';
 import { getChangeImpact, type ChangeImpact, type ChangeImpactDeps } from './get-change-impact';
+import { coversOnlyUnchanged } from './get-retest-plan';
 
 /** Fields worth a test: the acceptance criteria and the description. */
 const TESTABLE = new Set(['acceptanceCriteria', 'description', 'summary']);
@@ -38,7 +39,10 @@ export function testUpdateBrief({ record }: ChangeImpact, siteUrl?: string) {
       ...(conditions.length ? { conditions } : {}),
     };
   };
-  const tests = (record.assessment?.impact ?? []).filter((i) => i.kind === 'test' && i.key);
+  const criteria = changes.flatMap((c) => (c.criterion ? [c.criterion] : []));
+  const tests = (record.assessment?.impact ?? []).filter(
+    (i) => i.kind === 'test' && i.key && !coversOnlyUnchanged(i, criteria),
+  );
   return {
     issue: issueRef(record.issueKey, siteUrl),
     fromVersion: from,

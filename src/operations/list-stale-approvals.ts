@@ -73,12 +73,17 @@ export type StaleRow = ReturnType<typeof staleRow>;
 export async function listStaleApprovals(deps: StaleListDeps, input: StaleListInput) {
   const projectKey = input.projectKey.toUpperCase();
   const jql = staleJql({ ...input, projectKey });
-  const { issues: hits, truncated } = await deps.search.search(jql, STALE_LIST_MAX);
+  const [{ issues: hits, truncated }, versions] = await Promise.all([
+    deps.search.search(jql, STALE_LIST_MAX),
+    deps.search.projectVersions(projectKey),
+  ]);
   const rows: StaleRow[] = [];
+  let missingRecords = 0;
   await Promise.all(
     hits.map(async (hit) => {
       const record = await deps.records.load(projectKey, hit.id);
       if (!record) {
+        missingRecords++;
         deps.log?.(`ChangeGuard ${hit.key}: flagged stale in Jira but no stored record`);
         return;
       }
@@ -96,6 +101,12 @@ export async function listStaleApprovals(deps: StaleListDeps, input: StaleListIn
   );
 
   const byKey = new Map(hits.map((h) => [h.key, h]));
+  const knownVersions = versions.filter((v) => !v.released && !v.archived).map((v) => v.name);
+  const matchingVersions = input.fixVersion
+    ? knownVersions.filter((v) => v === input.fixVersion)
+    : knownVersions;
+  // A filtered or incomplete result cannot establish overall release readiness.
+  const readinessComplete = !truncated && !missingRecords && !input.band && !input.driftType;
   const readiness = releaseReadiness(
     rows.map((r) => ({
       fixVersions: fixVersionsOf(byKey.get(r.issue.key)!),
@@ -103,8 +114,10 @@ export async function listStaleApprovals(deps: StaleListDeps, input: StaleListIn
       drift: r.drift,
       staleRoles: r.staleRoles,
     })),
-    input.fixVersion ? [input.fixVersion] : [],
-  ).filter((r) => !input.fixVersion || r.fixVersion === input.fixVersion);
+    matchingVersions,
+  )
+    .filter((r) => !input.fixVersion || r.fixVersion === input.fixVersion)
+    .map((r) => ({ ...r, ready: r.ready && !readinessComplete ? null : r.ready }));
 
   return {
     projectKey,
@@ -117,6 +130,8 @@ export async function listStaleApprovals(deps: StaleListDeps, input: StaleListIn
     staleCount: rows.length,
     /** True when the search hit the limit, so more stale issues may exist. */
     truncated,
+    missingRecords,
+    readinessComplete,
     issues: rows,
     releaseReadiness: readiness,
   };

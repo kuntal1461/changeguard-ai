@@ -9,7 +9,7 @@ The manifest asks for eleven scopes: three for Jira and storage, two Confluence 
 | Scope | Why ChangeGuard needs it | Calls that use it | Could it be smaller? |
 | --- | --- | --- | --- |
 | `read:jira-work` | Read the story text and its history, so the app knows what changed and when. Read links, statuses, fix versions and permissions, so it knows the tests, the release and what the viewer may see. JQL for the project page, the Rovo actions and echo search. | `GET /rest/api/3/issue/{key}`, `/issue/{key}/changelog`, `/field`, `/status/{id}`, `/project/{key}`, `/project/{key}/versions`, `/issueLinkType`, `/mypermissions`, `/filter/my`; `POST /rest/api/3/search/jql`, `POST /rest/api/3/issue/bulkfetch` (drops linked issues the viewer cannot open) | No. Every read surface (panel, glance, project page, validator, Rovo, MCP, triggers) needs issue data. There is no narrower classic Jira read scope that covers changelogs and JQL. |
-| `write:jira-work` | Write the `changeguard` issue property (JQL search and board filters). After a person confirms: comments asking approvers to re-approve, retest tasks and their links, saved filters, remote links for confirmed link suggestions, and the demo issues from "Use demo data". | `PUT /issue/{key}/properties/changeguard`, `POST /issue`, `PUT /issue/{key}`, `POST /issue/{key}/comment`, `POST /issueLink`, `POST /issue/{key}/remotelink`, `POST /filter` | No. The issue property alone needs it. Every other write runs only after the user confirms, and is idempotent per story version and code state. |
+| `write:jira-work` | Write the `changeguard` issue property (JQL search and board filters). After a person confirms: comments asking approvers to re-approve, retest tasks and their links, saved filters, remote links for confirmed link suggestions, and the demo issues from "Use demo data". | `PUT /issue/{key}/properties/changeguard`, `POST /issue`, `PUT /issue/{key}`, `POST /issue/{key}/comment`, `POST /issueLink`, `POST /issue/{key}/remotelink`, `POST /filter` | No. The issue property alone needs it. User-initiated writes require confirmation. An admin may also opt in to the automatic High/Critical risk comment, which is off by default. Comments and tasks track completed writes by story version and code state. |
 | `storage:app` | Forge key-value storage: one capped record per issue, project settings, code connection health, link suggestion decisions, the code-area map, demo progress (`demo:{projectKey}`). | `@forge/kvs` | No. This is the app's only database. |
 | `read:page:confluence` | Read the title and version number of Confluence pages linked to an issue as design docs, so a page edit after sign-off is noticed. | `GET /wiki/api/v2/pages/{id}` | No. The version number is the only way to see that a linked page changed. |
 | `search:confluence` | CQL search: Confluence pages that still mention a value the story removed (echo search), and design doc suggestions for an issue. | `GET /wiki/rest/api/search` | No. CQL search needs this scope. |
@@ -23,7 +23,7 @@ The manifest asks for eleven scopes: three for Jira and storage, two Confluence 
 **Not requested, on purpose:**
 
 - No Confluence write scopes, and no `read:confluence-content.summary`: the two read scopes above cover page versions, titles and search excerpts.
-- No Teamwork Graph scopes. Owners and teams (T-1501, T-1502) and the Teamwork Graph cross-check (T-0408) are not built.
+- Teamwork Graph scopes are read-only. Publishing ChangeGuard findings to the graph (T-1502) is a separate platform-dependent task.
 - No `manage:jira-configuration`. The release gate is a `jira:workflowValidator` module; a Jira admin adds it to a transition by hand.
 - No `read:jira-user` or `report:personal-data`. The app stores account ids only, never display names or emails from Jira. *(TODO(user): confirm in the partner portal whether a personal-data reporting declaration is still asked for apps that store account ids. If it is, add the personal data reporting API and update data-security.md.)*
 
@@ -45,7 +45,7 @@ No other outbound host. GitHub webhooks include file lists, so no GitHub API cal
 
 ## Inbound
 
-One Forge web trigger (`code-webhook`) with static responses (202, 401, 500), so it returns no data. Bitbucket deliveries need the URL token (`WEBHOOK_URL_TOKEN`); GitHub deliveries need a valid HMAC-SHA256 signature (`WEBHOOK_SECRET`). "Simulate a push" on the Demo tab does not use the web trigger at all: it calls the same operation inside the app.
+The repository web trigger (`code-webhook`) uses static responses (202, 401, 500). Bitbucket deliveries need the URL token (`WEBHOOK_URL_TOKEN`); GitHub deliveries need a valid HMAC-SHA256 signature (`WEBHOOK_SECRET`). "Simulate a push" on the Demo tab calls the same operation inside the app. The optional `merge-qa-check` trigger returns a limited QA verdict per requested issue key when a separately encrypted `MERGE_CHECK_TOKEN` and `MERGE_CHECK_PROJECTS` allowlist are configured. The independent companion app uses Bitbucket repository/PR read scopes and Forge web-trigger host egress. See [companion setup](../../companion/bitbucket/README.md).
 
 ## Modules (for reference)
 
@@ -55,9 +55,9 @@ One Forge web trigger (`code-webhook`) with static responses (202, 401, 500), so
 
 All of these change live sites or create public links, so each needs the user's go-ahead. Claude does not run them unasked.
 
-- [ ] **Final manifest review.** Merge any last branches, then re-read this page against `manifest.yml`. If the held Confluence branch is merged, add its two scopes here and in data-security.md and privacy-policy.md.
-- [ ] **`app.rovo` block.** Needed for `rovo:mcp` before Jan 5, 2027 (judging period). Forge CLI 14.2 rejects it: upgrade the CLI, then uncomment the block in `manifest.yml`.
-- [ ] **`forge lint`** clean on the final manifest (today: clean apart from the `app.rovo` warning).
+- [ ] **Final manifest review.** Re-read this page, data-security.md and privacy-policy.md against the final `manifest.yml`. Verify any optional companion app separately.
+- [ ] **`app.rovo` block.** The metadata is documented but commented in `manifest.yml`: the installed Forge CLI 16.2.0 manifest validator rejects the field. Recheck a compatible release before Jan 5, 2027 and enable the block. The remaining main manifest passes full local schema validation; authenticated `forge lint` still needs Forge login.
+- [ ] **`forge lint`** clean on the final manifest using the updated CLI.
 - [ ] **Production variables (user).** `forge variables set --encrypt -e production` for `WEBHOOK_SECRET`, `WEBHOOK_URL_TOKEN` and `BITBUCKET_TOKEN`. Use fresh values, not the development ones.
 - [ ] **Production deploy (user).** `forge deploy -e production`.
 - [ ] **Distribution link (user).** Developer console → the app → Distribution → share, which gives the install link for Devpost. TODO(user): paste it into devpost.md and listing.md.

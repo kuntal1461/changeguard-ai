@@ -19,6 +19,7 @@ import { normaliseFields } from '../../src/core/requirement/normalise';
 import { snapshot } from '../../src/core/requirement/snapshot';
 import type { IssueRecord } from '../../src/core/types';
 import type { RemediationDeps } from '../../src/operations/create-remediation-tasks';
+import type { NotifyDeps } from '../../src/operations/notify-approvers';
 import { AC_MATCH_SIMILARITY } from '../../src/shared/config/defaults';
 import { PAY_102 } from './pay-102';
 import { pay102Assessed, pay118Assessed } from './records';
@@ -103,7 +104,7 @@ export function pay118ForAgent(): IssueRecord {
 }
 
 export interface AgentWorld {
-  deps: RemediationDeps;
+  deps: RemediationDeps & NotifyDeps;
   jira: FakeJira;
   search: FakeJiraSearch;
   tasks: FakeJiraTasks;

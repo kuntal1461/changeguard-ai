@@ -85,7 +85,7 @@ describe('Teamwork Graph adapter', () => {
   it('reads deployments with their state, time and environment', async () => {
     const { requester } = fakeRequester([
       {
-        body: conn('jiraWorkItemLinkedExternalDeployments', [
+        body: conn('jiraWorkItemDevelopmentArtifacts', [
           {
             __typename: 'ExternalDeployment',
             id: 'd1',
@@ -94,6 +94,7 @@ describe('Teamwork Graph adapter', () => {
             lastUpdatedAt: '2026-12-16T10:00:00Z',
             environment: { displayName: 'Production' },
           },
+          { __typename: 'ExternalCommit', id: 'c1' },
         ]),
       },
     ]);
@@ -106,6 +107,43 @@ describe('Teamwork Graph adapter', () => {
         environment: 'Production',
       },
     ]);
+  });
+
+  it('reads exact deployment membership using a registered query and ignores unrelated columns', async () => {
+    const { requester, calls } = fakeRequester([
+      {
+        body: conn('jiraWorkItemDevelopmentArtifacts', [
+          { __typename: 'ExternalDeployment', id: 'd1', state: 'SUCCESSFUL' },
+        ]),
+      },
+      {
+        body: conn('customQuery', [
+          {
+            columns: [
+              {
+                key: 'commit',
+                value: { data: { __typename: 'ExternalCommit', hash: 'ABCDEF1234' } },
+              },
+            ],
+          },
+          {
+            columns: [
+              {
+                key: 'other',
+                value: { data: { __typename: 'ExternalCommit', hash: 'BADBAD1234' } },
+              },
+            ],
+          },
+        ]),
+      },
+    ]);
+    expect(await createTeamworkGraph(requester, 'registered-key').deployments('ari:x')).toEqual([
+      { id: 'd1', state: 'SUCCESSFUL', commits: ['abcdef1234'] },
+    ]);
+    expect(calls[1]?.variables).toMatchObject({
+      queryKey: 'registered-key',
+      queryParams: { id: 'd1' },
+    });
   });
 
   it('reads teams linked to a Jira space', async () => {

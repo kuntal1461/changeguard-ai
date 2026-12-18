@@ -86,6 +86,9 @@ export const copy = {
     noImpact: 'Nothing else needs a look right now.',
     noEchoes: 'No other issue or page still mentions a removed value.',
     noRisk: 'No risk: every sign-off matches the current story and code.',
+    hiddenTestRisk: 'Linked tests need a check. Some test details are restricted.',
+    hiddenEchoRisk: 'Removed values appear elsewhere. Some matching items are restricted.',
+    hiddenDesignRisk: 'A linked design changed. Some design details are restricted.',
     noHistory: 'Nothing recorded yet.',
     before: 'Before',
     after: 'After',
@@ -180,16 +183,21 @@ export const copy = {
     cancel: 'Cancel',
     failed: 'That did not work. Try again.',
   },
-  /** "Create retest tasks" (T-1001). Each task is a Jira Task linked to the story. */
+  /** "Create retest tasks" (T-1001). Each task links to the story and the test. */
   remediation: {
     button: (n: number) => `Create retest tasks (${n})`,
     confirmTitle: 'Create retest tasks?',
     confirmBody: (tests: readonly string[]) =>
-      `ChangeGuard will create ${plural(tests.length, 'Task')} as you, one for each affected test (${someOf(tests)}), linked to this story with "relates to".`,
+      `ChangeGuard will create ${plural(tests.length, 'Task')} as you, one for each affected test (${someOf(tests)}), with "relates to" links to this story and the test.`,
     confirm: 'Create tasks',
     created: (tasks: readonly string[]) => `Created ${someOf(tasks)}.`,
-    partly: (tasks: readonly string[], failed: readonly string[]) =>
-      `Created ${someOf(tasks)}. Could not create a task for ${someOf(failed)}; try again to create only the missing ones.`,
+    partly: (tasks: readonly string[], failed: readonly string[], unlinked: readonly string[]) =>
+      [
+        `Retest tasks: ${someOf(tasks)}.`,
+        ...(failed.length ? [`Could not create a task for ${someOf(failed)}.`] : []),
+        ...(unlinked.length ? [`Could not finish linking ${someOf(unlinked)}.`] : []),
+        'Try again to finish the remaining tasks and links.',
+      ].join(' '),
     already: (tasks: readonly string[]) =>
       `Retest tasks already exist for this version and code: ${someOf(tasks)}.`,
     none: 'No linked tests need a retest right now.',
@@ -442,6 +450,11 @@ export const copy = {
       enabled: 'Block moving an issue on while High or Critical sign-offs are stale',
       targetStatus: 'Status the gate protects',
       allowOverride: 'Let project admins override the gate with a reason',
+    },
+    notifications: {
+      heading: 'Notifications',
+      autoComment: 'Automatically notify stale approvers for High or Critical risk',
+      help: 'Saving this option allows ChangeGuard to add a Jira comment mentioning stale approvers when a tracked change creates High or Critical risk. Each requirement version and code state is notified once.',
     },
     errors: {
       'status-map':

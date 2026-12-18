@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agentWorld, SITE } from '../../test/fixtures/agent';
+import { FakeJiraSearch } from '../adapters/jira/search';
 import { jqlString, listStaleApprovals, staleJql } from './list-stale-approvals';
 
 const hit = (id: string, key: string, summary: string) => ({
@@ -63,6 +64,8 @@ describe('listStaleApprovals', () => {
       { projectKey: 'PAY' },
     );
     expect(out.issues).toEqual([]);
+    expect(out.missingRecords).toBe(1);
+    expect(out.readinessComplete).toBe(false);
     expect(world.log.join()).toContain('PAY-999');
   });
 
@@ -74,5 +77,32 @@ describe('listStaleApprovals', () => {
       { projectKey: 'PAY', driftType: 'code' },
     );
     expect(out.issues.map((i) => i.issue.key)).toEqual(['PAY-118']);
+    expect(out.readinessComplete).toBe(false);
+  });
+
+  it('reports a known empty release, but never declares filtered or incomplete results ready', async () => {
+    const world = await agentWorld();
+    const versions = [{ id: '24', name: '2.4', released: false, archived: false }];
+    const search = new FakeJiraSearch([], versions);
+    const deps = { search, records: world.deps.records };
+    expect(await listStaleApprovals(deps, { projectKey: 'PAY' })).toMatchObject({
+      readinessComplete: true,
+      releaseReadiness: [{ fixVersion: '2.4', ready: true }],
+    });
+    expect(
+      await listStaleApprovals(deps, { projectKey: 'PAY', fixVersion: 'unknown' }),
+    ).toMatchObject({
+      releaseReadiness: [],
+    });
+    expect(await listStaleApprovals(deps, { projectKey: 'PAY', band: 'Critical' })).toMatchObject({
+      readinessComplete: false,
+      releaseReadiness: [{ fixVersion: '2.4', ready: null }],
+    });
+    search.issues = [hit('999', 'PAY-999', 'Missing')];
+    expect(await listStaleApprovals(deps, { projectKey: 'PAY' })).toMatchObject({
+      readinessComplete: false,
+      missingRecords: 1,
+      releaseReadiness: [{ fixVersion: '2.4', ready: null }],
+    });
   });
 });

@@ -27,17 +27,16 @@ export async function owningTeams(deps: TeamDeps, record: IssueRecord): Promise<
   const { graph, projects } = deps;
   if (!graph || !projects) return [];
   const byProject = new Map<string, TeamRef[]>();
-  try {
-    for (const key of projectsToAsk(record.projectKey, record.assessment, MAX_TEAM_PROJECTS)) {
+  for (const key of projectsToAsk(record.projectKey, record.assessment, MAX_TEAM_PROJECTS)) {
+    try {
       const id = await projects.projectId(key);
       if (!id) continue;
       byProject.set(key, await graph.port.teamsForSpace(jiraSpaceAri(graph.cloudId, id)));
+    } catch (err) {
+      deps.log?.(
+        `ChangeGuard ${record.issueKey}: Teamwork Graph teams for ${key} not read (${err instanceof Error ? err.message : String(err)})`,
+      );
     }
-  } catch (err) {
-    deps.log?.(
-      `ChangeGuard ${record.issueKey}: Teamwork Graph teams not read (${err instanceof Error ? err.message : String(err)})`,
-    );
-    return [];
   }
   return teamsToTell(record.issueKey, record.assessment, byProject);
 }

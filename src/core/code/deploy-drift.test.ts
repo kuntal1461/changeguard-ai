@@ -28,7 +28,7 @@ const events = [
 describe('deploymentDrift (R17)', () => {
   it('lists commits after QA sign-off that a successful deployment contains (by time)', () => {
     const d = deploymentDrift([qa], events, [{ state: 'SUCCESSFUL', at: '2026-12-15T10:00:00Z' }]);
-    expect(d).toEqual({ shas: ['7a8b9c0'] });
+    expect(d).toEqual({ shas: ['7a8b9c0'], inferred: true });
   });
 
   it('uses the deployment commit list when the graph gives one', () => {
@@ -36,6 +36,14 @@ describe('deploymentDrift (R17)', () => {
       { state: 'successful', at: '2026-12-15T10:00:00Z', commits: ['99aa88bb77cc'] },
     ]);
     expect(d).toEqual({ shas: ['99aa88b'] });
+  });
+
+  it('does not infer membership when a registered query returned an empty commit list', () => {
+    expect(
+      deploymentDrift([qa], events, [
+        { state: 'SUCCESSFUL', at: '2026-12-16T00:00:00Z', commits: [] },
+      ]),
+    ).toBeUndefined();
   });
 
   it('ignores failed or unknown deployments, and commits in the approved code', () => {
@@ -60,7 +68,7 @@ describe('deploymentDrift (R17)', () => {
   it('counts from the newest QA sign-off and from a later dismissal', () => {
     const newer = { ...qa, id: 'e2', at: '2026-12-15T10:00:00Z' };
     const ok = [{ state: 'SUCCESSFUL', at: '2026-12-16T00:00:00Z' }];
-    expect(deploymentDrift([qa, newer], events, ok)).toEqual({ shas: ['99aa88b'] });
+    expect(deploymentDrift([qa, newer], events, ok)).toEqual({ shas: ['99aa88b'], inferred: true });
     const dismissed: Evidence = {
       ...qa,
       dismissal: {
@@ -71,6 +79,6 @@ describe('deploymentDrift (R17)', () => {
         prior: { state: 'stale' },
       },
     };
-    expect(deploymentDrift([dismissed], events, ok)).toEqual({ shas: ['99aa88b'] });
+    expect(deploymentDrift([dismissed], events, ok)).toEqual({ shas: ['99aa88b'], inferred: true });
   });
 });

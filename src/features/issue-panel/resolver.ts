@@ -196,15 +196,22 @@ resolver.define('createRetestTasks', async ({ context }): Promise<ActionResponse
     const r = await createRemediationTasks(remediationDeps(), { ...w, confirm: true });
     if (r.outcome === 'nothing-to-retest')
       return { message: copy.remediation.none, tone: 'information' };
+    if (r.unlinked.length || r.failed.length)
+      return {
+        message: copy.remediation.partly(
+          [...r.created, ...r.existing].map((t) => t.task),
+          r.failed,
+          r.unlinked.map((t) => t.task),
+        ),
+        tone: 'information',
+      };
     if (r.outcome === 'already-created')
       return {
         message: copy.remediation.already(r.existing.map((t) => t.task)),
         tone: 'information',
       };
     const tasks = r.created.map((t) => t.task);
-    return r.failed.length
-      ? { message: copy.remediation.partly(tasks, r.failed), tone: 'information' }
-      : { message: copy.remediation.created(tasks), tone: 'success' };
+    return { message: copy.remediation.created(tasks), tone: 'success' };
   });
 });
 

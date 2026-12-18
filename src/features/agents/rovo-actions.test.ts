@@ -7,6 +7,7 @@ let world: AgentWorld;
 
 vi.mock('../../operations/production-deps', () => ({
   agentDeps: () => world.deps,
+  notifyDeps: () => world.deps,
   remediationDeps: () => world.deps,
   staleListDeps: () => ({ search: world.search, records: world.deps.records }),
 }));
@@ -69,6 +70,24 @@ describe('Rovo actions', () => {
     );
     expect(done).toMatchObject({ ok: true, outcome: 'created' });
     expect(world.comments.comments).toHaveLength(0);
+  });
+
+  it('previews the approvers and sends the optional comment once on confirmation', async () => {
+    const context = { accountId: 'qa-lead' };
+    const preview = await actions.createRemediationTasksAction({ issueKey: 'PAY-102' }, context);
+    expect(preview).toMatchObject({ ok: true, wouldNotify: expect.arrayContaining(['QA']) });
+    expect(world.comments.comments).toHaveLength(0);
+
+    const input = { issueKey: 'PAY-102', confirmed: true };
+    expect(await actions.createRemediationTasksAction(input, context)).toMatchObject({
+      ok: true,
+      notification: 'notified',
+    });
+    expect(await actions.createRemediationTasksAction(input, context)).toMatchObject({
+      ok: true,
+      notification: 'already-notified',
+    });
+    expect(world.comments.comments).toHaveLength(1);
   });
 
   it('every read action returns data for PAY-102', async () => {

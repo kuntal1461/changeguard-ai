@@ -1,5 +1,5 @@
 /**
- * Retest tasks (T-1001): create a Task and link it to the story with "Relates". Written as the
+ * Retest tasks (T-1001): create a Task and link it to the story and test with "Relates". Written as the
  * user (asUser), so the task is theirs and Jira checks they may create issues and links.
  * Uses the existing write:jira-work scope.
  */
@@ -17,7 +17,7 @@ export interface NewTask {
 export interface JiraTasksPort {
   /** Creates a Task; returns its key. */
   createTask(task: NewTask): Promise<{ key: string }>;
-  /** Links two issues with the "Relates" link type ("relates to" both ways). */
+  /** Links two issues with "Relates"; Jira treats repeated requests as successful. */
   linkRelates(fromKey: string, toKey: string): Promise<void>;
 }
 

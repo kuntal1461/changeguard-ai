@@ -4,7 +4,7 @@ Paste section by section into the Devpost form. Fill every `TODO(user)`. Before 
 
 **Deadline:** Tue Dec 22, 2026, 12:00 pm PT / 3:00 pm EST = **Wed Dec 23, 1:30 am IST**. Submit a day early.
 
-**Do not claim** (not built): Confluence design-document tracking, owners and teams from Teamwork Graph, echoes in Confluence pages, the Bitbucket merge check, deployment drift, "Runs on Atlassian".
+**Status for submission:** Verify Confluence design tracking, Confluence echoes, Teamwork Graph enrichment, deployment drift and the optional Bitbucket merge check on the recording and judge sites before including them in the final feature list. The main app uses Bitbucket API egress.
 
 ## Project basics
 
@@ -14,8 +14,8 @@ Paste section by section into the Devpost form. Fill every `TODO(user)`. Before 
 | Tagline (elevator pitch) | Know when a Jira sign-off no longer covers the story or the code. |
 | Category | **Apps for Software Teams** |
 | Bonus prize (primary) | **Best Agents with Rovo** |
-| Other bonus materials (a submission can win at most one bonus) | Best app with Atlassian MCP *(only if T-1404 passes live)*; Best Marketplace published app *(listing or review ticket link)*. Do not enter Teamwork Graph: not built. |
-| Built with | Atlassian Forge, Jira Cloud, Rovo, Bitbucket Cloud, TypeScript, Forge UI Kit, Vitest |
+| Other bonus materials (a submission can win at most one bonus) | Best app with Atlassian MCP *(only if T-1404 passes live)*; Best Marketplace published app *(listing or review ticket link)*. Teamwork Graph materials require a successful live check of T-1501/T-0408. |
+| Built with | Atlassian Forge, Jira Cloud, Confluence, Teamwork Graph, Rovo, Bitbucket Cloud, TypeScript, Forge UI Kit, Vitest |
 | Video | TODO(user): public YouTube URL |
 | Install link | TODO(user): Forge distribution link from the production environment (T-1701) |
 | Repository (if asked) | TODO(user): public repo URL, or "private, available to judges on request" |
@@ -37,7 +37,7 @@ Paste section by section into the Devpost form. Fill every `TODO(user)`. Before 
 - Seven read actions (`GET`) and one write action (`CREATE`): get-change-impact, list-stale-approvals, get-requirement-history, get-code-activity, get-retest-plan, find-echoes, draft-test-updates, create-remediation-tasks.
 - Every action runs **as the user**, so the agent never shows an issue the user cannot open.
 - The actions call the same shared operations as the issue panel and project page, so the agent and the UI give the same answer from the same rules. The agent explains; it does not decide. Scores come from the deterministic rule engine, and answers cite issue keys, commit ids and rule ids.
-- `find-echoes` returns the other Jira issues that still mention a removed value (Jira only; Confluence search is not switched on).
+- `find-echoes` returns the other Jira issues that still mention a removed value and permitted Confluence page matches when that integration is available.
 - The actions are reusable: other Rovo agents can call them, and the same eight are exposed as MCP tools through `rovo:mcp` (off per site until an admin enables it).
 
 **Materials to show judges.**
@@ -63,7 +63,7 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 - **Code connection.** A project page tab shows whether each repository is delivering and how many recent commits name an issue, with setup steps. Commits without an issue key get suggested issues with a confidence level and the reason; people confirm or reject them. Stories with no linked code get "likely code areas" learned from their components.
 - **Sign-offs** come from status changes ("QA Approved", "PO Approved", "UAT Passed", found by name), from pull request events, or from a "Sign off" button in the panel.
 - **Issue panel and sidebar.** A two-lane timeline (story versions and code), a headline ("QA sign-off is stale"), and tabs for what changed, code, impact, risk and history. The sidebar status gives the answer without opening the panel.
-- **Echoes.** When a story drops a value, such as the old limit "1,00,000", ChangeGuard searches the project's other issues in every number form and lists the ones that still say it.
+- **Echoes.** When a story drops a value, such as the old limit "1,00,000", ChangeGuard searches the project's other issues in every number form and lists the ones that still say it. Confluence page matches are available when the site grants the relevant access.
 - **Explainable risk.** A 0–100 score from named rules, each with points and a sentence. "Not relevant here" lowers a rule's weight for the project, with undo.
 - **Actions, after confirmation.** Notify approvers, create retest tasks (once per change, never duplicated), re-approve, or mark a change as not material with a reason.
 - **Project page.** Readiness per fix version, a filterable table of stale sign-offs, history per issue; exports: a CSV audit export, a release sign-off pack and a release notes draft.
@@ -74,13 +74,13 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 
 ## How we built it
 
-- **One Forge app**, UI Kit (`render: native`) on the Node.js 22 runtime. Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created/updated, ignoring the app's own events), `webtrigger` (code webhooks, static responses), `consumer` (echo search queue), `rovo:agent`, eight `action` modules, `rovo:mcp`.
+- **Main Jira Forge app**, UI Kit (`render: native`) on the Node.js 22 runtime. Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created/updated, ignoring the app's own events), `webtrigger` (code webhooks and an authenticated optional QA verdict endpoint), `consumer` (echo search queue), `rovo:agent`, eight `action` modules, `rovo:mcp`.
 - **A pure rule engine** (`src/core/`): no Forge imports, no network, no clock. Time is passed in. It covers text normalisation, acceptance-criteria items that keep their ids across rewording, line and word diffs, number parsing (₹1,00,000 = 100000, lakh/crore, %, units), the materiality classifier, issue-key matching, file path patterns, code drift, the sign-off lifecycle, link inference and rules R1–R17.
 - **Feature folders on a shared operations layer.** The panel, project page, validator, Rovo actions and MCP tools all call the same operations, so they never disagree (ADR-0001). "Simulate a push" calls the same operation the real webhook uses.
 - **Tests first for the engine.** TODO(user): test count from `npm test` *(771 on Dec 17)*, including golden tests that reproduce both worked examples exactly: PAY-102 requirement drift scores Critical and PAY-118 code drift scores 76 High, rule by rule.
 - **Storage** in Forge's key-value store, one capped record per issue (20 versions, 50 code events, 50 history entries, 10 echoes, 100 files per commit), and a small indexed issue property for JQL.
 - **Who it acts as:** UI, Demo tab and agent act as the user; only triggers, the webhook, the echo worker and the validator act as the app.
-- **Scopes:** `read:jira-work`, `write:jira-work`, `storage:app`, and one egress host, `api.bitbucket.org` (see scopes.md).
+- **Scopes:** Jira read/write, app storage, Confluence read/search, and read-only Teamwork Graph queries. The main app declares `api.bitbucket.org` for read-only file-list requests (see scopes.md).
 
 ## Challenges we ran into
 
@@ -106,20 +106,18 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 
 ## What's next for ChangeGuard
 
-- Echoes in Confluence pages, not only Jira issues.
-- Teamwork Graph: name the owners and teams of affected work.
-- Design documents as sign-offs: design review on a Confluence page version.
+- Complete live verification of Confluence echoes, design-document sign-offs and Teamwork Graph enrichment.
 - Per-site webhook secrets, so every team can connect its own repository from the Code connection tab.
-- A Bitbucket merge check that warns before a merge makes QA's sign-off stale.
-- Deployment drift: flag a production build that contains code QA never approved.
+- Run registration and live checks of the optional Bitbucket companion app’s issue-key and QA retest merge checks.
+- Validate deployment drift against real eligible deployment records.
 
 ## Instructions for judges
 
-No repository and no configuration are needed. Everything below runs on your own Jira Cloud site in about five minutes. You need to be an admin of one Jira Software project (company-managed or team-managed; a new empty project is best).
+The in-app demo requires a Jira Cloud site and a project admin; repository setup is optional. Allow several minutes for the core demo and additional time for the optional integrations. You need to be an admin of one Jira Software project (company-managed or team-managed; a new empty project is best).
 
 1. **Install.** Open TODO(user): install link, and install ChangeGuard on your Jira Cloud site.
 2. **Open the project page.** In your project's sidebar, open **ChangeGuard** (under Apps if the sidebar groups them). Choose the **Demo** tab.
-3. **Use demo data.** Click **Use demo data**, then **Add demo data** in the dialog. ChangeGuard creates 8 issues as you (all labelled `changeguard-demo`), edits the limit story twice and records sign-offs from you. It takes under a minute; if it stops part way, click again and it carries on. Running it twice creates nothing new.
+3. **Use demo data.** Click **Use demo data**, then **Add demo data** in the dialog. ChangeGuard creates 8 issues as you (all labelled `changeguard-demo`), edits the limit story twice and records sign-offs from you. Allow up to two minutes; if it stops part way, click again and it carries on. Running it twice creates nothing new.
 4. **Story change.** Click **Open** next to "Implement payment transaction limit". The ChangeGuard panel says the **QA sign-off is stale**: QA approved v2 (₹1,00,000) and the story is now v3 (₹50,000, premium customers exempt). Look at:
    - **What changed**: the number struck and replaced, the new exemption.
    - **Impact**: the three linked tests to rerun. On a site without a "Test" issue type they are linked with "relates to" and still count as tests, because their titles start with "Test:".
@@ -135,19 +133,21 @@ No repository and no configuration are needed. Everything below runs on your own
 11. **Release gate (optional, company-managed project).** Project settings → ChangeGuard: switch the gate on and choose a status such as "Ready for Release". Then add the "ChangeGuard release gate" validator to that transition in the workflow editor. Moving a story with a stale High or Critical sign-off to that status is blocked.
 12. **MCP (optional).** Atlassian Administration → Apps → Connected apps → enable ChangeGuard's MCP tools, then connect an MCP client to `https://mcp.atlassian.com/forge/<appId>`. TODO(user): fill in the app id from the production app, and remove this step if T-1404 does not pass live.
 
+**Optional Bitbucket merge checks.** The companion must be installed separately and configured by the administrators as described in [the companion README](../../companion/bitbucket/README.md). The in-app judge demo uses Jira only.
+
 **Cleaning up.** Search `labels = changeguard-demo` and delete the demo issues.
 
 **Connecting a real repository.** The **Code connection** tab shows project admins the webhook address and setup steps for Bitbucket Cloud and GitHub. The address needs a secret token held by the app's administrators, so judges should use **Simulate a push**, which exercises the same code path. TODO(user): decide whether to offer judges a token on request, or leave this sentence as is.
 
 ## How it meets the technology requirement
 
-ChangeGuard is a single Atlassian Forge app built during the hackathon period. It integrates **Jira** (issue panel, sidebar, project page, project settings, workflow validator, issue triggers, indexed issue property), **Rovo** (an agent and eight actions) and the **Atlassian MCP server** (`rovo:mcp`), and receives code activity from **Bitbucket Cloud** (and GitHub) through a Forge web trigger. Data is stored in Forge storage. Forge LLM is not used. The app makes one outbound call, to `api.bitbucket.org` for commit file lists, so it is not "Runs on Atlassian".
+ChangeGuard’s Jira app was built on Atlassian Forge during the hackathon period. It integrates **Jira** (issue panel, sidebar, project page, project settings, workflow validator, issue triggers, indexed issue property), **Rovo** (an agent and eight actions) and the **Atlassian MCP server** (`rovo:mcp`), and receives code activity from **Bitbucket Cloud** (and GitHub) through a Forge web trigger. It also reads permitted Confluence page metadata and search matches and Teamwork Graph data. Data is stored in Forge storage. Forge LLM is not used. The app makes one outbound call, to `api.bitbucket.org` for commit file lists, so it is not "Runs on Atlassian".
 
 ## Submission checklist (from requirements.md §1 and §8)
 
 - [ ] Category: Apps for Software Teams
 - [ ] Installation link (Forge distribution, production environment) tested on a second, clean site with no setup, following the judge instructions above word for word (T-1701)
-- [ ] App keeps working on judges' sites through the judging period, Jan 5 – Feb 3, 2027 (`app.rovo` added to the manifest before Jan 5 for `rovo:mcp`; needs a newer Forge CLI)
+- [ ] App keeps working on judges' sites through the judging period, Jan 5 – Feb 3, 2027 (enable `app.rovo` before Jan 5; verified CLI 16.2.0 schema currently rejects it, so recheck a compatible CLI release)
 - [ ] Judge instructions cover every configuration step and integration, including how to see code drift without our secrets (Simulate a push)
 - [ ] Demo video under 5 minutes, public on YouTube, shows the app working as installed, no unlicensed music or third-party trademarks (T-1704)
 - [ ] Bonus entry named with materials: Best Agents (manifest excerpt, video segment, screenshot)

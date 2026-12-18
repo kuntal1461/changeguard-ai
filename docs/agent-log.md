@@ -21,6 +21,16 @@ Entry format:
 
 
 
+## 2026-12-18 — Five independent Forge workstreams
+
+- Notification and remediation: project-admin automatic notification toggle, affected-test selection, both story and test links, retry of missing links, truthful partial-failure reporting.
+- Bitbucket: optional companion merge checks and separate authenticated, allowlisted Jira verdict endpoint. Local tests and schema validated; separate registration and development install pending.
+- Teamwork Graph: corrected deployment query, exact membership when available, clear inference wording, limited graph-derived metadata, resilient team lookup. Publishing findings requires permission and deletion synchronization; no connector deployed.
+- Rovo/MCP: confirmed optional notification and trusted principal context; readiness completeness, affected draft criteria, restricted page and risk citations, and missing historic text handled. CLI 16.2.0 was validated locally using a temporary compatible Node runtime. Its manifest schema rejects `app.rovo`; the metadata stays commented until a compatible schema is available.
+- Release QA: ignore previous overrides when overrides disabled, competitive research added to PRD and source, updated submission and security drafts.
+- Integrated local verification: `npm run check` passed (932 tests across 123 files, TypeScript and ESLint); main and companion schema checks passed (the latter with a temporary placeholder registration ID). Authenticated `forge lint` was blocked by missing Forge login.
+- Live testing is sequential: first disposable PAY Story, QA sign-off, edit the number, measure the stale update and collect the actual issue key and screenshot. Do not close live checks without the user's result.
+
 ## 2026-12-17 (late) — Claude (lead) + build agents — M4/M5/M6/M7 in parallel
 **Done:**
 - Parallel agents built, and the lead merged, checked (771 tests, forge lint clean apart from the `app.rovo` warning) and deployed to development (4.5.0):

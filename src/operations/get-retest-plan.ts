@@ -70,7 +70,7 @@ function reasonFor(record: IssueRecord, item: ImpactItem, changed: readonly stri
 }
 
 /** True when the test names the criteria it covers and none of them changed. */
-const coversOnlyUnchanged = (item: ImpactItem, changed: readonly string[]) =>
+export const coversOnlyUnchanged = (item: ImpactItem, changed: readonly string[]) =>
   item.kind === 'test' &&
   changed.length > 0 &&
   (item.covers?.length ?? 0) > 0 &&

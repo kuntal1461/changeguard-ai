@@ -2,7 +2,7 @@
 
 Draft copy for the Atlassian Marketplace listing (free app, Jira Cloud). Check every field's length limit in the partner portal when you paste; trim the long description first if needed.
 
-**Claim rule.** The listing describes only what is built and deployed. Status comes from `docs/features.md` on Dec 18, 2026. Most features are built and deployed to development, with live checks still pending (`[~]`). Before you submit, confirm each claim works on the production install. Not built, so not in this listing: Confluence design-document tracking, owners and teams from Teamwork Graph, echoes in Confluence pages, the Bitbucket merge check, deployment drift.
+**Claim rule.** The listing describes only what is built and deployed. Status comes from `docs/features.md` on Dec 18, 2026. Most features are built and deployed to development, with live checks still pending (`[~]`). Before you submit, confirm each claim works on the production install. Include additional Confluence and Teamwork Graph features, deployment drift and the separate optional Bitbucket merge-check app only after their live checks pass.
 
 `TODO(user)` marks every value only you can fill in.
 

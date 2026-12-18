@@ -209,7 +209,7 @@ export async function getReleaseReadiness(
   const hits = await loadRecords(deps.records, projectKey, found.issues, deps.log);
 
   const gate = config.releaseGate;
-  if (gate.enabled) {
+  if (gate.enabled && gate.allowOverride) {
     await Promise.all(
       hits.map(async (hit) => {
         const blockers = gateBlockers(hit.record);

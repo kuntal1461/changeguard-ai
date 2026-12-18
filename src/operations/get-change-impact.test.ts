@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pay102Assessed } from '../../test/fixtures/records';
 import { FakeJira } from '../adapters/jira/fake';
+import { FakeConfluencePages } from '../adapters/confluence/fake';
 import type { IssueData } from '../adapters/jira/issues';
 import { FakeVisibility, type IssueVisibilityPort } from '../adapters/jira/visibility';
 import { createConfigStore } from '../adapters/storage/config';
+import { createDesignStore } from '../adapters/storage/design-docs';
 import { MemoryStore } from '../adapters/storage/memory';
 import { createRecordStore, type RecordStore } from '../adapters/storage/records';
 import { normaliseFields } from '../core/requirement/normalise';
@@ -92,6 +94,8 @@ describe('withoutHidden', () => {
     ]);
     expect(a.echoes.map((e) => e.key ?? e.title)).toEqual(['Payment limits spec']);
     expect(hidden).toBe(2);
+    expect(a.rules.find((r) => r.id === 'R7')?.reason).not.toContain('PAY-110');
+    expect(a.rules.find((r) => r.id === 'R11')?.reason).not.toContain('PAY-130');
   });
 });
 
@@ -128,5 +132,38 @@ describe('getChangeImpact', () => {
     await getChangeImpact(deps(new FakeVisibility(new Set())), '10102');
     const stored = await records.load('PAY', '10102');
     expect(stored!.assessment!.impact).toHaveLength(8);
+  });
+
+  it('rechecks stored Confluence page visibility and removes restricted citations', async () => {
+    const stored = storedPay102();
+    const assessment = stored.assessment!;
+    const page = assessment.impact.find((i) => i.kind === 'page')!;
+    page.pageId = '9001';
+    const echo = assessment.echoes.find((e) => e.kind === 'page')!;
+    echo.pageId = '9001';
+    await records.save(stored);
+    const pages = new FakeConfluencePages();
+    const withPages = {
+      ...deps(new FakeVisibility()),
+      design: { store: createDesignStore(kv), pages },
+    };
+    const restricted = await getChangeImpact(withPages, '10102');
+    expect(restricted.record.assessment!.impact).not.toContainEqual(page);
+    expect(restricted.record.assessment!.echoes).not.toContainEqual(echo);
+    expect(restricted.record.assessment!.rules.find((r) => r.id === 'R11')?.reason).not.toContain(
+      'Payment limits spec',
+    );
+    expect(restricted.record.assessment!.score).toBe(94);
+    expect(pages.reads).toBe(1);
+    pages.put({
+      pageId: '9001',
+      title: 'Payment limits spec',
+      version: 1,
+      at: '2026-12-16T09:00:00Z',
+    });
+    const allowed = await getChangeImpact(withPages, '10102');
+    expect(allowed.record.assessment!.impact).toContainEqual(page);
+    expect(allowed.record.assessment!.echoes).toContainEqual(echo);
+    expect(allowed.record.assessment!.score).toBe(94);
   });
 });

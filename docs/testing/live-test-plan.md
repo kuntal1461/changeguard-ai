@@ -5,7 +5,7 @@ Live checks for every task marked `[~]` in [features.md](../features.md), run on
 - Site: `https://kuntal1461.atlassian.net`, Jira project **PAY**
 - Bitbucket: workspace `changeguard-demo`, repository `payment-service`
 - Who runs it: you, by pasting one **run** at a time into Claude web (a browser agent signed in as you, a PAY project admin)
-- Never on the production environment. Nothing here needs `forge install --upgrade`.
+- Never on the production environment. The original runs target the existing development install. New modules require a development deploy and, if Forge requests it, an install upgrade before their live checks.
 
 ## How to use this plan
 
@@ -508,16 +508,25 @@ Look for: the delivery accepted (202), the commit linked to `{ROUND}`, file list
 
 ## Blocked until the user decides
 
-- **Rovo agent, actions and MCP (T-1004 full check, T-1402, T-1403, T-1404):** Rovo is not active on the site. Unblocked by activating Rovo on kuntal1461.atlassian.net (Atlassian Administration > Apps / Rovo), then asking the ChangeGuard agent "Is release 2.4 ready?"; for MCP, also upgrade the Forge CLI to 16.2+, uncomment `app.rovo`, deploy, and enable the MCP server for the installation in admin.
-- **Confluence design docs and Confluence echoes (T-1201 to T-1203, Confluence part of T-0703 and T-1204):** need the scopes `read:page:confluence` and `search:confluence`, the app installed on Confluence, and `forge install --upgrade` on the dev site. Unblocked by your yes to that reinstall.
-- **Teamwork Graph (T-0408, T-1501, T-1502):** not started; unblocked by deciding whether it is in scope before Dec 22 and, if so, approving its scopes and a reinstall.
+- **Rovo agent, actions and MCP (T-1004 full check, T-1402, T-1403, T-1404):** Rovo is not active on the site. Unblocked by activating Rovo on kuntal1461.atlassian.net (Atlassian Administration > Apps / Rovo), then asking the ChangeGuard agent "Is release 2.4 ready?"; for MCP, enable the server for the installation in admin after development deploy. The Jan 5 metadata block remains commented because Forge CLI 16.2.0 still rejects it in local schema validation; recheck a compatible release.
+- **Confluence design docs and Confluence echoes (T-1201 to T-1203, Confluence part of T-0703 and T-1204):** the design and echo code is merged with `read:page:confluence` and `search:confluence`. Design sign-off drift was observed on Dec 18; remaining checks require the current app installation and QA sign-off, Confluence page edit, and echo search.
+- **Teamwork Graph (T-0408, T-1206, T-1501):** read integration is merged with scopes and tested locally. The organization administrator must enable the graph scopes on the development installation. Check a project-linked team and real development/deployment artifacts. T-1502 publishing remains pending the connector ACL and deletion synchronization design.
 
 Not covered by these runs (also need a decision or a second person):
 
 - **T-0801 access filter:** needs a second Jira user who cannot see one linked issue (issue security level or a restricted project).
-- **T-0903 auto-comment for High/Critical:** off by default and there is no settings toggle yet; decide whether it should be on.
+- **T-0903 auto-comment for High/Critical:** after updated development deploy, an admin can enable Notifications in ChangeGuard project settings. Sign off a disposable story as QA, make a high-risk material edit, and check that exactly one comment appears; repeat the same event and verify no duplicate. Disable the setting after the test if desired.
 - **T-0805 committer nudge:** needs the Bitbucket account linked to your Atlassian account on commits.
 - **T-1303 likely code areas:** needs an issue with components and no linked code, sharing a component with issues that have linked commits; try after Run 18 if time allows.
+
+---
+
+## Additional checks for the Dec 18 implementation
+
+- **Retest links (T-1001):** after a confirmed retest task creation, open a new Task. It must relate to both the stale story and its affected Test. Retry creation and confirm the same task keys are returned.
+- **Gate override (T-1101/T-1104):** override a stale high-risk issue with a reason, verify readiness shows the override, then disable overrides in project settings. The issue must become a blocker again.
+- **Bitbucket companion (T-1304):** follow the development-only registration and live checks in [the companion README](../../companion/bitbucket/README.md).
+- **First live check for this work session:** create a disposable PAY story with `Refunds above ₹10,000 need a second approval.` Sign off as QA in ChangeGuard, change ₹10,000 to ₹5,000, save and reload. Report the key, update time, stale status, and screenshot or exact error. Complete this before moving to the next check.
 
 ---
 

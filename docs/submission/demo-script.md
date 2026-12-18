@@ -8,7 +8,7 @@ Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Update
 - Never show: Bitbucket's webhook settings or request log (the URL contains a secret token), the terminal with `forge variables`, API tokens, personal emails or real names. Use demo accounts such as "Priya (Product)", "Quinn (QA)", "Dev Dana". TODO(user): choose the demo account names.
 - No third-party music without a licence (rules). Use none, or a licensed / royalty-free track you can name.
 - Do not say "hash", "baseline" or "evidence". Say "sign-off", "the version QA approved", "the code QA tested".
-- Do not show or describe anything listed as **not built** below.
+- Record the features that pass their live checks.
 
 ## Before recording: what must be true
 
@@ -22,7 +22,7 @@ Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Update
 | --- | --- | --- |
 | Everything | Seed script run on the recording site (`scripts/seed-demo.ts --apply`), PAY keys match the table in requirements.md §6. If the keys differ, replace them in this script. | T-1603 built, never run on a site; fallback: Demo tab |
 | PAY-118 score 76 | Project settings: high-risk path `src/payment/**`; `BITBUCKET_TOKEN` set so file lists come through; PAY-118 in QA Approved; fix version 2.4 unreleased | T-1103 built; ADR-0002 amendment 2 just built |
-| PAY-102 score and echo | **94 needs an echo** (R11 +10): PAY-130 must still say ₹1,00,000 and the echo search must have run (it runs in the background after the edit; allow a minute). Echo search covers Jira issues only, so the "Payment limits spec" Confluence page is **not** found. Without the echo PAY-102 scores **84**, still Critical. Say "Critical", not the number, unless the echo shows. | T-0703 built (Jira only), live check pending |
+| PAY-102 score and echo | **94 needs an echo** (R11 +10): PAY-130 must still say ₹1,00,000 and the echo search must have run (it runs in the background after the edit; allow a minute). Echo search covers Jira issues and can find the "Payment limits spec" Confluence page when configured and accessible. Without the echo PAY-102 scores **84**, still Critical. Say "Critical", not the number, unless the echo shows. | T-0703 implemented for Jira and Confluence, live checks pending |
 | Code lane turns red | Webhook on `payment-service` delivering 202 (works since Dec 17, "webhook check 8") | T-0405 live |
 | Release gate | Status "Ready for Release" exists in the PAY workflow (the live workflow had none on Dec 16); ChangeGuard release gate added to that transition; gate switched on in settings | T-1104 built, live pending |
 | Rovo segment | Rovo on the recording site; agent "ChangeGuard" answers the starters | T-1403 built, live pending |
@@ -31,7 +31,7 @@ Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Update
 
 | Demo tab segment | Recording user is a project admin; a second, empty project to run "Use demo data" in live | T-1602 built, live pending |
 
-**Not built (Dec 18), so cut from the PRD script:** the Confluence echo (PRD step 4 has two echoes; only the Jira one, PAY-130, is built), Teamwork Graph owning team (step 8), the "Draft test updates" panel button (use Rovo chat instead), design docs, audit export in a file (the CSV shows as text to copy). Never say "Runs on Atlassian".
+**Recording choices:** include the Confluence echo, Teamwork Graph owning team, design documents and the panel’s Draft test updates action if each is verified on the recording site. The audit CSV is text that can be copied. The app uses Bitbucket API egress.
 
 ## Shot list
 
@@ -77,7 +77,7 @@ Follows the PRD script (requirements.md §8) on the seeded PAY demo data. Update
 **Voice-over:**
 > QA sees it in the sidebar, before opening anything. The panel says which sign-off is stale and why. What changed shows the edit word by word, with the number called out. Impact lists the tests to rerun, the linked work, and the two files from pull request 41 that implemented the old limit. The risk is Critical, and every point has a rule and a reason: QA's approval is stale, a number changed, an exemption was added, three tests are linked, and release 2.4 is not out yet.
 
-*(If the echo shows live: point to it — "PAY-130 still says 1,00,000" — and say "94, Critical". Add 8 s and take them from section 9. Do not mention the Confluence page: Confluence search is not switched on.)*
+*(If the echo shows live: point to it — "PAY-130 still says 1,00,000" — and say "94, Critical". Add 8 s and take them from section 9. Mention the Confluence page only if the deployed app finds it.)*
 
 ### 5. Code change after QA — 2:15 to 2:50
 

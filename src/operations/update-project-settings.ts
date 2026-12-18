@@ -66,7 +66,7 @@ const RULE_IDS = new Set(RULES.map((r) => r.id));
 const AC_FIELD_ID = /^customfield_\d{1,10}$/;
 
 export type Validated =
-  { ok: true; config: ProjectConfig } | { ok: false; errors: SettingsField[] };
+  { ok: true; config: ProjectConfigWithPolicy } | { ok: false; errors: SettingsField[] };
 
 const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -176,7 +176,7 @@ export function validateProjectSettings(input: unknown, current: ProjectConfig):
 }
 
 export interface SettingsView {
-  config: ProjectConfig;
+  config: ProjectConfigWithPolicy;
   /** Custom fields the AC field may be set to. */
   fields: FieldInfo[];
   /** The AC field found by name on first run, if any (what "automatic" means). */

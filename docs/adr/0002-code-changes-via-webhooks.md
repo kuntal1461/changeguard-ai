@@ -107,3 +107,7 @@ Either Bitbucket's edit form does not store the typed secret (it shows the field
 - The manifest permission change needed `forge install --upgrade` on the dev site.
 - One more secret must be rotated: a repository access token with **Repositories: Read** only.
 - GitHub is unchanged: its payloads include file lists.
+
+## Amendment 3: optional companion merge checks (FR-45)
+
+The separate Bitbucket Forge app is implemented in `companion/bitbucket/`. It runs independent issue-key and QA retest checks so the issue-key check can be required while the QA check stays informational. The Jira app exposes a read-only `merge-qa-check` dynamic web trigger. It authenticates a separate encrypted token and restricts lookups to configured project keys; only the verdict for each requested issue is returned. Unknown QA or unavailable records produce an explicit warning. No Jira records are written by this trigger. See the companion's [setup and testing guide](../../companion/bitbucket/README.md) for development installation, disclosed data, and validation steps. The original webhook code capture continues to serve both code hosts.

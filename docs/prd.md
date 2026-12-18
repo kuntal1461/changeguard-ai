@@ -285,18 +285,22 @@ Targets: each question answered in under 10 seconds, and 5 out of 5 people compl
 
 ## Competitive landscape and differentiation
 
-Change-impact tracking exists in heavyweight requirements tools, and code-to-ticket links exist in Jira's development panel. Nothing ties a sign-off to both the requirement text and the code that was tested. That is ChangeGuard's opening.
+Marketplace research on Dec 17, 2026 identified approval apps that reset sign-offs after Jira field edits, traceability apps that flag suspect links, and code-host review approval resets. ChangeGuard connects the story version and the code tested at a Jira sign-off, then identifies the drift, risk and retest work. The reviewed public listings did not establish an equivalent combination.
 
 | Alternative | What it does | Gap ChangeGuard fills |
 | --- | --- | --- |
-| Dedicated ALM tools (Jama Connect, Polarion, codebeamer) | "Suspect link" flags when a linked requirement changes | Separate tools with heavy process; most Jira teams do not run them, and they do not watch the code after sign-off |
-| Requirements apps on the Jira Marketplace | Requirement trees, traceability, some suspect-link features | Track links, not whether an approval still covers the current text and code |
-| Test management (Xray, Zephyr) | Test coverage and execution per story | Do not invalidate a pass when the story or its code changes later |
-| Jira development panel | Shows linked commits, branches and PRs | Shows activity but never says that a commit came after QA, or that it voids a sign-off |
-| Jira history and automation rules | Raw changelog; a rule can comment when a field changes | No meaning in the diff, no code baseline, no impact set, no risk score, alerts on every edit |
-| Manual practice | QA rereads the story and checks the commit log before release | Slow, inconsistent, and nothing to audit |
+| Approval apps that go stale on field edits (Signoff, Approval Gate, Business Sign-off) | Record approvals on an issue; editing watched fields resets the approval or closes the transition again | Blind to code: a commit after QA leaves the approval valid. Any edit resets, typo fixes included. No impact list, retest plan or risk score |
+| Lock-after-approval apps (Lock Fields After Approval) | Undo edits to approved fields | Blocks legitimate changes instead of managing them |
+| Change-approval checks for JSM (Change Decision Evidence) | Read-only compare of fields against the last final approval | Service-management change requests, not software stories; no code, no actions |
+| Traceability apps on the Marketplace (ArtUp Trace, Tracestitch, Requira, Requirement Drift Guard) | Suspect links when requirement text changes; versions and comparisons; coverage; one has a Rovo agent | Flag links, not sign-offs: they do not know who approved which version, or what code was tested |
+| Dedicated ALM tools (Jama Connect, Polarion, codebeamer) | Suspect links between requirements, tests and designs | Separate tools with heavy process; most Jira teams do not run them, and they do not watch the code after sign-off. *(Not rechecked in this pass.)* |
+| Code-host approval resets (Bitbucket Data Center auto-unapprove) | Withdraw PR approvals when new commits arrive | Code review only; invisible in Jira; does not touch QA or product sign-off |
+| Test management (Xray, Zephyr) | Test coverage and runs per story | A pass is not invalidated when the story or its code changes later. *(Not rechecked in this pass.)* |
+| Jira development panel | Lists linked commits, branches and PRs | Never says that a commit came after QA, or that it voids a sign-off |
+| Jira history and automation rules | Raw changelog; a rule can comment when a field changes | No sense of what changed, no link to the tested code, alerts on every edit |
+| Manual practice | QA rereads the story and checks the commit log before release | Slow, inconsistent, nothing to audit |
 
-The first three rows come from general market knowledge and have not been checked for this draft. Before submission, search the Marketplace for "suspect link", "requirement change", "approval" and "commits after approval" to confirm the gap, and review other Codegeist 2026 submissions in the gallery.
+Checked Marketplace and Community listings on Dec 17, 2026. See `docs/submission/competitive-check.md` for search terms and linked listings. ALM and test-management rows rely on prior project knowledge. Review the Codegeist 2026 gallery when it is public.
 
 **Differentiators to lead with in the pitch**
 

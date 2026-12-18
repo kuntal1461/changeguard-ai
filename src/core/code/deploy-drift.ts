@@ -25,7 +25,7 @@ export function deploymentDrift(
   evidence: readonly Evidence[],
   events: readonly CodeEvent[],
   deployments: readonly DeploymentFact[],
-): { shas: string[] } | undefined {
+): { shas: string[]; inferred?: true } | undefined {
   const qa = evidence
     .filter((e) => e.kind === 'qa' && e.state !== 'superseded')
     .sort((a, b) => Date.parse(coveredSince(b)) - Date.parse(coveredSince(a)))[0];
@@ -37,15 +37,19 @@ export function deploymentDrift(
 
   const since = Date.parse(coveredSince(qa));
   const shas: string[] = [];
+  let inferred = false;
   const sorted = [...events].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   for (const e of sorted) {
     const at = Date.parse(e.at);
     if (at <= since || inBaseline(qa.codeBaseline, e.sha)) continue;
-    const deployed = done.some((d) =>
-      d.commits?.length ? d.commits.some((c) => shaMatch(c, e.sha)) : Date.parse(d.at!) >= at,
-    );
+    const confirmed = done.some((d) => d.commits?.some((c) => shaMatch(c, e.sha)));
+    const possible = done.some((d) => d.commits === undefined && Date.parse(d.at!) >= at);
+    const deployed = confirmed || possible;
     const short = e.sha.slice(0, SHORT);
-    if (deployed && !shas.includes(short)) shas.push(short);
+    if (deployed && !shas.includes(short)) {
+      shas.push(short);
+      inferred ||= !confirmed;
+    }
   }
-  return shas.length ? { shas } : undefined;
+  return shas.length ? { shas, ...(inferred ? { inferred: true as const } : {}) } : undefined;
 }

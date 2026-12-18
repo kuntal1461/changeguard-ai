@@ -41,9 +41,9 @@ We found no Marketplace app that marks a Jira sign-off stale when **linked commi
 - **Second:** material vs cosmetic per acceptance criterion and per file path. Approval Gate and Signoff reset on any edit to a watched field.
 - **Third:** explainable risk score and a path to the fix (retest tasks, re-approval, "not material" with a reason, release gate).
 - **Do not claim** "the only app that flags stale approvals" or "the only one with a Rovo agent". Both are false.
-- **Echoes** (old value still present elsewhere) would be unique in this list, but echo search is **not built yet** (T-0703). Claim it only if it ships.
+- **Echoes** (old value still present elsewhere) would be unique in this list, but echo search is implemented for Jira and Confluence (T-0703). Verify both integrations on the deployed build before claiming them.
 
-## Proposed PRD competitive table (replaces the table in `docs/prd.md`; not applied)
+## PRD competitive table (applied to the PRD and source mirror)
 
 | Alternative | What it does | Gap ChangeGuard fills |
 | --- | --- | --- |
@@ -57,7 +57,5 @@ We found no Marketplace app that marks a Jira sign-off stale when **linked commi
 | Jira development panel | Lists linked commits, branches and PRs | Never says that a commit came after QA, or that it voids a sign-off |
 | Jira history and automation rules | Raw changelog; a rule can comment when a field changes | No sense of what changed, no link to the tested code, alerts on every edit |
 | Manual practice | QA rereads the story and checks the commit log before release | Slow, inconsistent, nothing to audit |
-
-Replace the PRD's note "The first three rows come from general market knowledge and have not been checked" with: "Checked on the Marketplace on Dec 17, 2026; see `docs/submission/competitive-check.md`. ALM and test-management rows not rechecked." Mirror the change into `docs/source/` as CLAUDE.md requires.
 
 Still to do from the original task: review other Codegeist 2026 entries in the Devpost gallery once it is public.

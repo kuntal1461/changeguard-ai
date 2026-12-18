@@ -33,6 +33,8 @@ export interface GraphDeployment {
   /** When it last changed (finished). */
   at?: string;
   environment?: string;
+  /** Exact linked commit hashes when a registered deployment-commit query is available. */
+  commits?: string[];
 }
 export interface GraphTeam {
   id: string;
@@ -47,7 +49,7 @@ export interface DevelopmentArtifacts {
 export interface TeamworkGraphPort {
   /** Commits and PRs linked to a Jira work item (curated `jiraWorkItemDevelopmentArtifacts`). */
   developmentArtifacts(workItemAri: string): Promise<DevelopmentArtifacts>;
-  /** Deployments linked to a Jira work item (curated `jiraWorkItemLinkedExternalDeployments`). */
+  /** Deployments linked to a Jira work item (curated `jiraWorkItemDevelopmentArtifacts`). */
   deployments(workItemAri: string): Promise<GraphDeployment[]>;
   /** Teams linked to a Jira space (project) (curated `atlassianTeamsBySpace`). */
   teamsForSpace(spaceAri: string): Promise<GraphTeam[]>;
@@ -89,10 +91,22 @@ const ARTIFACTS = `query changeguard_workItemArtifacts($id: ID!, $first: Int, $a
 }`;
 
 const DEPLOYMENTS = `query changeguard_workItemDeployments($id: ID!, $first: Int, $after: String) {
-  jiraWorkItemLinkedExternalDeployments(id: $id, first: $first, after: $after) {
+  jiraWorkItemDevelopmentArtifacts(id: $id, first: $first, after: $after) {
     edges { node { __typename
       ... on ExternalDeployment { id displayName state lastUpdatedAt environment { displayName } }
     } }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+
+// Register MATCH (deployment:ExternalDeployment {ari: $id})
+// -[:external_deployment_has_external_commit]->(commit:ExternalCommit) RETURN commit
+// once against this Forge app, then set the returned query key in the Forge environment.
+const DEPLOYMENT_COMMITS = `query changeguard_deploymentCommits($queryKey: String!, $queryParams: CypherRequestParams, $first: Int, $after: String) {
+  customQuery(queryKey: $queryKey, queryParams: $queryParams, first: $first, after: $after) {
+    edges { node { columns { key value { __typename
+      ... on CypherQueryResultNode { data { __typename ... on ExternalCommit { hash } } }
+    } } } }
     pageInfo { hasNextPage endCursor }
   }
 }`;
@@ -151,6 +165,7 @@ async function allNodes(
 
 export function createTeamworkGraph(
   request: GraphRequester = forgeGraphRequester,
+  deploymentCommitsQueryKey = process.env['TEAMWORK_GRAPH_DEPLOYMENT_COMMITS_QUERY_KEY'],
 ): TeamworkGraphPort {
   return {
     async developmentArtifacts(id) {
@@ -187,10 +202,11 @@ export function createTeamworkGraph(
       return { commits, pullRequests };
     },
     async deployments(id) {
-      const nodes = await allNodes(request, DEPLOYMENTS, 'jiraWorkItemLinkedExternalDeployments', {
+      const nodes = await allNodes(request, DEPLOYMENTS, 'jiraWorkItemDevelopmentArtifacts', {
         id,
       });
-      return nodes.flatMap((n): GraphDeployment[] => {
+      const deployments = nodes.flatMap((n): GraphDeployment[] => {
+        if (n['__typename'] !== 'ExternalDeployment') return [];
         const did = str(n['id']);
         if (!did) return [];
         const name = str(n['displayName']);
@@ -207,6 +223,33 @@ export function createTeamworkGraph(
           },
         ];
       });
+      if (!deploymentCommitsQueryKey) return deployments;
+      // Bound the additional calls to the deployments the engine can actually retain.
+      const latest = deployments
+        .sort((a, b) => (Date.parse(b.at ?? '') || 0) - (Date.parse(a.at ?? '') || 0))
+        .slice(0, 10);
+      return Promise.all(
+        latest.map(async (d) => {
+          if (d.state?.toUpperCase() !== 'SUCCESSFUL') return d;
+          const rows = await allNodes(request, DEPLOYMENT_COMMITS, 'customQuery', {
+            queryKey: deploymentCommitsQueryKey,
+            queryParams: { id: d.id },
+          });
+          const commits = rows.flatMap((row) => {
+            const columns = row['columns'];
+            if (!Array.isArray(columns)) return [];
+            return columns.flatMap((column) => {
+              const value = column?.value;
+              const data = value?.data;
+              const hash = str(data?.hash);
+              return column?.key === 'commit' && data?.__typename === 'ExternalCommit' && hash
+                ? [hash.toLowerCase()]
+                : [];
+            });
+          });
+          return { ...d, commits: [...new Set(commits)] };
+        }),
+      );
     },
     async teamsForSpace(spaceAri) {
       const nodes = await allNodes(request, TEAMS, 'atlassianTeamsBySpace', { spaceAri });

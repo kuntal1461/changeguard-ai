@@ -57,6 +57,7 @@ describe('agent inputs', () => {
     expect(siteUrlFrom(onIssue)).toBe('https://example.atlassian.net');
     expect(siteUrlFrom({ context: { jira: { url: 'not a url' } } })).toBeUndefined();
     expect(accountIdFrom({ accountId: 'abc' })).toBe('abc');
+    expect(accountIdFrom({ principal: { accountId: 'abc' } })).toBe('abc');
     expect(accountIdFrom({})).toBeUndefined();
   });
 });

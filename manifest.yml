@@ -81,6 +81,11 @@ modules:
             statusCode: 500
             contentType: application/json
             body: '{"ok":false,"error":"not recorded"}'
+    # Optional companion Bitbucket app. Read-only QA verdicts, separately authenticated.
+    - key: merge-qa-check
+      function: mergeQaWebhook
+      response:
+        type: dynamic
 
   # Echo search (T-0703): the issue trigger queues one job per requirement version with removed
   # values; the worker searches other issues (JQL text ~) as the app and stores up to 10 echoes.
@@ -277,6 +282,8 @@ modules:
       handler: index.issueTrigger # src/features/tracking/issue-trigger.ts
     - key: codeWebhook
       handler: index.codeWebhook # src/features/tracking/code-webhook.ts
+    - key: mergeQaWebhook
+      handler: index.mergeQaWebhook # src/features/merge-check/webhook.ts
     - key: echoWorker
       handler: index.echoWorker # src/features/tracking/echo-worker.ts
       timeoutSeconds: 60
@@ -320,8 +327,8 @@ resources:
 app:
   runtime:
     name: nodejs22.x
-  # TODO before Jan 5, 2027 (rovo:mcp needs it): Forge CLI 14.2 rejects `app.rovo`; after
-  # `npm install -g @forge/cli@latest`, uncomment:
+  # Required from Jan 5, 2027. CLI 16.2.0's manifest validator also rejects app.rovo
+  # (verified Dec 18). Enable this when Atlassian releases a compatible manifest schema.
   # rovo:
   #   tag: cguard
   #   description: Flags Jira approvals that went stale after the requirement or code changed

@@ -8,6 +8,7 @@ import type { JiraProjectsPort } from '../adapters/jira/projects';
 import type { IssueVisibilityPort } from '../adapters/jira/visibility';
 import type { TeamToTell } from '../core/impact/owning-teams';
 import type { Assessment, Echo, ImpactItem, IssueRecord } from '../core/types';
+import { copy } from '../shared/copy';
 import {
   changeCitations,
   codeEventCitation,
@@ -49,15 +50,32 @@ export function linkedKeys(assessment: Assessment | undefined): string[] {
   return [...new Set(keys.map((k) => k.toUpperCase()))];
 }
 
-/** Keep only what the user can see. Items without an issue key (files, pages) stay. Pure. */
-export function withoutHidden(record: IssueRecord, visible: ReadonlySet<string>): ChangeImpact {
+/** Keep only what the user can see. Preserve the computed score while hiding restricted citations. Pure. */
+export function withoutHidden(
+  record: IssueRecord,
+  visible: ReadonlySet<string>,
+  visiblePages?: ReadonlySet<string>,
+  hiddenDesign = false,
+): ChangeImpact {
   const a = record.assessment;
   if (!a) return { record, hidden: 0 };
   const canSee = (key: string | undefined) => key === undefined || visible.has(key.toUpperCase());
-  const impact = a.impact.filter((i) => canSee(i.key));
-  const echoes = a.echoes.filter((e) => e.kind !== 'issue' || canSee(e.key));
+  const canSeePage = (pageId: string | undefined) =>
+    !visiblePages || (pageId !== undefined && visiblePages.has(pageId));
+  const impact = a.impact.filter(
+    (i) => canSee(i.key) && (!(i.kind === 'page' || i.pageId) || canSeePage(i.pageId)),
+  );
+  const echoes = a.echoes.filter((e) => (e.kind === 'page' ? canSeePage(e.pageId) : canSee(e.key)));
   const hidden = a.impact.length - impact.length + (a.echoes.length - echoes.length);
-  return { record: { ...record, assessment: { ...a, impact, echoes } }, hidden };
+  const hiddenTests = a.impact.some((i) => i.kind === 'test' && !canSee(i.key));
+  const hiddenEchoes = echoes.length < a.echoes.length;
+  const rules = a.rules.map((r) => {
+    if (r.id === 'R7' && hiddenTests) return { ...r, reason: copy.tabs.hiddenTestRisk };
+    if (r.id === 'R11' && hiddenEchoes) return { ...r, reason: copy.tabs.hiddenEchoRisk };
+    if (r.id === 'R16' && hiddenDesign) return { ...r, reason: copy.tabs.hiddenDesignRisk };
+    return r;
+  });
+  return { record: { ...record, assessment: { ...a, impact, echoes, rules } }, hidden };
 }
 
 export async function getChangeImpact(
@@ -77,7 +95,41 @@ export async function getChangeImpact(
       );
     }
   }
-  const impact = withoutHidden(record, visible);
+  let visiblePages: Set<string> | undefined;
+  let hiddenDesign = false;
+  if (deps.design) {
+    // Production paths have a user-scoped Confluence adapter. Recheck stored page references
+    // at read time, including design pages named in R16 even if they aren't in the impact list.
+    const allPageIds = new Set([
+      ...(record.assessment?.impact ?? []).flatMap((i) => (i.pageId ? [i.pageId] : [])),
+      ...(record.assessment?.echoes ?? []).flatMap((e) => (e.pageId ? [e.pageId] : [])),
+    ]);
+    const designIds: string[] = [];
+    if (record.assessment?.rules.some((r) => r.id === 'R16')) {
+      try {
+        const docs = await deps.design.store.load(record.issueId);
+        designIds.push(...docs.flatMap((d) => (d.kind === 'page' ? [d.ref] : [])));
+        designIds.forEach((id) => allPageIds.add(id));
+      } catch {
+        hiddenDesign = true;
+      }
+    }
+    visiblePages = new Set(
+      (
+        await Promise.all(
+          [...allPageIds].map(async (id) => {
+            try {
+              return (await deps.design?.pages?.getPage(id)) ? id : undefined;
+            } catch {
+              return undefined;
+            }
+          }),
+        )
+      ).filter((id): id is string => id !== undefined),
+    );
+    hiddenDesign ||= designIds.some((id) => !visiblePages!.has(id));
+  }
+  const impact = withoutHidden(record, visible, visiblePages, hiddenDesign);
   const teams = await owningTeams(deps, impact.record);
   return teams.length ? { ...impact, teams } : impact;
 }
@@ -115,6 +167,7 @@ export function changeImpactReport({ record, hidden, teams }: ChangeImpact, site
   const a = record.assessment;
   const latest = latestVersion(record);
   const since = oldestStaleVersion(record);
+  const changes = since === undefined ? undefined : textChangesSince(record, since);
   return {
     issue: issueRef(record.issueKey, siteUrl),
     state: issueState(record),
@@ -135,7 +188,7 @@ export function changeImpactReport({ record, hidden, teams }: ChangeImpact, site
       ? {
           requirementChangesSinceSignOff: {
             fromVersion: since,
-            changes: textChangesSince(record, since) ?? [],
+            ...(changes ? { changes } : { textNoLongerStored: true }),
           },
         }
       : {}),
