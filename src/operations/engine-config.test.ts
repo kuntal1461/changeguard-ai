@@ -18,6 +18,7 @@ async function scorePay118(highRiskPaths?: string[]) {
         config,
         permissions: new FakeProjectPermissions(new Set(['PAY'])),
         jira: new FakeJira(),
+        statuses: { projectStatusIds: async () => [] },
       },
       'PAY',
       { highRiskPaths },
@@ -46,7 +47,12 @@ describe('engine config from project settings (T-1103)', () => {
   it('saved weights reach the score', async () => {
     const config = createConfigStore(new MemoryStore());
     await updateProjectSettings(
-      { config, permissions: new FakeProjectPermissions(new Set(['PAY'])), jira: new FakeJira() },
+      {
+        config,
+        permissions: new FakeProjectPermissions(new Set(['PAY'])),
+        jira: new FakeJira(),
+        statuses: { projectStatusIds: async () => [] },
+      },
       'PAY',
       { highRiskPaths: ['src/payment/**'], ruleWeights: { R14: 0 } },
     );

@@ -25,6 +25,10 @@ beforeEach(() => {
     config: createConfigStore(kv),
     permissions: new FakeProjectPermissions(new Set(['PAY'])),
     jira,
+    statuses: {
+      projectStatusIds: async (_project, name) =>
+        name === 'Ready for Release' ? ['10', '12'] : [],
+    },
     log: () => {},
   };
 });
@@ -157,6 +161,25 @@ describe('project settings for admins only', () => {
     });
     expect(kv.keys()).toEqual(['config:PAY']);
     expect((await deps.config.getProject('PAY')).highRiskPaths).toEqual(['src/payment/**']);
+  });
+
+  it('stores the workflow status ids when the gate is enabled and preserves the previous config on invalid status', async () => {
+    const r = await updateProjectSettings(deps, 'PAY', {
+      releaseGate: { enabled: true, targetStatus: 'Ready for Release' },
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      settings: { config: { releaseGate: { enabled: true, targetStatusIds: ['10', '12'] } } },
+    });
+    expect(
+      await updateProjectSettings(deps, 'PAY', { releaseGate: { targetStatus: 'Missing Status' } }),
+    ).toEqual({ ok: false, reason: 'invalid', errors: ['target-status'] });
+    expect((await deps.config.getProject('PAY')).releaseGate).toMatchObject({
+      targetStatus: 'Ready for Release',
+      targetStatusIds: ['10', '12'],
+    });
+    await updateProjectSettings(deps, 'PAY', { releaseGate: { enabled: false } });
+    expect((await deps.config.getProject('PAY')).releaseGate.targetStatusIds).toBeUndefined();
   });
 
   it('does not store invalid input', async () => {

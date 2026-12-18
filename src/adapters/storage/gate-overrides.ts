@@ -1,7 +1,7 @@
 /**
  * Release gate overrides (T-1104, FR-25) under `gateoverride:{projectKey}:{issueId}`. A project
- * admin records one, with a reason, for the issue's current story version and the sign-offs
- * that were stale at the time; the validator lets the transition through only while that holds.
+ * admin records one, with a reason, for the issue's current story version, stale sign-offs and
+ * retained material commits at the time; the validator lets the transition through while that holds.
  */
 import type { AccountId, IsoTime } from '../../core/types';
 import type { KeyValueStore } from './kv';
@@ -14,6 +14,8 @@ export interface GateOverride {
   version: number;
   /** Ids of the stale sign-offs it covers. */
   signOffIds: string[];
+  /** Material commits known when the override was given. Optional for existing records. */
+  materialShas?: string[];
 }
 
 export const gateOverrideKey = (projectKey: string, issueId: string) =>

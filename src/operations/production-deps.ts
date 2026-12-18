@@ -121,6 +121,7 @@ export function settingsDeps(): SettingsDeps {
     config: createConfigStore(forgeKvs),
     permissions: createProjectPermissions(jira),
     jira: createJiraIssues(jira),
+    statuses: createStatusNames(jira),
     log: (message) => console.log(message),
   };
 }

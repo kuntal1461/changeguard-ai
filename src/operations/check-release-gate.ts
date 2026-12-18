@@ -1,13 +1,14 @@
 /**
  * The release gate decision (T-1104, FR-25), for the workflow validator. Reads stored state
- * only: the project's settings, the issue's record and any override. The one Jira call (the
- * target status name) is made only when the issue would otherwise be blocked. Runs as the app.
+ * from the project's settings, issue record and any override. Newly saved gate settings resolve
+ * status ids up front. Legacy name-only settings use a Jira status lookup until saved again.
+ * Runs as the app.
  *
  * Fails open: if storage or Jira cannot answer, the transition goes through and the error is
  * logged. The gate is advice turned into a control (opt-in), and an outage must not freeze
  * releases.
  */
-import type { StatusNamesPort } from '../adapters/jira/statuses';
+import { sameStatus, type StatusNamesPort } from '../adapters/jira/statuses';
 import type { ConfigStore } from '../adapters/storage/config';
 import type { GateOverrideStore } from '../adapters/storage/gate-overrides';
 import type { RecordStore } from '../adapters/storage/records';
@@ -35,8 +36,6 @@ export type GateDecision = { result: true } | { result: false; errorMessage: str
 const ALLOW: GateDecision = { result: true };
 
 const projectOf = (issueKey: string) => issueKey.slice(0, Math.max(0, issueKey.lastIndexOf('-')));
-const sameStatus = (a: string, b: string) =>
-  a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
 
 export async function checkReleaseGate(
   deps: ReleaseGateDeps,
@@ -62,11 +61,16 @@ export async function checkReleaseGate(
     }
 
     if (!input.toStatusId) return ALLOW;
-    const target = await deps.statuses.statusName(input.toStatusId);
-    if (!sameStatus(target, gate.targetStatus)) return ALLOW;
+    if (gate.targetStatusIds) {
+      if (!gate.targetStatusIds.includes(input.toStatusId)) return ALLOW;
+    } else {
+      // Existing name-only settings retain their behavior until the next admin save.
+      const target = await deps.statuses.statusName(input.toStatusId);
+      if (!sameStatus(target, gate.targetStatus)) return ALLOW;
+    }
 
     const facts = blockFacts(blockers[0]!, record);
-    deps.log?.(`ChangeGuard gate: blocked ${input.issueKey} moving to ${target}`);
+    deps.log?.(`ChangeGuard gate: blocked ${input.issueKey} moving to ${gate.targetStatus}`);
     return {
       result: false,
       errorMessage: copy.gate.blocked(

@@ -2,10 +2,11 @@
  * Release gate rules (T-1104, FR-25). Pure: works on the stored record only.
  * The gate blocks while the issue's risk band is High or Critical and at least one sign-off is
  * stale ("possibly stale" never blocks). An override covers the story version it was given on
- * and the stale sign-offs it named; a new edit or a newly stale sign-off needs a new one.
+ * the stale sign-offs it named and the material code it covered. A later change needs a new one.
  */
+import { shaMatch } from '../code/sha';
 import { coveredSince, coveredVersion } from '../evidence/lifecycle';
-import type { Band, Evidence, EvidenceKind, IssueRecord } from '../types';
+import type { Band, Evidence, EvidenceKind, IsoTime, IssueRecord } from '../types';
 
 export const GATE_BANDS: readonly Band[] = ['High', 'Critical'];
 
@@ -21,6 +22,18 @@ export const latestVersion = (record: IssueRecord): number =>
 export interface OverrideScope {
   version: number;
   signOffIds: readonly string[];
+  at?: IsoTime;
+  /** Material commits known at the time of approval, including late-arriving pushes. */
+  materialShas?: readonly string[];
+}
+
+export function gateMaterialShas(record: IssueRecord): string[] {
+  const shas: string[] = [];
+  for (const event of record.code.events) {
+    if (event.class === 'material' && !shas.some((sha) => shaMatch(sha, event.sha)))
+      shas.push(event.sha);
+  }
+  return shas;
 }
 
 export function overrideCovers(
@@ -29,6 +42,22 @@ export function overrideCovers(
   blockers: readonly Evidence[],
 ): boolean {
   if (!override || override.version !== latestVersion(record)) return false;
+  const known = override.materialShas;
+  if (known) {
+    const current = gateMaterialShas(record);
+    // A missing previously known material commit means the bounded history may have advanced.
+    // Require a fresh decision if we cannot establish that the material code set is unchanged.
+    if (
+      current.some((sha) => !known.some((previous) => shaMatch(previous, sha))) ||
+      known.some((previous) => !current.some((sha) => shaMatch(previous, sha)))
+    )
+      return false;
+  } else if (override.at) {
+    // Backward compatibility for saved overrides from before material commit snapshots.
+    const at = Date.parse(override.at);
+    if (record.code.events.some((event) => event.class === 'material' && Date.parse(event.at) > at))
+      return false;
+  }
   return blockers.every((b) => override.signOffIds.includes(b.id));
 }
 

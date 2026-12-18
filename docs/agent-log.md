@@ -21,6 +21,12 @@ Entry format:
 
 
 
+## 2026-12-18 — T-1103/T-1104 gate state and new material code
+
+- Gate overrides now bind the retained material commits along with version and stale approval IDs. A late or new material commit invalidates the override; duplicates and minor events retain it. Legacy overrides fall back to timestamp comparison.
+- Settings validates the enabled target against the project's real workflow statuses and persists their IDs. New gate decisions use storage alone; existing name-only settings continue to use the legacy lookup until saved again.
+- Local `npm run check`: 941 tests, TypeScript and ESLint passed. Live testing remains pending.
+
 ## 2026-12-18 — T-0904 QA-specific Jira filter
 
 - The old code-after-QA JQL matched code drift on any role. A dedicated `changeguardQaCodeStale` alias now matches stale QA approval with material code drift; it handles combined requirement/code drift. Existing issue properties are repaired on open or reassessment. A confirmed save upgrades the exact legacy built-in query in place and preserves customized filters.

@@ -74,6 +74,18 @@ describe('checkReleaseGate', () => {
     expect(await checkReleaseGate(c.deps, move('5', 'PAY-5'))).toEqual({ result: true });
   });
 
+  it('matches saved target status IDs entirely from storage without a Jira request', async () => {
+    const { deps, statusCalls } = await setup(pay102Assessed());
+    const config = await deps.config.getProject('PAY');
+    await deps.config.setProject('PAY', {
+      ...config,
+      releaseGate: { ...config.releaseGate, targetStatusIds: ['10', '12'] },
+    });
+    expect((await checkReleaseGate(deps, move('10102', 'PAY-102', '12'))).result).toBe(false);
+    expect((await checkReleaseGate(deps, move('10102', 'PAY-102', '999'))).result).toBe(true);
+    expect(statusCalls).toEqual([]);
+  });
+
   it('does nothing when the gate is off', async () => {
     const { deps, statusCalls } = await setup(pay102Assessed(), {
       enabled: false,

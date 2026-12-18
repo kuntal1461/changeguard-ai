@@ -465,7 +465,8 @@ export const copy = {
       'rule-weight': 'Each weight must be a number from 0 to 2.',
       'minor-paths': 'Use up to 50 patterns of at most 200 characters each.',
       'high-risk-paths': 'Use up to 50 patterns of at most 200 characters each.',
-      'target-status': 'Enter the status name the gate protects (under 100 characters).',
+      'target-status':
+        'Enter a status that exists in this project’s workflow (under 100 characters).',
       'auto-comment': 'Choose on or off.',
     } as Record<string, string>,
   },

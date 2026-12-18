@@ -5,7 +5,8 @@
  */
 import type { FieldInfo, JiraIssuesPort } from '../adapters/jira/issues';
 import type { ProjectPermissionsPort } from '../adapters/jira/permissions';
-import type { ConfigStore } from '../adapters/storage/config';
+import { sameStatus, type ProjectStatusesPort } from '../adapters/jira/statuses';
+import type { ConfigStore, StoredProjectConfig } from '../adapters/storage/config';
 import type { EvidenceKind, ProjectConfig } from '../core/types';
 import { RULES } from '../shared/config/defaults';
 import type { ProjectConfigWithPolicy } from './severity-policy';
@@ -16,6 +17,8 @@ export interface SettingsDeps {
   permissions: Pick<ProjectPermissionsPort, 'canAdministerProject'>;
   /** Must act as the viewing user (asUser); used to list fields for the AC field choice. */
   jira: Pick<JiraIssuesPort, 'getFields'>;
+  /** Resolve the target before saving, so new gates validate using stored data alone. */
+  statuses: ProjectStatusesPort;
   log?(message: string): void;
 }
 
@@ -66,7 +69,8 @@ const RULE_IDS = new Set(RULES.map((r) => r.id));
 const AC_FIELD_ID = /^customfield_\d{1,10}$/;
 
 export type Validated =
-  { ok: true; config: ProjectConfigWithPolicy } | { ok: false; errors: SettingsField[] };
+  | { ok: true; config: ProjectConfigWithPolicy & StoredProjectConfig }
+  | { ok: false; errors: SettingsField[] };
 
 const isRecord = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -113,9 +117,9 @@ function cleanWeights(
 }
 
 /** Check the form against the current settings and return the settings to store. Pure. */
-export function validateProjectSettings(input: unknown, current: ProjectConfig): Validated {
+export function validateProjectSettings(input: unknown, current: StoredProjectConfig): Validated {
   const errors: SettingsField[] = [];
-  const next: ProjectConfigWithPolicy = {
+  const next: ProjectConfigWithPolicy & StoredProjectConfig = {
     ...current,
     releaseGate: { ...current.releaseGate },
   };
@@ -159,9 +163,11 @@ export function validateProjectSettings(input: unknown, current: ProjectConfig):
         next.releaseGate.allowOverride = gate.allowOverride;
       if (gate.targetStatus !== undefined) {
         const status = typeof gate.targetStatus === 'string' ? gate.targetStatus.trim() : '';
-        if (status && status.length <= SETTINGS_LIMITS.nameLength)
+        if (status && status.length <= SETTINGS_LIMITS.nameLength) {
+          if (!sameStatus(status, current.releaseGate.targetStatus))
+            delete next.releaseGate.targetStatusIds;
           next.releaseGate.targetStatus = status;
-        else errors.push('target-status');
+        } else errors.push('target-status');
       }
     }
   }
@@ -233,6 +239,12 @@ export async function updateProjectSettings(
   if (!(await isAdmin(deps, projectKey))) return { ok: false, reason: 'forbidden' };
   const checked = validateProjectSettings(input, await deps.config.getProject(projectKey));
   if (!checked.ok) return { ok: false, reason: 'invalid', errors: checked.errors };
+  const gate = checked.config.releaseGate;
+  if (gate.enabled) {
+    const ids = await deps.statuses.projectStatusIds(projectKey, gate.targetStatus);
+    if (!ids.length) return { ok: false, reason: 'invalid', errors: ['target-status'] };
+    gate.targetStatusIds = ids;
+  } else delete gate.targetStatusIds;
   await deps.config.setProject(projectKey, checked.config);
   return { ok: true, settings: await view(deps, projectKey, checked.config) };
 }

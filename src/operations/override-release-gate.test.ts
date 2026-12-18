@@ -70,6 +70,7 @@ describe('overrideReleaseGate', () => {
       reason: 'Hotfix for the payment outage',
       version: 3,
       signOffIds: ['e2'],
+      materialShas: [],
     });
     const audit = (await records.load('PAY', '10102'))!.audit;
     expect(audit[audit.length - 1]).toEqual({
@@ -84,6 +85,28 @@ describe('overrideReleaseGate', () => {
       outcome: 'already',
     });
     expect((await records.load('PAY', '10102'))!.audit.length).toBe(audit.length);
+  });
+
+  it('requires and records a new override when material code changes on the same story version', async () => {
+    const { deps, records } = await setup();
+    expect(await overrideReleaseGate(deps, input('10102'))).toMatchObject({ outcome: 'recorded' });
+    const record = (await records.load('PAY', '10102'))!;
+    record.code.events.push({
+      at: '2026-12-17T09:00:00Z',
+      type: 'push',
+      sha: 'abcdef0',
+      class: 'material',
+      highRisk: false,
+    });
+    await records.save(record);
+    expect(await overrideReleaseGate(deps, input('10102', 'Reviewed new code'))).toMatchObject({
+      outcome: 'recorded',
+    });
+    expect(await deps.overrides.load('PAY', '10102')).toMatchObject({
+      materialShas: ['abcdef0'],
+      reason: 'Reviewed new code',
+    });
+    expect(await overrideReleaseGate(deps, input('10102'))).toMatchObject({ outcome: 'already' });
   });
 
   it('refuses non-admins, other projects, empty reasons and a gate without overrides', async () => {

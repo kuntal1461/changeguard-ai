@@ -524,7 +524,7 @@ Not covered by these runs (also need a decision or a second person):
 ## Additional checks for the Dec 18 implementation
 
 - **Retest links (T-1001):** after a confirmed retest task creation, open a new Task. It must relate to both the stale story and its affected Test. Retry creation and confirm the same task keys are returned.
-- **Gate override (T-1101/T-1104):** override a stale high-risk issue with a reason, verify readiness shows the override, then disable overrides in project settings. The issue must become a blocker again.
+- **Gate override (T-1101/T-1104):** save the enabled gate settings against an actual workflow status. Override a stale high-risk issue with a reason, verify readiness shows the override, then land a new material commit. The existing override must cease to cover the issue. Re-override, disable overrides in project settings, and verify the issue becomes a blocker again.
 - **Bitbucket companion (T-1304):** follow the development-only registration and live checks in [the companion README](../../companion/bitbucket/README.md).
 - **First live check for this work session:** create a disposable PAY story with `Refunds above ₹10,000 need a second approval.` Sign off as QA in ChangeGuard, change ₹10,000 to ₹5,000, save and reload. Report the key, update time, stale status, and screenshot or exact error. Complete this before moving to the next check.
 

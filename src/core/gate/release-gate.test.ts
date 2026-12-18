@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pay102Assessed, pay118Assessed, pay118Current } from '../../../test/fixtures/records';
-import { blockFacts, gateBlockers, overrideCovers } from './release-gate';
+import { blockFacts, gateBlockers, gateMaterialShas, overrideCovers } from './release-gate';
 
 describe('release gate rules', () => {
   it('blocks on a stale sign-off when the band is High or Critical', () => {
@@ -39,5 +39,41 @@ describe('release gate rules', () => {
     expect(overrideCovers({ version: 2, signOffIds: ids }, r, blockers)).toBe(false);
     expect(overrideCovers({ version: 3, signOffIds: [] }, r, blockers)).toBe(false);
     expect(overrideCovers(undefined, r, blockers)).toBe(false);
+  });
+
+  it('invalidates an override after a new material commit, including one arriving with an older timestamp', () => {
+    const r = pay118Assessed();
+    const blockers = gateBlockers(r);
+    const override = {
+      version: 1,
+      signOffIds: blockers.map((e) => e.id),
+      materialShas: gateMaterialShas(r),
+    };
+    expect(overrideCovers(override, r, blockers)).toBe(true);
+    const event = r.code.events[0]!;
+    r.code.events.push({ ...event, sha: 'minor456', class: 'minor' });
+    expect(overrideCovers(override, r, blockers)).toBe(true);
+    r.code.events.push({ ...event, sha: 'abcdef1', at: '2026-12-12T09:00:00Z', class: 'material' });
+    expect(overrideCovers(override, r, blockers)).toBe(false);
+  });
+
+  it('allows a repeated material SHA and checks newer material events for legacy overrides', () => {
+    const r = pay118Assessed();
+    const blockers = gateBlockers(r);
+    const override = {
+      version: 1,
+      signOffIds: blockers.map((e) => e.id),
+      materialShas: gateMaterialShas(r),
+    };
+    r.code.events.push({ ...r.code.events[0]! });
+    expect(overrideCovers(override, r, blockers)).toBe(true);
+    const legacy = {
+      version: 1,
+      signOffIds: blockers.map((e) => e.id),
+      at: '2026-12-16T00:00:00Z',
+    };
+    expect(overrideCovers(legacy, r, blockers)).toBe(true);
+    r.code.events.push({ ...r.code.events[0]!, sha: 'abcdef2', at: '2026-12-17T00:00:00Z' });
+    expect(overrideCovers(legacy, r, blockers)).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 /** Site and project settings in storage: `config:global` and `config:{projectKey}` (defaults when missing). */
-import type { ProjectConfig } from '../../core/types';
+import type { ProjectConfig, ReleaseGateConfig } from '../../core/types';
 import { DEFAULT_PROJECT_CONFIG } from '../../shared/config/defaults';
 import type { KeyValueStore } from './kv';
 
@@ -12,11 +12,16 @@ export interface GlobalConfig {
   detectedAt?: string;
 }
 
+/** Internal stored gate metadata. Older project settings contain only the target status name. */
+export type StoredProjectConfig = ProjectConfig & {
+  releaseGate: ReleaseGateConfig & { targetStatusIds?: string[] };
+};
+
 export interface ConfigStore {
   getGlobal(): Promise<GlobalConfig | undefined>;
   setGlobal(value: GlobalConfig): Promise<void>;
-  getProject(projectKey: string): Promise<ProjectConfig>;
-  setProject(projectKey: string, value: ProjectConfig): Promise<void>;
+  getProject(projectKey: string): Promise<StoredProjectConfig>;
+  setProject(projectKey: string, value: StoredProjectConfig): Promise<void>;
 }
 
 export function createConfigStore(kv: KeyValueStore): ConfigStore {
@@ -24,7 +29,7 @@ export function createConfigStore(kv: KeyValueStore): ConfigStore {
     getGlobal: () => kv.get<GlobalConfig>('config:global'),
     setGlobal: (value) => kv.set('config:global', value),
     async getProject(projectKey) {
-      const saved = await kv.get<Partial<ProjectConfig>>(`config:${projectKey}`);
+      const saved = await kv.get<Partial<StoredProjectConfig>>(`config:${projectKey}`);
       return {
         ...DEFAULT_PROJECT_CONFIG,
         ...saved,

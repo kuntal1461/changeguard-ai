@@ -2,8 +2,8 @@
  * Release gate override (T-1104, FR-25): a project admin lets one issue past the gate, with a
  * reason, from the project page. Runs as the viewing user: the admin check and the issue read
  * are made as them, the project comes from the Forge context and the account id from the
- * resolver context, never from the payload. The override covers the current story version and
- * the sign-offs stale right now, and it is written to the issue's history.
+ * resolver context, never from the payload. The override covers the current story version,
+ * sign-offs stale right now and their known material code state, and is written to history.
  */
 import type { IssueData, JiraIssuesPort } from '../adapters/jira/issues';
 import type { ProjectPermissionsPort } from '../adapters/jira/permissions';
@@ -13,6 +13,7 @@ import type { RecordStore } from '../adapters/storage/records';
 import {
   byRoleOrder,
   gateBlockers,
+  gateMaterialShas,
   latestVersion,
   overrideCovers,
 } from '../core/gate/release-gate';
@@ -81,6 +82,7 @@ export async function overrideReleaseGate(
     reason,
     version,
     signOffIds: blockers.map((e) => e.id),
+    materialShas: gateMaterialShas(record),
   });
   await deps.records.save({
     ...record,
