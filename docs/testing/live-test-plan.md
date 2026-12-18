@@ -1,6 +1,6 @@
 # ChangeGuard: live test plan (development site)
 
-Live checks for every task marked `[~]` in [features.md](../features.md), run on the real development site with real Jira and Bitbucket data. Written Dec 18, 2026 against app 4.5.x as deployed to **development**.
+Live checks for every task marked `[~]` in [features.md](../features.md), run on the real development site with real Jira and Bitbucket data. Written Dec 18, 2026 against app 4.5.x, with follow-up checks for development version 6.0.0. Jira and Confluence development installations were upgraded to the new major version with user approval.
 
 - Site: `https://kuntal1461.atlassian.net`, Jira project **PAY**
 - Bitbucket: workspace `changeguard-demo`, repository `payment-service`

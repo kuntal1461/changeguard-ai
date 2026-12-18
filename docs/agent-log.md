@@ -25,7 +25,7 @@ Entry format:
 
 - Authenticated Forge lint: zero errors, the `app.rovo` metadata warning and an egress web-trigger major-version approval. CLI 16.2.0's manifest validator is still the latest published schema (13.11.0) and rejects the documented `app.rovo` field.
 - The first deploy found a UI bundle import of the backend status adapter. Moved the pure status comparison to `core/evidence/status-map.ts`. All 941 tests, TypeScript and ESLint passed after the fix.
-- Forge deployment to development succeeded as version **6.0.0** with the major-version change approved. The development installation still needs an admin upgrade and the user's staged live checks; production and submission remain pending.
+- Forge deployment to development succeeded as version **6.0.0** with the major-version change approved. User approved the development installation upgrade. Forge upgraded Jira and the required Confluence installation on the same site; both commands reported success. The user's staged live checks, production and submission remain pending.
 
 ## 2026-12-18 — T-1103/T-1104 gate state and new material code
 
