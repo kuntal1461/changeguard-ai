@@ -150,12 +150,12 @@ modules:
       description: Tells you which approvals went stale after the requirement or the code changed, and what to retest.
       prompt: resource:agent-prompt;prompt.txt
       conversationStarters:
-        - Which approved stories in PAY changed after sign-off, in the requirement or the code?
-        - Is release 2.4 ready? What is still stale?
-        - What changed in PAY-102 since QA approved it, and where is the old limit still used?
-        - Which commits landed on PAY-118 after QA signed off?
-        - Draft updated test cases for PAY-102.
-        - Create the retest tasks for PAY-102.
+        - Which approved stories in this project changed after sign-off?
+        - Which releases are not ready because a sign-off is out of date?
+        - What changed since QA approved this issue, and where is the old value used?
+        - Which commits landed on this issue after QA signed off?
+        - Draft updated test cases for this issue.
+        - Create the retest tasks for this issue.
       followUpPrompt: Suggest the next step, such as retesting the listed tests, asking approvers to re-approve, or checking the release.
       actions:
         - get-change-impact

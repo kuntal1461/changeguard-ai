@@ -271,7 +271,7 @@ The engine is deterministic code, not an LLM: the same change always gives the s
 
 Priority and label changes are recorded but never make evidence stale.
 
-**Step 5: find echoes.** For each removed number or condition phrase, search issues in the same project (JQL `text ~`, in both grouped and ungrouped number forms) and linked or same-space Confluence pages (CQL). Matches on the issue itself are excluded, and the list is capped at 10.
+**Step 5: find echoes.** For each removed number or condition phrase, search issues in the same project (JQL `text ~`, in both grouped and ungrouped number forms) and linked or same-space Confluence pages (CQL). Matches on the issue itself are excluded, and the list is capped at 10. The search job is queued with a 60-second delay, because Jira's text search lags a just-created or just-edited issue by a few seconds and a finished search is not repeated for the same version.
 
 *Implemented (T-0703, T-0704):*
 - *Values* (`core/impact/echo-values.ts`, pure): taken from the material changes the engine explains (since the oldest live sign-off; with no sign-off, the latest version's own diff). Removed numbers of three digits or more, searched in every form: as written, ungrouped and both groupings (`1,00,000`, `100000`, `100,000`). Removed condition words with up to three following words (`except on public holidays`) when that phrase is gone from the new text; `not` is skipped (a Jira stop word). At most 5 values per version.

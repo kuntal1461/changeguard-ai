@@ -7,6 +7,12 @@ import { Queue } from '@forge/events';
 
 export const ECHO_QUEUE_KEY = 'echo-scan';
 
+/**
+ * Jira's text search lags a new or just-edited issue by a few seconds: a search run at once can
+ * miss an issue created moments before (the demo's email story) and then be marked done.
+ */
+export const ECHO_SEARCH_DELAY_SECONDS = 60;
+
 /** One echo search job: the version the values came from, and the signature to mark done. */
 export interface EchoJob extends Record<string, unknown> {
   issueId: string;
@@ -23,7 +29,7 @@ export function createEchoQueue(): EchoQueuePort {
   const queue = new Queue({ key: ECHO_QUEUE_KEY });
   return {
     async push(job) {
-      await queue.push({ body: job });
+      await queue.push({ body: job, delayInSeconds: ECHO_SEARCH_DELAY_SECONDS });
     },
   };
 }
