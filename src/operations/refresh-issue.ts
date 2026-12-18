@@ -73,8 +73,12 @@ async function queueEchoSearch(
   record: IssueRecord,
   values: readonly EchoValue[],
 ): Promise<void> {
-  if (!deps.echoes || values.length === 0) return;
+  if (!deps.echoes) return;
   const version = record.versions[record.versions.length - 1]?.v ?? 0;
+  if (values.length === 0) {
+    deps.log?.(`ChangeGuard ${record.issueKey}: no removed values on v${version}, no echo search`);
+    return;
+  }
   const signature = echoSignature(version, values);
   const now = deps.now();
   try {
@@ -82,7 +86,12 @@ async function queueEchoSearch(
     const fresh =
       mark?.signature === signature &&
       (mark.state === 'done' || Date.parse(now) - Date.parse(mark.at) < REQUEUE_AFTER_MS);
-    if (fresh) return;
+    if (fresh) {
+      deps.log?.(
+        `ChangeGuard ${record.issueKey}: echo search for v${version} already ${mark.state}`,
+      );
+      return;
+    }
     await deps.echoes.queue.push({
       issueId: record.issueId,
       projectKey: record.projectKey,
@@ -90,6 +99,9 @@ async function queueEchoSearch(
       signature,
     });
     await deps.echoes.scans.set(record.issueId, { signature, state: 'queued', at: now });
+    deps.log?.(
+      `ChangeGuard ${record.issueKey}: echo search queued for v${version} (${values.length} values)`,
+    );
   } catch (err) {
     // Echoes are extra: a queue failure must not fail the trigger (the next edit retries).
     deps.log?.(

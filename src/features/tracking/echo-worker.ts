@@ -35,11 +35,16 @@ export async function echoWorker(event: EchoEvent): Promise<void> {
     console.warn('ChangeGuard: echo job without issue, project, version or signature; dropped');
     return;
   }
+  console.log(`ChangeGuard: echo search started for ${job.issueId} v${job.version}`);
   try {
     const out = await scanEchoes(echoScanDeps(), job);
     if (out.status === 'skipped')
       console.log(
         `ChangeGuard: echo search for ${job.issueId} v${job.version} skipped (${out.reason})`,
+      );
+    else
+      console.log(
+        `ChangeGuard: echo search for ${job.issueId} v${job.version} found ${out.echoes.length}${out.partial ? ' (partial)' : ''}`,
       );
   } catch (err) {
     console.error(`ChangeGuard: echo search for ${job.issueId} v${job.version} failed`, err);
