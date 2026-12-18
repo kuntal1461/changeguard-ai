@@ -63,7 +63,10 @@ function codeRef(b: CodeBaseline): string | null {
 
 function causeSentence(e: Evidence, record: IssueRecord, latest: Version | undefined): string {
   const role = roleLabel(e.kind);
-  if (e.state === 'possibly-stale') return copy.headline.checkCause(role, coveredVersion(e));
+  if (e.state === 'possibly-stale')
+    return e.staleCause === 'design'
+      ? copy.headline.checkDesignCause(role, coveredVersion(e))
+      : copy.headline.checkCause(role, coveredVersion(e));
   if (e.staleCause === 'code') {
     const since = coveredSince(e);
     const after = record.code.events.filter((c) => c.class === 'material' && c.at > since);

@@ -65,6 +65,18 @@ describe('headline (T-0802)', () => {
     });
   });
 
+  it('says a linked design changed when the "check" comes from a design edit', () => {
+    const r = pay118Current();
+    r.evidence = r.evidence.map((e) => ({
+      ...e,
+      state: 'possibly-stale' as const,
+      staleCause: 'design' as const,
+    }));
+    expect(headlineFor(r).lines).toEqual([
+      'QA approved v1; a linked design changed since. Check whether it still applies.',
+    ]);
+  });
+
   it('names every stale role in one title', () => {
     const r = pay102Assessed();
     const qa = r.evidence.find((e) => e.kind === 'qa')!;

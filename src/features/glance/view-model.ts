@@ -47,7 +47,10 @@ function view(state: GlanceState, cause: string, extra: Partial<GlanceView> = {}
 
 function cause(e: Evidence, record: IssueRecord): string {
   const role = roleLabel(e.kind);
-  if (e.state === 'possibly-stale') return copy.glance.checkCause(role, coveredVersion(e));
+  if (e.state === 'possibly-stale')
+    return e.staleCause === 'design'
+      ? copy.glance.checkDesignCause(role, coveredVersion(e))
+      : copy.glance.checkCause(role, coveredVersion(e));
   if (e.staleCause === 'code') {
     const since = coveredSince(e);
     const commits = [

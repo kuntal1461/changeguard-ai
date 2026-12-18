@@ -844,7 +844,12 @@ const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }
         onSelect={setTab}
       />
       <Filters filters={view.filters} busy={busy} run={run} />
-      <DesignDocs busy={busy} run={run} />
+      {/* Reloads after a sign-off or any change: the key follows the headline and timeline. */}
+      <DesignDocs
+        key={JSON.stringify([view.headline, view.timeline])}
+        busy={busy}
+        run={run}
+      />
       {!view.tour ? (
         <Inline>
           <Button

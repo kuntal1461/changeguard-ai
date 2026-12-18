@@ -59,6 +59,8 @@ export const copy = {
     designCause: (role: string) => `${role} approved an earlier design; the design changed since.`,
     checkCause: (role: string, version: number) =>
       `${role} approved v${version}; a parent item changed since. Check whether it still applies.`,
+    checkDesignCause: (role: string, version: number) =>
+      `${role} approved v${version}; a linked design changed since. Check whether it still applies.`,
     notApprovedTitle: 'Not yet approved',
     notApprovedBody:
       'No sign-offs yet. Click "Sign off this version" below to record one. Moving the issue to an approval status chosen in the ChangeGuard project settings also counts.',
@@ -393,6 +395,8 @@ export const copy = {
     designCause: (role: string) => `${role} approved an earlier design.`,
     checkCause: (role: string, version: number) =>
       `${role} approved v${version}; a parent item changed since. Check it still applies.`,
+    checkDesignCause: (role: string, version: number) =>
+      `${role} approved v${version}; a linked design changed since. Check it still applies.`,
     current: (roles: readonly string[]) =>
       `${joinList(roles)} sign-off${roles.length === 1 ? ' matches' : 's match'} the current story and code.`,
     notApproved: 'No sign-offs yet.',
