@@ -45,6 +45,8 @@ const SettingsPage = ({ initial }: { initial: SettingsView }) => {
   const [form, setForm] = useState<SettingsForm>(toForm(initial.config));
   // Text boxes are uncontrolled (controlled ones drop keys in UI Kit); `rev` remounts them on reload.
   const [rev, setRev] = useState(0);
+  // Start values for the text boxes: fixed until the next load, never the live form.
+  const [start, setStart] = useState<SettingsForm>(toForm(initial.config));
   const [errors, setErrors] = useState<SettingsField[]>([]);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'invalid' | 'failed'>('idle');
   const set = (patch: Partial<SettingsForm>) => {
@@ -58,6 +60,7 @@ const SettingsPage = ({ initial }: { initial: SettingsView }) => {
     if (res.ok) {
       setView(res.settings);
       setForm(toForm(res.settings.config));
+      setStart(toForm(res.settings.config));
       setRev((n) => n + 1);
       setErrors([]);
       setStatus('saved');
@@ -101,7 +104,7 @@ const SettingsPage = ({ initial }: { initial: SettingsView }) => {
             <Textfield
               key={`status-${kind}-${rev}`}
               id={`status-${kind}`}
-              defaultValue={form.statuses[kind]}
+              defaultValue={start.statuses[kind]}
               onChange={(e) => set({ statuses: { ...form.statuses, [kind]: e.target.value } })}
             />
           </Stack>
@@ -128,7 +131,7 @@ const SettingsPage = ({ initial }: { initial: SettingsView }) => {
         <TextArea
           key={`high-risk-paths-${rev}`}
           id="high-risk-paths"
-          defaultValue={form.highRiskPaths}
+          defaultValue={start.highRiskPaths}
           onChange={(e) => set({ highRiskPaths: e.target.value })}
         />
         <HelperMessage>{t.paths.highRiskHelp}</HelperMessage>
@@ -137,7 +140,7 @@ const SettingsPage = ({ initial }: { initial: SettingsView }) => {
         <TextArea
           key={`minor-paths-${rev}`}
           id="minor-paths"
-          defaultValue={form.minorPaths}
+          defaultValue={start.minorPaths}
           onChange={(e) => set({ minorPaths: e.target.value })}
         />
         <HelperMessage>{t.paths.minorHelp}</HelperMessage>
@@ -156,7 +159,7 @@ const SettingsPage = ({ initial }: { initial: SettingsView }) => {
         <Textfield
           key={`gate-status-${rev}`}
           id="gate-status"
-          defaultValue={form.gateTargetStatus}
+          defaultValue={start.gateTargetStatus}
           onChange={(e) => set({ gateTargetStatus: e.target.value })}
         />
         <FieldError field="target-status" errors={errors} />
@@ -177,7 +180,7 @@ const SettingsPage = ({ initial }: { initial: SettingsView }) => {
               key={`weight-${r.id}-${rev}`}
               id={`weight-${r.id}`}
               type="number"
-              defaultValue={form.weights[r.id] ?? '1'}
+              defaultValue={start.weights[r.id] ?? '1'}
               onChange={(e) => set({ weights: { ...form.weights, [r.id]: e.target.value } })}
             />
           </Stack>

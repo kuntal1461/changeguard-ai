@@ -505,7 +505,7 @@ const NudgeView = ({ nudge, busy, run }: { nudge: NudgeModel; busy: boolean; run
             <Label labelFor="cg-reason">{copy.nudge.reasonLabel}</Label>
             <TextArea
               id="cg-reason"
-              defaultValue={reason}
+              defaultValue={nudge.reason ?? ''}
               maxLength={300}
               minimumRows={1}
               placeholder={copy.nudge.reasonPlaceholder}
@@ -636,7 +636,7 @@ const NextSteps = ({ actions, busy, run }: { actions: PanelActions; busy: boolea
             <TextArea
               key={`cg-dismiss-${asking ?? ''}`}
               id="cg-dismiss-reason"
-              defaultValue={reason}
+              defaultValue=""
               maxLength={300}
               minimumRows={2}
               placeholder={copy.decisions.reasonPlaceholder}
