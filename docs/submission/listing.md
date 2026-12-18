@@ -39,7 +39,7 @@ ChangeGuard marks QA and product sign-offs as stale when the story or its linked
 - **Release view.** The ChangeGuard project page shows readiness per unreleased fix version and every stale sign-off, with filters. The **Exports** tab gives a CSV audit export per version, a release sign-off pack (one row per issue: the approved story version, the code QA tested, tests to rerun) and a release notes draft to edit and copy.
 - **Optional release gate.** A workflow validator can stop a story moving to a status you choose (for example "Ready for Release") while a High or Critical sign-off is stale. Project admins can allow an override with a reason, which is logged.
 - **Ask in Rovo.** The ChangeGuard Rovo agent answers "Which approved stories in PAY changed after sign-off?", "Is release 2.4 ready?" or "Which commits landed on PAY-118 after QA signed off?", with issue keys and commit ids. It drafts updated test cases, and it creates the retest tasks only after you confirm. Requires Rovo on your site.
-- **Search and boards.** Ready-made JQL such as `changeguardStale = "true"` and `changeguardDrift = "code"` for board quick filters and saved filters.
+- **Search and boards.** Ready-made JQL such as `changeguardStale = "true"` and `changeguardQaCodeStale = "true"` for board quick filters and saved filters.
 
 **No setup to start.** ChangeGuard finds your acceptance criteria field and maps statuses such as "QA Approved" and "PO Approved" by name. Story tracking starts as soon as the app is installed. Connecting a repository is one webhook.
 

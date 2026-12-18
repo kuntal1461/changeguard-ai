@@ -284,12 +284,14 @@ export const copy = {
     codeName: (projectKey: string) => `ChangeGuard: Code changed after QA (${projectKey})`,
     staleDescription: 'Issues in this project whose sign-off is out of date, highest risk first.',
     codeDescription:
-      'Issues in this project where code changed after a sign-off, highest risk first.',
+      'Issues in this project where QA approval is stale after a material code change, highest risk first.',
     save: 'Save as filter',
     confirmTitle: 'Save this filter?',
-    confirmBody: (name: string) => `ChangeGuard will save "${name}" as a Jira filter owned by you.`,
+    confirmBody: (name: string) =>
+      `ChangeGuard will save "${name}" as a Jira filter owned by you, or update its previous built-in query.`,
     confirm: 'Save filter',
     created: (name: string) => `Saved "${name}". Find it under Filters in Jira.`,
+    updated: (name: string) => `Updated "${name}". Your saved filter now checks QA approval.`,
     exists: (name: string) => `You already have "${name}".`,
     failed: 'The filter was not saved. Try again.',
   },

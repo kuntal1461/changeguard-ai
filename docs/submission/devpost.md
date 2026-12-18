@@ -68,7 +68,7 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 - **Actions, after confirmation.** Notify approvers, create retest tasks (once per change, never duplicated), re-approve, or mark a change as not material with a reason.
 - **Project page.** Readiness per fix version, a filterable table of stale sign-offs, history per issue; exports: a CSV audit export, a release sign-off pack and a release notes draft.
 - **Release gate.** An opt-in workflow validator stops a chosen transition while a High or Critical sign-off is stale; admins can override with a logged reason.
-- **JQL.** `changeguardStale = "true"`, `changeguardDrift = "code"`, `changeguardRisk`, ready to save as filters or board quick filters.
+- **JQL.** `changeguardStale = "true"`, `changeguardDrift = "code"`, `changeguardQaCodeStale = "true"`, `changeguardRisk`, ready to save as filters or board quick filters.
 - **Rovo agent and MCP tools** over the same operations.
 - **Demo tab.** "Use demo data" builds both worked examples in any project; "Simulate a push" shows code drift with no repository.
 

@@ -292,6 +292,8 @@ resolver.define('saveFilter', async ({ context, payload }): Promise<ActionRespon
   if (!w || !isFilterId(filter)) return { ok: false, message: copy.filters.failed };
   return act(w.issueId, w.accountId, copy.filters.failed, async () => {
     const r = await createSavedFilter(filterDeps(), { issueId: w.issueId, filter, confirm: true });
+    if (r.outcome === 'updated')
+      return { message: copy.filters.updated(r.filter.name), tone: 'success' };
     return r.outcome === 'created'
       ? { message: copy.filters.created(r.filter.name), tone: 'success' }
       : { message: copy.filters.exists(r.filter.name), tone: 'information' };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { propertySummary, roleLabel } from './property-summary';
-import type { Assessment, Evidence } from '../types';
+import type { Assessment, CodeEvent, Evidence } from '../types';
 
 const ev = (kind: Evidence['kind'], state: Evidence['state']): Evidence => ({
   id: kind + state,
@@ -36,6 +36,7 @@ describe('propertySummary', () => {
       band: 'Critical',
       staleRoles: ['QA', 'UAT'],
       drift: ['requirement', 'code'],
+      qaCodeStale: 'false',
     });
   });
   it('is not stale when nothing is stale (amber and superseded do not count)', () => {
@@ -50,7 +51,45 @@ describe('propertySummary', () => {
       band: 'Low',
       staleRoles: [],
       drift: [],
+      qaCodeStale: 'false',
     });
+  });
+  it('distinguishes QA code drift from code drift in other roles', () => {
+    const qa = { ...ev('qa', 'stale'), staleCause: 'requirement' as const };
+    const uat = { ...ev('uat', 'stale'), staleCause: 'code' as const };
+    expect(propertySummary([qa, uat], assessment(80, ['requirement', 'code'])).qaCodeStale).toBe(
+      'false',
+    );
+    expect(
+      propertySummary([{ ...qa, staleCause: 'code' }], assessment(80, ['code'])).qaCodeStale,
+    ).toBe('true');
+  });
+  it('includes material code after QA even when requirement drift was the first cause', () => {
+    const qa = { ...ev('qa', 'stale'), staleCause: 'requirement' as const };
+    const commit: CodeEvent = {
+      at: '2026-12-15T09:00:00Z',
+      type: 'push',
+      sha: 'abcdef',
+      class: 'material',
+      highRisk: false,
+      files: ['src/payment.ts'],
+    };
+    const paths = { minorPaths: ['docs/**'], highRiskPaths: [] };
+    expect(
+      propertySummary([qa], assessment(80, ['requirement', 'code']), [commit], paths).qaCodeStale,
+    ).toBe('true');
+    expect(
+      propertySummary(
+        [qa],
+        assessment(80, ['requirement']),
+        [{ ...commit, files: ['docs/notes.md'] }],
+        paths,
+      ).qaCodeStale,
+    ).toBe('false');
+    expect(
+      propertySummary([{ ...qa, state: 'superseded' }], assessment(0, []), [commit], paths)
+        .qaCodeStale,
+    ).toBe('false');
   });
   it('labels roles in plain words', () => {
     expect(

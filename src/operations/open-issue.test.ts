@@ -56,6 +56,19 @@ describe('openIssue', () => {
     expect((await openIssue(deps, '1')).version).toBe(1);
   });
 
+  it('repairs an existing issue property written before the QA-specific index', async () => {
+    jira.put(issue('Old text'));
+    await openIssue(deps, '1');
+    const { stale, risk, band, staleRoles, drift } = jira.properties.get('1')!;
+    jira.properties.set('1', { stale, risk, band, staleRoles, drift });
+    const writes = jira.propertyWrites;
+    expect((await openIssue(deps, '1')).version).toBe(1);
+    expect(jira.properties.get('1')).toMatchObject({ qaCodeStale: 'false' });
+    expect(jira.propertyWrites).toBe(writes + 1);
+    await openIssue(deps, '1');
+    expect(jira.propertyWrites).toBe(writes + 1);
+  });
+
   it('catches up when an edit was missed', async () => {
     jira.put(issue('Old text'));
     await openIssue(deps, '1');

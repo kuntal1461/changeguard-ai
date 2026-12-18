@@ -105,6 +105,9 @@ modules:
         - path: drift
           type: string
           searchAlias: changeguardDrift
+        - path: qaCodeStale
+          type: string
+          searchAlias: changeguardQaCodeStale
         - path: risk
           type: number
           searchAlias: changeguardRisk

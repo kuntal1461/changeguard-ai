@@ -226,7 +226,7 @@ Preconditions: Runs 1–2 passed. Keys: {LIMIT}, {ROUND}. Use Filters > Advanced
 | 4 | Run `project = PAY AND issue.property[changeguard].drift = "requirement"` | Returns `{LIMIT}`. | T-0901 |
 | 5 | Run `project = PAY AND issue.property[changeguard].band in ("High", "Critical")` | Returns the High/Critical stale issues. | T-0901 |
 | 6 | Run `project = PAY AND issue.property[changeguard].risk >= 60` | Returns the same set as step 5. | T-0901 |
-| 7 | Open `{LIMIT}`, scroll the ChangeGuard panel to **Boards and filters**. | Two entries, "Stale approvals" and "Code changed after QA", each with its JQL shown and a **Save as filter** button. | T-0904 |
+| 7 | Open `{LIMIT}`, scroll the ChangeGuard panel to **Boards and filters**. | Two entries, "Stale approvals" and "Code changed after QA", each with its JQL shown and a **Save as filter** button. The QA query uses `changeguardQaCodeStale = "true"`. Open any older tracked test issues after the upgrade to refresh their index. A story with stale QA code approval matches; a story with only Product/UAT code drift does not. | T-0904 |
 | 8 | Click **Save as filter** on "Stale approvals", then **Save filter** in the dialog "Save this filter?". | "Saved "ChangeGuard: Stale approvals (PAY)". Find it under Filters in Jira." | T-0904 |
 | 9 | Click **Save as filter** / **Save filter** on "Stale approvals" again. | "You already have "ChangeGuard: Stale approvals (PAY)"." | T-0904 |
 | 10 | Open Filters > View all filters, open "ChangeGuard: Stale approvals (PAY)". | It lists the same issues as step 2. | T-0904 |

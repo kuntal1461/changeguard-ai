@@ -21,6 +21,11 @@ Entry format:
 
 
 
+## 2026-12-18 — T-0904 QA-specific Jira filter
+
+- The old code-after-QA JQL matched code drift on any role. A dedicated `changeguardQaCodeStale` alias now matches stale QA approval with material code drift; it handles combined requirement/code drift. Existing issue properties are repaired on open or reassessment. A confirmed save upgrades the exact legacy built-in query in place and preserves customized filters.
+- Local `npm run check`: 936 tests, TypeScript and ESLint passed. Development deployment and live JQL/board filter verification remain pending. Open older tracked issues once after upgrade to populate the new index.
+
 ## 2026-12-18 — Five independent Forge workstreams
 
 - Notification and remediation: project-admin automatic notification toggle, affected-test selection, both story and test links, retry of missing links, truthful partial-failure reporting.

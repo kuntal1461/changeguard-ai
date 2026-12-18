@@ -16,6 +16,10 @@ export interface JiraFiltersPort {
   /** Filters the caller owns. */
   myFilters(): Promise<SavedFilter[]>;
   createFilter(filter: { name: string; jql: string; description: string }): Promise<SavedFilter>;
+  updateFilter(
+    id: string,
+    filter: { name: string; jql: string; description: string },
+  ): Promise<SavedFilter>;
 }
 
 interface RawFilter {
@@ -44,6 +48,14 @@ export function createJiraFilters(jira: JiraRequester): JiraFiltersPort {
     async createFilter(filter) {
       return toSavedFilter(
         await jira.json<RawFilter>(route`/rest/api/3/filter`, { method: 'POST', body: filter }),
+      );
+    },
+    async updateFilter(id, filter) {
+      return toSavedFilter(
+        await jira.json<RawFilter>(route`/rest/api/3/filter/${id}`, {
+          method: 'PUT',
+          body: filter,
+        }),
       );
     },
   };

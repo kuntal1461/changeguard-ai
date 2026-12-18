@@ -10,7 +10,7 @@ import { AC_MATCH_SIMILARITY } from '../shared/config/defaults';
 import type { TrackingDeps } from './deps';
 import { crossCheckWithGraph } from './graph-cross-check';
 import { recordRequirementChange } from './record-requirement-change';
-import { refreshIssue } from './refresh-issue';
+import { refreshIssue, syncIssueProperty } from './refresh-issue';
 import { ensureSetup, readTrackedIssue, rememberProject } from './setup';
 import { designDocsSafely } from './sync-design-docs';
 
@@ -69,6 +69,7 @@ export async function currentRecord(deps: TrackingDeps, issueId: string): Promis
       record = await refreshIssue(deps, record, issue, project, [], {
         ...(design ? { designDocs: design.docs } : {}),
       });
+    else await syncIssueProperty(deps, record, issue, project);
   }
   // Teamwork Graph cross-check (T-0408): only on user paths that set deps.graph.
   return crossCheckWithGraph(deps, record, issue);

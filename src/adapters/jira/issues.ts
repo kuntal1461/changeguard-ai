@@ -26,6 +26,8 @@ export interface IssueData {
   fixVersions: Array<{ name: string; released: boolean }>;
   links: IssueLink[];
   subtasks: Array<{ key: string; title?: string }>;
+  /** The currently stored Jira index, if requested. Null means the property is absent. */
+  changeguardProperty?: unknown;
 }
 
 export interface FieldInfo {
@@ -75,6 +77,7 @@ const BASE_FIELDS = [
 interface RawIssue {
   id: string;
   key: string;
+  properties?: Record<string, unknown>;
   fields: Record<string, unknown> & {
     status?: { name?: string };
     project?: { key?: string; id?: string | number };
@@ -116,6 +119,7 @@ export function toIssueData(raw: RawIssue, acFieldId?: string): IssueData {
     ...(f.project?.id !== undefined ? { projectId: String(f.project.id) } : {}),
     status: f.status?.name ?? '',
     issueType: f.issuetype?.name ?? '',
+    changeguardProperty: raw.properties?.[PROPERTY_KEY] ?? null,
     tracked: {
       summary: f['summary'],
       description: f['description'],
@@ -198,7 +202,9 @@ export function createJiraIssues(jira: JiraRequester): JiraIssuesPort {
   return {
     async getIssue(idOrKey, acFieldId) {
       const fields = [...BASE_FIELDS, ...(acFieldId ? [acFieldId] : [])].join(',');
-      const raw = await jira.json<RawIssue>(route`/rest/api/3/issue/${idOrKey}?fields=${fields}`);
+      const raw = await jira.json<RawIssue>(
+        route`/rest/api/3/issue/${idOrKey}?fields=${fields}&properties=${PROPERTY_KEY}`,
+      );
       return toIssueData(raw, acFieldId);
     },
     getChangelog: (idOrKey, after) =>

@@ -47,7 +47,10 @@ export class FakeJira implements JiraIssuesPort {
   async getIssue(idOrKey: string): Promise<IssueData> {
     const issue = this.issues.get(idOrKey);
     if (!issue) throw new Error(`No issue ${idOrKey}`);
-    return structuredClone(issue);
+    return structuredClone({
+      ...issue,
+      changeguardProperty: this.properties.get(issue.id) ?? null,
+    });
   }
 
   async getFields(): Promise<FieldInfo[]> {
@@ -104,6 +107,16 @@ export class FakeJiraFilters implements JiraFiltersPort {
   async createFilter(f: { name: string; jql: string; description: string }): Promise<SavedFilter> {
     const saved = { id: String(10000 + this.filters.length), name: f.name, jql: f.jql };
     this.filters.push(saved);
+    return { ...saved };
+  }
+
+  async updateFilter(
+    id: string,
+    f: { name: string; jql: string; description: string },
+  ): Promise<SavedFilter> {
+    const saved = this.filters.find((filter) => filter.id === id);
+    if (!saved) throw new Error(`No filter ${id}`);
+    Object.assign(saved, { name: f.name, jql: f.jql });
     return { ...saved };
   }
 }

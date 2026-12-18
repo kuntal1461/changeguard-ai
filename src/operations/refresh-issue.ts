@@ -138,15 +138,10 @@ export async function refreshIssue(
   const now = deps.now();
   const areas = await likelyAreasFor(deps.codeConnection, record, deps.log);
   const deploys = await storedDeploymentDrift(deps, record);
-  const { result, values } = assessWithEchoes(
-    record,
-    issue,
-    project,
-    now,
-    options.echoes,
-    areas,
-    { ...deploys, ...(docs.length ? { designDocs: docs } : {}) },
-  );
+  const { result, values } = assessWithEchoes(record, issue, project, now, options.echoes, areas, {
+    ...deploys,
+    ...(docs.length ? { designDocs: docs } : {}),
+  });
 
   const audit = [...record.audit, ...extraAudit];
   for (const e of result.evidence) {
@@ -166,20 +161,35 @@ export async function refreshIssue(
     assessment: result.assessment,
     audit,
   });
-  const next = propertySummary(saved.evidence, saved.assessment);
-  const previous = record.assessment
-    ? propertySummary(record.evidence, record.assessment)
-    : undefined;
-  if (JSON.stringify(next) !== JSON.stringify(previous)) {
-    try {
-      await deps.jira.setProperty(issue.id, next);
-    } catch (err) {
-      // A viewer without edit rights cannot write the property; the next trigger (as the app) will.
-      deps.log?.(
-        `ChangeGuard ${issue.key}: issue property not written (${err instanceof Error ? err.message : String(err)})`,
-      );
-    }
-  }
+  await syncIssueProperty(deps, saved, issue, project);
   if (!options.echoes) await queueEchoSearch(deps, saved, values);
   return applySeverityPolicy(deps, saved, project);
+}
+
+/** Repair absent, old-format or stale Jira index properties using the current stored assessment. */
+export async function syncIssueProperty(
+  deps: Pick<TrackingDeps, 'jira' | 'log'>,
+  record: IssueRecord,
+  issue: IssueData,
+  project: ProjectConfig,
+): Promise<void> {
+  const next = propertySummary(record.evidence, record.assessment, record.code.events, project);
+  const indexed = issue.changeguardProperty;
+  if (
+    indexed &&
+    typeof indexed === 'object' &&
+    Object.entries(next).every(
+      ([key, value]) =>
+        JSON.stringify((indexed as Record<string, unknown>)[key]) === JSON.stringify(value),
+    )
+  )
+    return;
+  try {
+    await deps.jira.setProperty(issue.id, next);
+  } catch (err) {
+    // A viewer without edit rights cannot write the property; the next trigger (as the app) will.
+    deps.log?.(
+      `ChangeGuard ${issue.key}: issue property not written (${err instanceof Error ? err.message : String(err)})`,
+    );
+  }
 }

@@ -151,7 +151,11 @@ describe('recordCodeDelivery', () => {
       staleSince: { sha: REFACTOR },
     });
     expect(r.assessment!.rules.map((x) => x.id)).toEqual(['R1', 'R13', 'R14', 'R7', 'R8', 'R9']);
-    expect(jira.properties.get('10118')).toMatchObject({ stale: 'true', drift: ['code'] });
+    expect(jira.properties.get('10118')).toMatchObject({
+      stale: 'true',
+      drift: ['code'],
+      qaCodeStale: 'true',
+    });
   });
 
   it('fetches file lists for Bitbucket commits that link to an issue (no files in the payload)', async () => {

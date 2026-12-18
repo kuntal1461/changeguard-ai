@@ -12,7 +12,7 @@ describe('ready-made filters (T-0904)', () => {
       ],
       [
         'ChangeGuard: Code changed after QA (PAY)',
-        'project = PAY AND changeguardDrift = "code" ORDER BY changeguardRisk DESC',
+        'project = PAY AND changeguardQaCodeStale = "true" ORDER BY changeguardRisk DESC',
       ],
     ]);
   });
@@ -41,5 +41,25 @@ describe('ready-made filters (T-0904)', () => {
     await expect(
       createSavedFilter(deps, { ...input, confirm: undefined } as unknown as typeof input),
     ).rejects.toThrow();
+  });
+
+  it('updates the earlier built-in code filter in place and preserves customized filters', async () => {
+    const jira = new FakeJira();
+    jira.put(storyIssue(V1));
+    const filters = new FakeJiraFilters();
+    const name = 'ChangeGuard: Code changed after QA (PAY)';
+    filters.filters.push({
+      id: '1',
+      name,
+      jql: 'project = PAY AND changeguardDrift = "code" ORDER BY changeguardRisk DESC',
+    });
+    const input = { issueId: '1', filter: 'code-after-qa' as const, confirm: true as const };
+    expect(await createSavedFilter({ jira, filters }, input)).toMatchObject({
+      outcome: 'updated',
+      filter: { id: '1', jql: readyMadeFilters('PAY')[1]!.jql },
+    });
+    filters.filters[0]!.jql = 'project = PAY AND priority = High';
+    expect(await createSavedFilter({ jira, filters }, input)).toMatchObject({ outcome: 'exists' });
+    expect(filters.filters[0]!.jql).toBe('project = PAY AND priority = High');
   });
 });

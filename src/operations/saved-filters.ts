@@ -36,7 +36,7 @@ export function readyMadeFilters(projectKey: string): ReadyMadeFilter[] {
     {
       id: 'code-after-qa',
       name: copy.filters.codeName(projectKey),
-      jql: `project = ${projectKey} AND changeguardDrift = "code" ORDER BY changeguardRisk DESC`,
+      jql: `project = ${projectKey} AND changeguardQaCodeStale = "true" ORDER BY changeguardRisk DESC`,
       description: copy.filters.codeDescription,
     },
   ];
@@ -50,7 +50,7 @@ export interface FilterDeps {
   log?(message: string): void;
 }
 
-export type FilterOutcome = 'created' | 'exists';
+export type FilterOutcome = 'created' | 'updated' | 'exists';
 
 export async function createSavedFilter(
   deps: FilterDeps,
@@ -62,6 +62,15 @@ export async function createSavedFilter(
   const def = readyMadeFilters(issue.projectKey).find((f) => f.id === input.filter)!;
   const mine = await deps.filters.myFilters();
   const same = mine.find((f) => f.name === def.name);
+  const legacyCodeJql = `project = ${issue.projectKey} AND changeguardDrift = "code" ORDER BY changeguardRisk DESC`;
+  if (same && def.id === 'code-after-qa' && same.jql === legacyCodeJql) {
+    const filter = await deps.filters.updateFilter(same.id, {
+      name: def.name,
+      jql: def.jql,
+      description: def.description,
+    });
+    return { outcome: 'updated', filter };
+  }
   if (same) return { outcome: 'exists', filter: same };
   const filter = await deps.filters.createFilter({
     name: def.name,
