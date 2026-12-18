@@ -4,6 +4,7 @@ import { createConfluenceSearch, disabledConfluenceSearch } from '../adapters/co
 import { jiraAs, type Who } from '../adapters/jira/client';
 import { createJiraComments } from '../adapters/jira/comments';
 import { createJiraFilters } from '../adapters/jira/filters';
+import { createJiraDemo } from '../adapters/jira/demo-issues';
 import { createJiraIssues } from '../adapters/jira/issues';
 import { createJiraTasks } from '../adapters/jira/tasks';
 import { createJiraTextSearch } from '../adapters/jira/text-search';
@@ -17,6 +18,8 @@ import { codeWebhookUrl } from '../adapters/code-hosts/webhook-url';
 import { createJiraRemoteLinks } from '../adapters/jira/remote-links';
 import { createCodeConnectionStore } from '../adapters/storage/code-connection';
 import { createConfigStore } from '../adapters/storage/config';
+import { createDeliveryLog } from '../adapters/storage/deliveries';
+import { createDemoStateStore } from '../adapters/storage/demo-state';
 import { createGateOverrideStore } from '../adapters/storage/gate-overrides';
 import { forgeKvs } from '../adapters/storage/kv';
 import { createNotificationLog } from '../adapters/storage/notifications';
@@ -41,6 +44,7 @@ import type { EchoScanDeps } from './scan-echoes';
 import { ECHO_SEARCH_CONFLUENCE } from '../shared/config/defaults';
 import type { CodeConnectionDeps } from './get-code-connection';
 import type { LinkDecisionDeps } from './decide-link';
+import type { DemoDeps } from './use-demo-data';
 
 /**
  * As the app (triggers, webhook), the severity policy may add one High/Critical comment
@@ -205,5 +209,23 @@ export function linkDecisionDeps(): LinkDecisionDeps {
     codeConnection: createCodeConnectionStore(forgeKvs),
     remoteLinks: createJiraRemoteLinks(jira),
     permissions: createProjectPermissions(jira),
+  };
+}
+
+/**
+ * Project page "Use demo data" and "Simulate a push" (T-1602): every Jira call as the viewing
+ * user (an admin). Echo search is queued like on the background paths, so the demo's removed
+ * limit is looked for in other issues; the echo worker itself runs as the app.
+ */
+export function demoDeps(): DemoDeps {
+  const jira = jiraAs('user');
+  return {
+    ...productionDeps('user'),
+    echoes: { queue: createEchoQueue(), scans: createEchoScanLog(forgeKvs) },
+    demo: createJiraDemo(jira),
+    permissions: createProjectPermissions(jira),
+    demoState: createDemoStateStore(forgeKvs),
+    deliveries: createDeliveryLog(forgeKvs),
+    clockMs: () => Date.now(),
   };
 }

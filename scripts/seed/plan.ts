@@ -17,6 +17,8 @@
 import { PAY_102 } from '../../test/fixtures/pay-102.ts';
 import { PAY_118 } from '../../test/fixtures/pay-118.ts';
 import { TYPO_FIX } from '../../test/fixtures/small-changes.ts';
+// Shared with the in-app "Use demo data" action (T-1602).
+import { ECHO_STORY, LIMIT_STORY, ROUNDING_STORY } from '../../src/shared/config/demo-content.ts';
 
 export const PROJECT_KEY = 'PAY';
 export const DEMO_LABEL = 'changeguard-demo';
@@ -115,9 +117,8 @@ export function systemOf(step: Step): System | undefined {
 
 // ---- Jira issues ------------------------------------------------------------------------
 
-const PAY_102_V1 = 'Add a maximum amount for a single payment transaction.';
-const PAY_118_V1 =
-  'Round amounts to two decimals before the transaction limit is checked, so ₹49,999.995 is checked as ₹50,000.00.';
+const PAY_102_V1 = LIMIT_STORY.v1;
+const PAY_118_V1 = ROUNDING_STORY.v1;
 
 /** PAY-102's quick saves for v3: the last one is the fixture's v3 text. */
 export const PAY_102_V3_SAVES = [
@@ -136,12 +137,9 @@ export const ISSUES: readonly DemoIssue[] = [
   {
     key: PAY_102.issueKey,
     type: 'Story',
-    summary: 'Implement payment transaction limit',
+    summary: LIMIT_STORY.summary,
     description: PAY_102_V1,
-    acceptanceCriteria: [
-      'A payment above the maximum transaction amount is rejected before it is sent.',
-      'The customer sees the limit in the error message at checkout.',
-    ],
+    acceptanceCriteria: [...LIMIT_STORY.acceptanceCriteria],
     parent: 'PAY-100',
     fixVersion: true,
   },
@@ -162,25 +160,22 @@ export const ISSUES: readonly DemoIssue[] = [
   {
     key: PAY_102.linkedTests[0],
     type: 'Test',
-    summary: 'AC-1: payment above the limit is rejected',
-    description: 'Pay one rupee more than the limit. Expected: the payment is rejected.',
+    ...LIMIT_STORY.tests[0]!,
   },
   {
     key: PAY_102.linkedTests[1],
     type: 'Test',
-    summary: 'AC-1: payment at the limit goes through',
-    description: 'Pay exactly the limit. Expected: the payment goes through.',
+    ...LIMIT_STORY.tests[1]!,
   },
   {
     key: PAY_102.linkedTests[2],
     type: 'Test',
-    summary: 'AC-2: limit shown in the checkout error',
-    description: 'Pay more than the limit. Expected: the error message names the limit.',
+    ...LIMIT_STORY.tests[2]!,
   },
   {
     key: PAY_118.issueKey,
     type: 'Story',
-    summary: 'Round limit checks to two decimals',
+    summary: ROUNDING_STORY.summary,
     description: PAY_118_V1,
     parent: 'PAY-100',
     fixVersion: true,
@@ -188,21 +183,18 @@ export const ISSUES: readonly DemoIssue[] = [
   {
     key: PAY_118.linkedTests[0],
     type: 'Test',
-    summary: 'Rounding: amounts with three decimals',
-    description: 'Pay ₹10.005. Expected: the amount is checked as ₹10.01.',
+    ...ROUNDING_STORY.tests[0]!,
   },
   {
     key: PAY_118.linkedTests[1],
     type: 'Test',
-    summary: 'Rounding: amount just under the limit',
-    description: 'Pay ₹49,999.994. Expected: the payment goes through.',
+    ...ROUNDING_STORY.tests[1]!,
   },
   {
     key: 'PAY-130',
     type: 'Story',
-    summary: 'Show the transaction limit in the confirmation email',
     // The echo: still names the old limit after PAY-102 changes (rule R11).
-    description: 'The confirmation email states the maximum transaction amount of ₹1,00,000.',
+    ...ECHO_STORY,
     parent: 'PAY-100',
   },
   {

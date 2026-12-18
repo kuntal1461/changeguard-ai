@@ -1,7 +1,7 @@
 /**
  * Backend for the project page (T-1101, T-1102, T-1105, T-1106, the gate override of T-1104,
  * the code connection tab of T-1301/T-1302, the sign-off pack of T-1204 and the release notes
- * draft of T-1205). Runs as the viewing user (asUser): Jira search, issue reads and the admin check are
+ * draft of T-1205) and the demo tab of T-1602. Runs as the viewing user (asUser): Jira search, issue reads and the admin check are
  * theirs. The project comes from the Forge context and the account id from the resolver
  * context, never from the payload.
  */
@@ -12,8 +12,16 @@ import { getCodeConnection, type CodeConnectionView } from '../../operations/get
 import { getStoredRecord } from '../../operations/get-stored-record';
 import { getVersionExport, MAX_EXPORT_ISSUES } from '../../operations/get-version-export';
 import { overrideReleaseGate, type OverrideResult } from '../../operations/override-release-gate';
+import { simulatePush, type SimulatePushResult } from '../../operations/simulate-push';
+import {
+  getDemoStatus,
+  useDemoData,
+  type DemoSummary,
+  type UseDemoResult,
+} from '../../operations/use-demo-data';
 import {
   codeConnectionDeps,
+  demoDeps,
   linkDecisionDeps,
   projectPageDeps,
 } from '../../operations/production-deps';
@@ -30,6 +38,10 @@ export type CsvResponse =
 export type OverrideResponse = OverrideResult | { ok: false; reason: 'unavailable' };
 export type ConnectionResponse = { ok: true; view: CodeConnectionView } | { ok: false };
 export type LinkDecisionResponse = LinkDecisionResult;
+export type DemoStatusResponse =
+  ({ ok: true; admin: boolean; projectKey: string } & DemoSummary) | { ok: false };
+export type UseDemoResponse = UseDemoResult | { ok: false; reason: 'unavailable' };
+export type SimulatePushResponse = SimulatePushResult | { ok: false; reason: 'unavailable' };
 export type NotesResponse =
   { ok: true; version: string; text: string; truncated: boolean } | { ok: false };
 
@@ -176,6 +188,52 @@ export async function decideLink(
   }
 }
 
+const accountOf = (context: unknown): string | undefined => {
+  const id = (context as Ctx | undefined)?.accountId;
+  return typeof id === 'string' && id ? id : undefined;
+};
+
+/** Demo tab (T-1602): is the viewer a project admin, and how far the demo data got. */
+export async function loadDemo(context: unknown): Promise<DemoStatusResponse> {
+  const projectKey = projectKeyFrom(context);
+  if (!projectKey) return { ok: false };
+  try {
+    return { ok: true, projectKey, ...(await getDemoStatus(demoDeps(), projectKey)) };
+  } catch (err) {
+    console.error(`ChangeGuard project page: could not load the demo status`, err);
+    return { ok: false };
+  }
+}
+
+/** "Use demo data": admins only (checked in the operation), after the dialog's confirmation. */
+export async function runDemo(context: unknown, payload: unknown): Promise<UseDemoResponse> {
+  const projectKey = projectKeyFrom(context);
+  const accountId = accountOf(context);
+  if (!projectKey || !accountId) return { ok: false, reason: 'unavailable' };
+  try {
+    return await useDemoData(demoDeps(), {
+      projectKey,
+      accountId,
+      confirmed: (payload as { confirmed?: unknown } | undefined)?.confirmed,
+    });
+  } catch (err) {
+    console.error(`ChangeGuard project page: could not build the demo data`, err);
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
+/** "Simulate a push": admins only (checked in the operation). */
+export async function runSimulatedPush(context: unknown): Promise<SimulatePushResponse> {
+  const projectKey = projectKeyFrom(context);
+  if (!projectKey || !accountOf(context)) return { ok: false, reason: 'unavailable' };
+  try {
+    return await simulatePush(demoDeps(), { projectKey });
+  } catch (err) {
+    console.error(`ChangeGuard project page: could not simulate a push`, err);
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
 const resolver = new Resolver();
 
 resolver.define('getReadiness', ({ context }) => loadReadiness(context));
@@ -187,5 +245,9 @@ resolver.define('draftReleaseNotes', ({ context, payload }) => draftNotes(contex
 resolver.define('getConnection', ({ context }) => loadConnection(context));
 resolver.define('confirmLink', ({ context, payload }) => decideLink(context, payload, 'confirm'));
 resolver.define('rejectLink', ({ context, payload }) => decideLink(context, payload, 'reject'));
+
+resolver.define('getDemo', ({ context }) => loadDemo(context));
+resolver.define('useDemoData', ({ context, payload }) => runDemo(context, payload));
+resolver.define('simulatePush', ({ context }) => runSimulatedPush(context));
 
 export const projectResolver = resolver.getDefinitions();

@@ -6,6 +6,7 @@
  *   confirm/reject (T-1302).
  * - Exports: the CSV audit export (T-1106), the release sign-off pack (T-1204) and the release
  *   notes draft (T-1205).
+ * - Demo: "Use demo data" and "Simulate a push" (T-1602), project admins only.
  * Data comes from the resolver; text comes from shared/copy.ts only.
  *
  * UI Kit has no file download, so CSV and final notes are shown in a code block to copy.
@@ -48,10 +49,13 @@ import type {
   AuditResponse,
   ConnectionResponse,
   CsvResponse,
+  DemoStatusResponse,
   LinkDecisionResponse,
   NotesResponse,
   OverrideResponse,
   ReadinessResponse,
+  SimulatePushResponse,
+  UseDemoResponse,
 } from '../resolver';
 import {
   cardView,
@@ -720,6 +724,167 @@ const Connection = () => {
   );
 };
 
+const d = copy.demo;
+type DemoStatus = Extract<DemoStatusResponse, { ok: true }>;
+/** Automatic re-runs after a run stopped at the time budget (each run carries on). */
+const MAX_DEMO_RUNS = 6;
+
+/** Demo tab (T-1602): "Use demo data" after confirmation, then "Simulate a push". */
+const Demo = () => {
+  const [status, setStatus] = useState<DemoStatusResponse | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [working, setWorking] = useState<string | null>(null);
+  const [message, setMessage] = useState<{
+    tone: 'success' | 'error' | 'warning';
+    text: string;
+  } | null>(null);
+  const load = () =>
+    void call<DemoStatusResponse>('getDemo', undefined, { ok: false }).then(setStatus);
+  useEffect(load, []);
+
+  const build = async () => {
+    setAsking(false);
+    setMessage(null);
+    for (let i = 0; i < MAX_DEMO_RUNS; i++) {
+      setWorking(i ? d.partial : d.working);
+      const r = await call<UseDemoResponse>(
+        'useDemoData',
+        { confirmed: true },
+        {
+          ok: false,
+          reason: 'unavailable',
+        },
+      );
+      if (r.ok && r.status !== 'partial') {
+        setMessage({ tone: 'success', text: d.done });
+        break;
+      }
+      if (!r.ok) {
+        const text =
+          r.reason === 'forbidden' ? d.forbidden : r.reason === 'busy' ? d.busy : d.failed;
+        setMessage({ tone: r.reason === 'busy' ? 'warning' : 'error', text });
+        break;
+      }
+      if (i === MAX_DEMO_RUNS - 1) setMessage({ tone: 'warning', text: d.failed });
+    }
+    setWorking(null);
+    load();
+  };
+
+  const push = async () => {
+    setMessage(null);
+    setWorking(d.pushing);
+    const r = await call<SimulatePushResponse>('simulatePush', undefined, {
+      ok: false,
+      reason: 'unavailable',
+    });
+    setWorking(null);
+    if (r.ok)
+      setMessage(
+        r.status === 'recorded'
+          ? { tone: 'success', text: d.pushed(r.issueKey, r.message) }
+          : { tone: 'warning', text: d.pushDuplicate },
+      );
+    else
+      setMessage({
+        tone: r.reason === 'no-demo-data' ? 'warning' : 'error',
+        text:
+          r.reason === 'forbidden'
+            ? d.pushForbidden
+            : r.reason === 'no-demo-data'
+              ? d.pushNeedsDemo
+              : d.pushFailed,
+      });
+    load();
+  };
+
+  if (!status) return <Spinner label={d.loading} />;
+  if (!status.ok)
+    return (
+      <SectionMessage appearance="error">
+        <Text>{d.unavailable}</Text>
+      </SectionMessage>
+    );
+  const st: DemoStatus = status;
+  const issueLine = (key: string | undefined, line: (k: string) => string) =>
+    key ? (
+      <ListItem>
+        <Inline space="space.100">
+          <Link href={`/browse/${key}`}>{d.open(key)}</Link>
+          <Text>{line(key)}</Text>
+        </Inline>
+      </ListItem>
+    ) : null;
+  return (
+    <Stack space="space.200">
+      <Heading size="medium">{d.heading}</Heading>
+      <Text>{d.intro}</Text>
+      <Text>{d.labelNote}</Text>
+      {!st.admin ? (
+        <SectionMessage appearance="information">
+          <Text>{d.adminsOnly}</Text>
+        </SectionMessage>
+      ) : null}
+      {message ? (
+        <SectionMessage appearance={message.tone}>
+          <Text>{message.text}</Text>
+        </SectionMessage>
+      ) : null}
+      {working ? <Spinner label={working} /> : null}
+      {st.done > 0 && !st.complete ? <Text>{d.progress(st.done, st.total)}</Text> : null}
+      {st.admin && !st.complete ? (
+        <Button appearance="primary" isDisabled={Boolean(working)} onClick={() => setAsking(true)}>
+          {d.useButton}
+        </Button>
+      ) : null}
+      {st.limitKey || st.emailKey || st.roundingKey ? (
+        <List type="unordered">
+          {issueLine(st.limitKey, d.limitLine)}
+          {issueLine(st.emailKey, d.emailLine)}
+          {issueLine(st.roundingKey, d.roundingLine)}
+        </List>
+      ) : null}
+      {st.testsRecognised === false ? (
+        <SectionMessage appearance="warning">
+          <Text>{d.testsNotRecognised}</Text>
+        </SectionMessage>
+      ) : null}
+      <Heading size="small">{d.pushHeading}</Heading>
+      <Text>{d.pushIntro}</Text>
+      {st.complete ? (
+        <Inline space="space.200" alignBlock="center">
+          <Button isDisabled={!st.admin || Boolean(working)} onClick={() => void push()}>
+            {d.pushButton}
+          </Button>
+          {st.pushes ? <Text>{d.pushCount(st.pushes)}</Text> : null}
+        </Inline>
+      ) : (
+        <Text>{d.pushNeedsDemo}</Text>
+      )}
+      <ModalTransition>
+        {asking ? (
+          <Modal onClose={() => setAsking(false)}>
+            <ModalHeader>
+              <ModalTitle>{d.confirmTitle}</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <Text>{d.confirmBody(st.projectKey)}</Text>
+            </ModalBody>
+            <ModalFooter>
+              <Button appearance="subtle" onClick={() => setAsking(false)}>
+                {d.cancel}
+              </Button>
+              <Button appearance="primary" onClick={() => void build()}>
+                {d.confirm}
+              </Button>
+            </ModalFooter>
+          </Modal>
+        ) : null}
+      </ModalTransition>
+    </Stack>
+  );
+};
+
 const App = () => {
   const [state, setState] = useState<ReadinessResponse | null>(null);
   const load = () =>
@@ -743,6 +908,7 @@ const App = () => {
           <Tab>{copy.projectTabs.releases}</Tab>
           <Tab>{copy.projectTabs.code}</Tab>
           <Tab>{copy.projectTabs.exports}</Tab>
+          <Tab>{copy.projectTabs.demo}</Tab>
         </TabList>
         <TabPanel>
           <Stack space="space.400">
@@ -760,6 +926,9 @@ const App = () => {
             <SignOffPack readiness={r} />
             <ReleaseNotes readiness={r} />
           </Stack>
+        </TabPanel>
+        <TabPanel>
+          <Demo />
         </TabPanel>
       </Tabs>
     </Stack>

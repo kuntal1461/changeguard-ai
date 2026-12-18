@@ -586,6 +586,52 @@ export const copy = {
     releases: 'Releases',
     code: 'Code connection',
     exports: 'Exports',
+    demo: 'Demo',
+  },
+  /** Demo tab (T-1602): "Use demo data" and "Simulate a push", project admins only. */
+  demo: {
+    heading: 'Try ChangeGuard with demo data',
+    loading: 'Checking the demo data…',
+    unavailable: 'ChangeGuard could not reach the demo data right now. Try again.',
+    adminsOnly: 'Only project admins can add demo data or simulate a push.',
+    intro:
+      'Adds a small payments example to this project: a story whose limit drops from ₹1,00,000 to ₹50,000 after QA approved it, its linked tests, a story that still mentions the old limit, and a rounding story QA approved on the code it tested.',
+    labelNote:
+      'Every demo issue has the label changeguard-demo, so you can find and delete them later.',
+    useButton: 'Use demo data',
+    confirmTitle: 'Add demo issues to this project?',
+    confirmBody: (project: string) =>
+      `ChangeGuard will create 8 issues in ${project} as you, edit the limit story twice and record sign-offs from you. Running it again creates nothing new.`,
+    confirm: 'Add demo data',
+    cancel: 'Cancel',
+    working: 'Adding demo data…',
+    progress: (done: number, total: number) => `${done} of ${total} steps done`,
+    partial: 'Still adding demo data. Carrying on where it stopped…',
+    busy: 'Demo data is already being added. Wait a minute, then reload this page.',
+    forbidden: 'Only project admins can add demo data.',
+    failed:
+      'ChangeGuard could not finish the demo data. Click the button again: it carries on where it stopped.',
+    done: 'Demo data is ready.',
+    open: (key: string) => `Open ${key}`,
+    limitLine: (key: string) =>
+      `${key}: the limit changed after QA approved it. Open it to see the stale sign-off and what to retest.`,
+    emailLine: (key: string) => `${key}: still mentions the old ₹1,00,000 limit.`,
+    roundingLine: (key: string) =>
+      `${key}: QA approved the rounding code. Simulate a push to change that code after sign-off.`,
+    testsNotRecognised:
+      'This site has no "Test" issue type or test link type, so the demo tests are linked with "relates to" and ChangeGuard does not count them as tests.',
+    pushHeading: 'Simulate a push',
+    pushIntro:
+      'Sends a sample commit for the rounding story, as if it came from a repository webhook. It shows as repository demo/payment-service and is marked [simulated].',
+    pushButton: 'Simulate a push',
+    pushNeedsDemo: 'Add the demo data first.',
+    pushing: 'Sending the sample commit…',
+    pushed: (key: string, message: string) =>
+      `Recorded "${message}" on ${key}. Open it to see the code that changed after sign-off.`,
+    pushDuplicate: 'That sample commit was already recorded.',
+    pushForbidden: 'Only project admins can simulate a push.',
+    pushFailed: 'ChangeGuard could not record the sample commit. Try again.',
+    pushCount: (n: number) => `Simulated pushes so far: ${n}`,
   },
   /** Code connection card (T-1301, FR-42) and link suggestions (T-1302, FR-43). */
   connection: {

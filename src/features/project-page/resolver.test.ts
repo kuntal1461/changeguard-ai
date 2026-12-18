@@ -7,7 +7,10 @@ import {
   giveOverride,
   loadAudit,
   loadConnection,
+  loadDemo,
   projectKeyFrom,
+  runDemo,
+  runSimulatedPush,
 } from './resolver';
 
 describe('project page resolver', () => {
@@ -33,5 +36,21 @@ describe('project page resolver', () => {
     expect(
       await decideLink({ extension: { project: { key: 'PAY' } } }, { sha: 'abc1234' }, 'confirm'),
     ).toEqual({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('project page demo actions (T-1602)', () => {
+  it('refuses calls without a project or a signed-in user before touching Jira', async () => {
+    const noUser = { extension: { project: { key: 'PAY' } } };
+    expect(await loadDemo({})).toEqual({ ok: false });
+    expect(await runDemo(noUser, { confirmed: true })).toEqual({
+      ok: false,
+      reason: 'unavailable',
+    });
+    expect(await runDemo({ accountId: 'a' }, { confirmed: true })).toEqual({
+      ok: false,
+      reason: 'unavailable',
+    });
+    expect(await runSimulatedPush(noUser)).toEqual({ ok: false, reason: 'unavailable' });
   });
 });
