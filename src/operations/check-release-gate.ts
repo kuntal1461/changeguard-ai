@@ -8,11 +8,12 @@
  * logged. The gate is advice turned into a control (opt-in), and an outage must not freeze
  * releases.
  */
-import { sameStatus, type StatusNamesPort } from '../adapters/jira/statuses';
+import type { StatusNamesPort } from '../adapters/jira/statuses';
 import type { ConfigStore } from '../adapters/storage/config';
 import type { GateOverrideStore } from '../adapters/storage/gate-overrides';
 import type { RecordStore } from '../adapters/storage/records';
 import { blockFacts, byRoleOrder, gateBlockers, overrideCovers } from '../core/gate/release-gate';
+import { sameStatus } from '../core/evidence/status-map';
 import { roleLabel } from '../core/summary/property-summary';
 import { copy } from '../shared/copy';
 

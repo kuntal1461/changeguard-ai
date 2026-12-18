@@ -4,6 +4,10 @@
  */
 import type { EvidenceKind } from '../types';
 
+/** Compare configured status names with the names used in Jira workflows. */
+export const sameStatus = (a: string, b: string) =>
+  a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
+
 export function evidenceKindFor(
   status: string,
   map: Readonly<Record<string, EvidenceKind>>,

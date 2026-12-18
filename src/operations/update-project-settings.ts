@@ -5,8 +5,9 @@
  */
 import type { FieldInfo, JiraIssuesPort } from '../adapters/jira/issues';
 import type { ProjectPermissionsPort } from '../adapters/jira/permissions';
-import { sameStatus, type ProjectStatusesPort } from '../adapters/jira/statuses';
+import type { ProjectStatusesPort } from '../adapters/jira/statuses';
 import type { ConfigStore, StoredProjectConfig } from '../adapters/storage/config';
+import { sameStatus } from '../core/evidence/status-map';
 import type { EvidenceKind, ProjectConfig } from '../core/types';
 import { RULES } from '../shared/config/defaults';
 import type { ProjectConfigWithPolicy } from './severity-policy';

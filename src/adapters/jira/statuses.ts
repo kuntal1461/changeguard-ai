@@ -4,6 +4,7 @@
  * A single status lookup remains available for legacy gate settings.
  */
 import { route } from '@forge/api';
+import { sameStatus } from '../../core/evidence/status-map';
 import type { JiraRequester } from './client';
 
 export interface StatusNamesPort {
@@ -13,9 +14,6 @@ export interface StatusNamesPort {
 export interface ProjectStatusesPort {
   projectStatusIds(projectKey: string, name: string): Promise<string[]>;
 }
-
-export const sameStatus = (a: string, b: string) =>
-  a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
 
 export function createStatusNames(jira: JiraRequester): StatusNamesPort & ProjectStatusesPort {
   return {
