@@ -1,10 +1,10 @@
 /**
  * Impact set (FR-13, pure part): what may need work after a change — linked tests (retest),
  * sub-tasks and child issues (review), dependent issues (check), linked Confluence pages
- * (update) and the files of linked PRs (review). Tests covering a changed AC item come first;
- * files of PRs merged on an older requirement version come first among files (Step 8, R15).
- * An issue with no linked code files gets its likely code areas instead (FR-44, T-1303): file
- * items without a PR, to check.
+ * (update), linked design docs (update) and the files of linked PRs (review). Tests covering a
+ * changed AC item come first; files of PRs merged on an older requirement version come first
+ * among files (Step 8, R15). An issue with no linked code files gets its likely code areas
+ * instead (FR-44, T-1303): file items without a PR, to check.
  * Adapters gather the links; this only orders, de-duplicates and assigns actions. Pure.
  */
 import type { ImpactItem } from '../types';
@@ -20,6 +20,8 @@ export interface ImpactSources {
   children?: readonly IssueRef[];
   dependents?: readonly IssueRef[];
   pages?: ReadonlyArray<{ pageId: string; title: string }>;
+  /** Linked design docs (Confluence pages or repo files), listed as "Update" (FR-37). */
+  designs?: ReadonlyArray<{ pageId?: string; path?: string; title: string }>;
   /** Linked PRs (not declined) with their file lists, when known. */
   prs?: ReadonlyArray<{ id: number; files?: readonly string[] }>;
   changedAcIds?: readonly string[];
@@ -61,6 +63,14 @@ export function buildImpactSet(src: ImpactSources): ImpactItem[] {
   for (const d of src.dependents ?? []) addIssue('dependent', d, 'Check');
   for (const p of src.pages ?? [])
     items.push({ kind: 'page', pageId: p.pageId, title: p.title, action: 'Update' });
+  for (const d of src.designs ?? [])
+    items.push({
+      kind: 'design',
+      ...(d.pageId ? { pageId: d.pageId } : {}),
+      ...(d.path ? { path: d.path } : {}),
+      title: d.title,
+      action: 'Update',
+    });
 
   const seenFiles = new Set<string>();
   const prFiles = new Map((src.prs ?? []).map((p) => [p.id, p.files]));

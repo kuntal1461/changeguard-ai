@@ -5,6 +5,7 @@
  * can see it. Idempotent per version + code + role + user, so a double click adds nothing.
  */
 import { captureBaseline } from '../core/code/baseline';
+import { currentVersion, primaryDoc } from '../core/design/design-docs';
 import { addEvidence } from '../core/evidence/lifecycle';
 import { roleLabel } from '../core/summary/property-summary';
 import type {
@@ -21,7 +22,7 @@ import { refreshIssue } from './refresh-issue';
 import { ensureSetup, readTrackedIssue } from './setup';
 
 /** Roles a person can sign off with from the panel (PR sign-offs come from the code host). */
-export const SIGN_OFF_ROLES = ['qa', 'product', 'uat', 'dev-start'] as const;
+export const SIGN_OFF_ROLES = ['qa', 'product', 'uat', 'dev-start', 'design-review'] as const;
 export type SignOffRole = (typeof SIGN_OFF_ROLES)[number];
 
 export const isSignOffRole = (value: unknown): value is SignOffRole =>
@@ -81,6 +82,12 @@ export async function signOffVersion(
     return { record, outcome: 'already-signed-off' };
   }
 
+  // A design review binds the design doc version too (FR-36): the doc changed most recently.
+  // currentRecord just synced them, so the stored docs are current.
+  const docs = deps.design ? await deps.design.store.load(record.issueId).catch(() => []) : [];
+  const doc = input.role === 'design-review' ? primaryDoc(docs) : undefined;
+  const docVersion = doc ? currentVersion(doc) : undefined;
+
   const now = deps.now();
   const replacesStale = record.evidence.some(
     (e) => e.kind === input.role && (e.state === 'stale' || e.state === 'possibly-stale'),
@@ -94,6 +101,7 @@ export async function signOffVersion(
     codeBaseline: code,
     source: BUTTON_SOURCE,
     state: 'valid',
+    ...(doc && docVersion ? { designDoc: { pageId: doc.ref, version: docVersion.version } } : {}),
   };
   record = { ...record, evidence: addEvidence(record.evidence, evidence, now) };
   const role = roleLabel(input.role);
@@ -110,7 +118,9 @@ export async function signOffVersion(
 
   const global = await ensureSetup(deps);
   const { issue, project } = await readTrackedIssue(deps, global, input.issueId);
-  const saved = await refreshIssue(deps, record, issue, project, audit);
+  const saved = await refreshIssue(deps, record, issue, project, audit, {
+    ...(deps.design ? { designDocs: docs } : {}),
+  });
   deps.log?.(`ChangeGuard ${issue.key}: ${role} signed off v${latest.v} from the panel`);
   return { record: saved, outcome: 'recorded' };
 }

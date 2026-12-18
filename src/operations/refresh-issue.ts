@@ -7,6 +7,9 @@
  * Echoes (T-0703): stored echoes are kept only while their value is still one the requirement
  * removed. When the background paths (deps.echoes set) see a new version + removed values, they
  * queue one echo search; the echo worker stores what it finds through `options.echoes`.
+ *
+ * Design docs (T-1202): linked design docs feed design drift (R16). A caller that already
+ * synced them passes `options.designDocs`; otherwise they are synced here when deps.design is set.
  */
 import type { IssueData } from '../adapters/jira/issues';
 import { assess, type AssessResult } from '../core/assess';
@@ -24,6 +27,8 @@ import { likelyAreasFor } from './code-connection';
 import { assessConfigFor } from './engine-config';
 import { issueFacts } from './issue-facts';
 import { applySeverityPolicy } from './severity-policy';
+import { designDocsSafely } from './sync-design-docs';
+import type { DesignDoc } from '../core/design/design-docs';
 
 /** A queued search that never finished is queued again after this long. */
 const REQUEUE_AFTER_MS = 15 * 60 * 1000;
@@ -43,9 +48,13 @@ export function assessWithEchoes(
   now: IsoTime,
   echoes?: readonly Echo[],
   likelyAreas: readonly string[] = [],
+  designDocs: readonly DesignDoc[] = [],
 ): { result: AssessResult; values: EchoValue[] } {
   const cfg = assessConfigFor(project);
-  const facts = issueFacts(issue, record, echoes, likelyAreas);
+  const facts = {
+    ...issueFacts(issue, record, echoes, likelyAreas),
+    ...(designDocs.length ? { designDocs } : {}),
+  };
   const first = assess(record, facts, cfg, now);
   const values = echoValuesOf(record, first);
   const kept = keepCurrentEchoes(facts.echoes, values);
@@ -99,11 +108,26 @@ export async function refreshIssue(
   issue: IssueData,
   project: ProjectConfig,
   extraAudit: AuditEntry[] = [],
-  options: { echoes?: readonly Echo[] } = {},
+  options: {
+    echoes?: readonly Echo[];
+    /** Design docs already synced by the caller; otherwise synced here when deps.design is set. */
+    designDocs?: readonly DesignDoc[];
+  } = {},
 ): Promise<IssueRecord> {
+  const docs =
+    options.designDocs ??
+    (deps.design ? (await designDocsSafely(deps, issue.id, record.code.events)).docs : []);
   const now = deps.now();
   const areas = await likelyAreasFor(deps.codeConnection, record, deps.log);
-  const { result, values } = assessWithEchoes(record, issue, project, now, options.echoes, areas);
+  const { result, values } = assessWithEchoes(
+    record,
+    issue,
+    project,
+    now,
+    options.echoes,
+    areas,
+    docs,
+  );
 
   const audit = [...record.audit, ...extraAudit];
   for (const e of result.evidence) {

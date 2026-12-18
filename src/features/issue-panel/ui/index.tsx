@@ -48,6 +48,7 @@ import type {
   StatusGlyph,
   TourView,
 } from '../view-model';
+import { DesignDocs } from './DesignDocs';
 import { Timeline } from './Timeline';
 
 const when = (iso: string) =>
@@ -835,6 +836,7 @@ const Panel = ({ view, busy, run }: { view: PanelView; busy: boolean; run: Run }
         onSelect={setTab}
       />
       <Filters filters={view.filters} busy={busy} run={run} />
+      <DesignDocs busy={busy} run={run} />
       {!view.tour ? (
         <Inline>
           <Button

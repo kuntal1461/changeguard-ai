@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { createConfluenceSearch, disabledConfluenceSearch } from '../adapters/confluence/cql';
 import { jiraAs, type Who } from '../adapters/jira/client';
+import { createConfluencePages } from '../adapters/confluence/pages';
 import { createJiraComments } from '../adapters/jira/comments';
 import { createJiraFilters } from '../adapters/jira/filters';
 import { createJiraDemo } from '../adapters/jira/demo-issues';
@@ -15,11 +16,12 @@ import { createJiraSearch } from '../adapters/jira/search';
 import { createStatusNames } from '../adapters/jira/statuses';
 import { createIssueVisibility } from '../adapters/jira/visibility';
 import { codeWebhookUrl } from '../adapters/code-hosts/webhook-url';
-import { createJiraRemoteLinks } from '../adapters/jira/remote-links';
+import { createDesignLinks, createJiraRemoteLinks } from '../adapters/jira/remote-links';
 import { createCodeConnectionStore } from '../adapters/storage/code-connection';
 import { createConfigStore } from '../adapters/storage/config';
 import { createDeliveryLog } from '../adapters/storage/deliveries';
 import { createDemoStateStore } from '../adapters/storage/demo-state';
+import { createDesignStore } from '../adapters/storage/design-docs';
 import { createGateOverrideStore } from '../adapters/storage/gate-overrides';
 import { forgeKvs } from '../adapters/storage/kv';
 import { createNotificationLog } from '../adapters/storage/notifications';
@@ -46,6 +48,7 @@ import type { CodeConnectionDeps } from './get-code-connection';
 import type { LinkDecisionDeps } from './decide-link';
 import type { DemoDeps } from './use-demo-data';
 import type { DemoGuardDeps } from './demo-guard';
+import type { DesignLinkDeps } from './suggest-design-docs';
 
 /**
  * As the app (triggers, webhook), the severity policy may add one High/Critical comment
@@ -60,6 +63,12 @@ export function productionDeps(who: Who): TrackingDeps {
     newId: () => randomUUID(),
     log: (message) => console.log(message),
     codeConnection: createCodeConnectionStore(forgeKvs),
+    // Linked design pages (T-1201): remote links and page versions, read as the same caller.
+    design: {
+      store: createDesignStore(forgeKvs),
+      links: createDesignLinks(jiraAs(who)),
+      pages: createConfluencePages(who),
+    },
     ...(who === 'app'
       ? {
           autoNotify: {
@@ -73,7 +82,7 @@ export function productionDeps(who: Who): TrackingDeps {
   };
 }
 
-/** Echo worker (T-0703): searches as the app; Confluence only once its scope is granted. */
+/** Echo worker (T-0703): searches Jira and Confluence as the app (`ECHO_SEARCH_CONFLUENCE`). */
 export function echoScanDeps(): EchoScanDeps {
   return {
     ...productionDeps('app'),
@@ -177,6 +186,19 @@ export function releaseGateDeps(): ReleaseGateDeps {
     overrides: createGateOverrideStore(forgeKvs),
     statuses: createStatusNames(jiraAs('app')),
     log: (message) => console.log(message),
+  };
+}
+
+/** Panel design docs: reads, CQL suggestions and the confirmed link, all as the viewing user. */
+export function designLinkDeps(): DesignLinkDeps {
+  const deps = productionDeps('user');
+  return {
+    ...deps,
+    design: {
+      store: createDesignStore(forgeKvs),
+      links: createDesignLinks(jiraAs('user')),
+      pages: createConfluencePages('user'),
+    },
   };
 }
 

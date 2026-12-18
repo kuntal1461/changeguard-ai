@@ -9,6 +9,7 @@ import type { EchoScanLog } from '../adapters/storage/echo-scans';
 import type { NotificationLog } from '../adapters/storage/notifications';
 import type { RecordStore } from '../adapters/storage/records';
 import type { IsoTime } from '../core/types';
+import type { DesignDeps } from './sync-design-docs';
 
 export interface TrackingDeps {
   jira: JiraIssuesPort;
@@ -38,4 +39,6 @@ export interface TrackingDeps {
    * Optional: without it, none of that is recorded or used.
    */
   codeConnection?: CodeConnectionStore;
+  /** Design docs (T-1201). Left out in tests that do not need them: no design tracking. */
+  design?: DesignDeps;
 }

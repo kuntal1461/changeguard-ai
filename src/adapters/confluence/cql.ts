@@ -2,10 +2,9 @@
  * Echo search in Confluence (FR-14, T-0703): CQL `text ~` for pages that still contain a removed
  * value, every form as an exact phrase (`GET /wiki/rest/api/search`).
  *
- * NOT LIVE YET: the manifest has no Confluence scope. The search needs `search:confluence`
- * (and `read:confluence-content.summary` for titles and excerpts), plus the app installed on
- * Confluence too. Until then production uses `disabledConfluenceSearch`, which finds nothing
- * and makes no call; `ECHO_SEARCH_CONFLUENCE` in shared/config/defaults.ts switches it on.
+ * Uses `search:confluence` (in the manifest since the design doc merge, Dec 18; the search
+ * response carries titles and excerpts). `ECHO_SEARCH_CONFLUENCE` in shared/config/defaults.ts
+ * switches it on; when off, production uses `disabledConfluenceSearch`, which makes no call.
  */
 import { asApp, asUser, route } from '@forge/api';
 import type { Who } from '../jira/client';

@@ -4,17 +4,19 @@ Checked against `manifest.yml` on Dec 18, 2026 (app 4.x, development environment
 
 ## Scopes
 
-The manifest asks for three scopes. Nothing else.
+The manifest asks for five scopes (three Jira and storage, two Confluence read scopes added with the design doc merge on Dec 18). Nothing else.
 
 | Scope | Why ChangeGuard needs it | Calls that use it | Could it be smaller? |
 | --- | --- | --- | --- |
 | `read:jira-work` | Read the story text and its history, so the app knows what changed and when. Read links, statuses, fix versions and permissions, so it knows the tests, the release and what the viewer may see. JQL for the project page, the Rovo actions and echo search. | `GET /rest/api/3/issue/{key}`, `/issue/{key}/changelog`, `/field`, `/status/{id}`, `/project/{key}`, `/project/{key}/versions`, `/issueLinkType`, `/mypermissions`, `/filter/my`; `POST /rest/api/3/search/jql`, `POST /rest/api/3/issue/bulkfetch` (drops linked issues the viewer cannot open) | No. Every read surface (panel, glance, project page, validator, Rovo, MCP, triggers) needs issue data. There is no narrower classic Jira read scope that covers changelogs and JQL. |
 | `write:jira-work` | Write the `changeguard` issue property (JQL search and board filters). After a person confirms: comments asking approvers to re-approve, retest tasks and their links, saved filters, remote links for confirmed link suggestions, and the demo issues from "Use demo data". | `PUT /issue/{key}/properties/changeguard`, `POST /issue`, `PUT /issue/{key}`, `POST /issue/{key}/comment`, `POST /issueLink`, `POST /issue/{key}/remotelink`, `POST /filter` | No. The issue property alone needs it. Every other write runs only after the user confirms, and is idempotent per story version and code state. |
 | `storage:app` | Forge key-value storage: one capped record per issue, project settings, code connection health, link suggestion decisions, the code-area map, demo progress (`demo:{projectKey}`). | `@forge/kvs` | No. This is the app's only database. |
+| `read:page:confluence` | Read the title and version number of Confluence pages linked to an issue as design docs, so a page edit after sign-off is noticed. | `GET /wiki/api/v2/pages/{id}` | No. The version number is the only way to see that a linked page changed. |
+| `search:confluence` | CQL search: Confluence pages that still mention a value the story removed (echo search), and design doc suggestions for an issue. | `GET /wiki/rest/api/search` | No. CQL search needs this scope. |
 
 **Not requested, on purpose:**
 
-- No Confluence scopes. Echo search covers Jira issues only; the Confluence half is built but switched off (`ECHO_SEARCH_CONFLUENCE = false`). Design-document tracking (T-1201 to T-1203) is held unmerged because it needs `read:page:confluence` and `search:confluence`.
+- No Confluence write scopes, and no `read:confluence-content.summary`: the two read scopes above cover page versions, titles and search excerpts.
 - No Teamwork Graph scopes. Owners and teams (T-1501, T-1502) and the Teamwork Graph cross-check (T-0408) are not built.
 - No `manage:jira-configuration`. The release gate is a `jira:workflowValidator` module; a Jira admin adds it to a transition by hand.
 - No `read:jira-user` or `report:personal-data`. The app stores account ids only, never display names or emails from Jira. *(TODO(user): confirm in the partner portal whether a personal-data reporting declaration is still asked for apps that store account ids. If it is, add the personal data reporting API and update data-security.md.)*
