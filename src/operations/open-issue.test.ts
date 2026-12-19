@@ -5,7 +5,8 @@ import { createConfigStore } from '../adapters/storage/config';
 import { MemoryStore } from '../adapters/storage/memory';
 import { createRecordStore } from '../adapters/storage/records';
 import type { TrackingDeps } from './deps';
-import { openIssue } from './open-issue';
+import { openIssue, currentRecord } from './open-issue';
+import { createCodeConnectionStore } from '../adapters/storage/code-connection';
 
 const issue = (description: string): IssueData => ({
   id: '1',
@@ -87,5 +88,27 @@ describe('openIssue', () => {
       throw new Error('403');
     };
     expect((await openIssue(deps, '1')).version).toBe(1);
+  });
+
+  it('re-assesses on open when the likely code areas changed (T-1303)', async () => {
+    const store = createCodeConnectionStore(new MemoryStore());
+    deps = { ...deps, codeConnection: store };
+    jira.put({
+      ...issue('Check the limit page.'),
+      tracked: {
+        summary: 'Area',
+        description: 'Check the limit page.',
+        components: [{ name: 'Payments' }],
+      },
+    } as IssueData);
+    const first = await currentRecord(deps, '1');
+    expect(first.assessment?.impact ?? []).toEqual([]);
+    await store.saveAreas('PAY', { Payments: { 'payment-service/src/payment/': 2 } });
+    const again = await currentRecord(deps, '1');
+    expect(again.assessment?.impact).toContainEqual({
+      kind: 'file',
+      path: 'payment-service/src/payment/',
+      action: 'Check',
+    });
   });
 });

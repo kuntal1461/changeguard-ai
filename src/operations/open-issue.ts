@@ -10,6 +10,7 @@ import { AC_MATCH_SIMILARITY } from '../shared/config/defaults';
 import type { TrackingDeps } from './deps';
 import { crossCheckWithGraph } from './graph-cross-check';
 import { recordRequirementChange } from './record-requirement-change';
+import { likelyAreasFor } from './code-connection';
 import { refreshIssue, syncIssueProperty } from './refresh-issue';
 import { ensureSetup, readTrackedIssue, rememberProject } from './setup';
 import { designDocsSafely } from './sync-design-docs';
@@ -65,7 +66,14 @@ export async function currentRecord(deps: TrackingDeps, issueId: string): Promis
     const design = deps.design
       ? await designDocsSafely(deps, issue.id, record.code.events)
       : undefined;
-    if (!record.assessment || design?.changed)
+    // The component-to-code map learns from other issues' commits, which send this issue no
+    // event: re-assess when its likely code areas changed since the stored assessment (T-1303).
+    const areas = await likelyAreasFor(deps.codeConnection, record, deps.log);
+    const storedAreas = (record.assessment?.impact ?? [])
+      .filter((i) => i.kind === 'file' && i.action === 'Check' && i.pr === undefined)
+      .map((i) => i.path);
+    const areasChanged = areas.join('\n') !== storedAreas.join('\n');
+    if (!record.assessment || design?.changed || areasChanged)
       record = await refreshIssue(deps, record, issue, project, [], {
         ...(design ? { designDocs: design.docs } : {}),
       });

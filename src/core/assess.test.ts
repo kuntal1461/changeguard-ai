@@ -96,6 +96,23 @@ describe('assess: implementation built on an older requirement (Step 8, R15, T-0
     ]);
   });
 
+  it('lists likely code areas even when no rule fires (FR-44)', () => {
+    const quiet: IssueRecord = {
+      ...record([]),
+      versions: [version(1, 'Show the cap.', '2026-12-10T10:00:00Z')],
+    };
+    const out = assess(
+      quiet,
+      { ...bare, related: { likelyAreas: ['payment-service/src/payment/'] } },
+      DEFAULT_ASSESS_CONFIG,
+      NOW,
+    );
+    expect(out.assessment.rules).toEqual([]);
+    expect(out.assessment.impact).toEqual([
+      { kind: 'file', path: 'payment-service/src/payment/', action: 'Check' },
+    ]);
+  });
+
   it('takes merged files from the push of the same head commit', () => {
     const push: CodeEvent = {
       at: '2026-12-11T10:58:00Z',

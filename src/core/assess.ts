@@ -223,7 +223,10 @@ export function assess(
         changedAcIds,
         mergedOnOlderVersion: builtOnOlder,
       })
-    : [];
+    : // with nothing to flag, an issue with no linked code still gets its likely areas (FR-44)
+      buildImpactSet({
+        ...(facts.related?.likelyAreas ? { likelyAreas: facts.related.likelyAreas } : {}),
+      });
   const drift = new Set<DriftType>();
   for (const e of evidence) if (e.state !== 'superseded' && e.staleCause) drift.add(e.staleCause);
 
