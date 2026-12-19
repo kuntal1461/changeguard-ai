@@ -322,7 +322,16 @@ const StaleTable = ({ readiness, reload }: { readiness: Readiness; reload: () =>
             { key: 'assignee', content: r.assignee ?? p.unassigned },
             {
               key: 'actions',
-              content: <Button onClick={() => setOpen(r)}>{p.historyButton}</Button>,
+              content: (
+                <Inline space="space.050" shouldWrap>
+                  <Button onClick={() => setOpen(r)}>{p.historyButton}</Button>
+                  {readiness.canOverride && r.blocksRelease && !r.overridden ? (
+                    <Button appearance="warning" onClick={() => setOpen(r)}>
+                      {copy.gate.overrideButton}
+                    </Button>
+                  ) : null}
+                </Inline>
+              ),
             },
           ],
         }))}
