@@ -96,6 +96,30 @@ describe('assess: implementation built on an older requirement (Step 8, R15, T-0
     ]);
   });
 
+  it('takes merged files from the push of the same head commit', () => {
+    const push: CodeEvent = {
+      at: '2026-12-11T10:58:00Z',
+      type: 'push',
+      sha: 'm60',
+      branch: 'PAY-7-limit',
+      files: ['src/payment/LimitValidator.java'],
+      class: 'material',
+      highRisk: false,
+    };
+    const out = assess(
+      record([push, merged(60, '2026-12-11T11:00:00Z')]),
+      bare,
+      DEFAULT_ASSESS_CONFIG,
+      NOW,
+    );
+    expect(out.assessment.impact).toContainEqual({
+      kind: 'file',
+      path: 'src/payment/LimitValidator.java',
+      pr: 60,
+      action: 'Review',
+    });
+  });
+
   it('does not fire for a PR merged on the current version, or when the change was not material', () => {
     const current = assess(
       record([merged(41, '2026-12-13T10:00:00Z')]),

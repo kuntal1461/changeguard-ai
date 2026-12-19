@@ -281,9 +281,9 @@ Priority and label changes are recorded but never make evidence stale.
 
 ### Code side
 
-**Step 6: link.** A commit, branch or PR belongs to the issue when the issue key appears in the branch name, commit message or PR title. This is the convention Jira's development integration already uses.
+**Step 6: link.** A commit, branch or PR belongs to the issue when the issue key appears in the branch name, commit message or PR title. This is the convention Jira's development integration already uses. Exception (Dec 19): the push that *creates* a branch also lists older commits of the parent branch, so on that push only commits whose message names a key are linked; the rest go to the link suggestions. Later pushes to the branch link through its name.
 
-**Step 7: classify each code event after a piece of evidence.**
+**Step 7: classify each code event after a piece of evidence.** A PR opened/updated/merged event carries no file list of its own; when another event of the same commit (usually the push, which can arrive two seconds later) has files, those files are used for its class, for Step 8's "Review" files and in the Code tab (Dec 19).
 
 1. All files touched match the minor-path patterns (defaults: `test/`, `tests/`, `__tests__/`, `*.test.*`, `*.spec.*`, `docs/`, `*.md`, CI configuration files) → *minor*. It is recorded, but evidence stays valid.
 2. Otherwise → *material*, which makes QA, product and UAT evidence taken before it stale.

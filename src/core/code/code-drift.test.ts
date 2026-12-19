@@ -46,6 +46,30 @@ describe('codeDriftFor', () => {
     expect(drift.minor.map((e) => e.sha)).toEqual(['9c0d1e']);
   });
 
+  it('uses the push file list when a PR update for the same commit arrived first', () => {
+    const prUpdated: CodeEvent = {
+      at: '2026-12-15T10:00:01Z',
+      type: 'pr-updated',
+      sha: 'abc1234def',
+      prId: 3,
+      class: 'material',
+      highRisk: false,
+    };
+    const push: CodeEvent = {
+      at: '2026-12-15T10:00:03Z',
+      type: 'push',
+      sha: 'abc1234',
+      branch: 'docs/PAY-19-notes',
+      files: ['docs/merge-check-test.md'],
+      class: 'minor',
+      highRisk: false,
+    };
+    const drift = codeDriftFor(qa, [prUpdated, push], paths);
+    expect(drift).toMatchObject({ stale: false, unknownFiles: false });
+    expect(drift.minor).toHaveLength(1);
+    expect(drift.minor[0]!.files).toEqual(['docs/merge-check-test.md']);
+  });
+
   it('ignores events before or at the sign-off time', () => {
     const before = { ...events[0]!, at: qa.at };
     expect(codeDriftFor(qa, [before], paths).stale).toBe(false);

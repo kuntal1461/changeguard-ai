@@ -88,7 +88,11 @@ const iso = (at: string, fallback: string) => {
 function keysForPush(changes: readonly PushChange[], projects: readonly string[]) {
   const byKey = new Map<string, Array<{ change: PushChange; commits: ParsedCommit[] }>>();
   for (const change of changes) {
-    const branchKeys = findIssueKeys(change.branch, projects, { anyCase: true });
+    // A push that creates a branch also lists older commits of the parent branch, so the
+    // branch name links commits only on later pushes; unnamed ones become link suggestions.
+    const branchKeys = change.createdBranch
+      ? []
+      : findIssueKeys(change.branch, projects, { anyCase: true });
     for (const commit of change.commits) {
       const keys = new Set([...branchKeys, ...findIssueKeys(commit.message, projects)]);
       for (const key of keys) {

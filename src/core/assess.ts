@@ -3,6 +3,7 @@
  * → updated evidence states and a fresh assessment. Every surface (panel, triggers, Rovo, MCP,
  * release gate) goes through this, so they always agree. Pure: time comes in as `now`.
  */
+import { shaMatch } from './code/sha';
 import { codeDriftFor, CODE_SENSITIVE, type CodeDrift, type PathSettings } from './code/code-drift';
 import type { DesignDoc } from './design/design-docs';
 import { designDriftFor, designDriftReason } from './design/design-drift';
@@ -154,11 +155,17 @@ export function assess(
   const mergedPrs = new Set<number>();
   const builtOnOlder = record.code.events
     .filter((ev) => ev.type === 'pr-merged' && ev.prId !== undefined)
-    .map((ev) => ({
-      pr: ev.prId!,
-      version: versionAt(versions, ev.at),
-      ...(ev.files ? { files: ev.files } : {}),
-    }))
+    .map((ev) => {
+      // the merge event may carry no files; the push of the same head commit does
+      const files =
+        ev.files ??
+        record.code.events.find((o) => o.files !== undefined && shaMatch(o.sha, ev.sha))?.files;
+      return {
+        pr: ev.prId!,
+        version: versionAt(versions, ev.at),
+        ...(files ? { files } : {}),
+      };
+    })
     .filter(
       (m) =>
         m.version < currentV &&

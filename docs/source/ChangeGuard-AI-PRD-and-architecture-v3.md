@@ -917,3 +917,4 @@ Each of the five judging criteria (20% each) maps to something a judge can see i
 > - **Tests** (Assumptions): a linked issue also counts as a test when its title starts with "Test:" or "[Test]", for sites with no "Test" issue type or test link type.
 > - **Echoes** search Jira issues only (same project, every number form); the Confluence half is built but off until a Confluence search scope is approved. Design-document tracking (FR-36 to FR-38) and Teamwork Graph are not built.
 > - **Runs on Atlassian** is given up (see the note under "Forge platform constraints").
+> - **Code linking** (Dec 19): the push that creates a branch links only commits whose message names an issue (Bitbucket lists parent-branch commits on that push); a PR event without files takes the files of the push of the same commit.

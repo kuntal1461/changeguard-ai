@@ -80,9 +80,16 @@ export function codeDriftFor(
   const highRisk = new Set<string>();
   let unknownFiles = false;
 
-  for (const e of after) {
-    if (seen.some((s) => shaMatch(s, e.sha))) continue;
-    seen.push(e.sha);
+  // A pull request event can arrive before the push of the same commit and carries no file
+  // list; the push does. Use the files any event knows for that commit.
+  const knownFiles = (e: CodeEvent) =>
+    e.files ?? events.find((o) => o.files !== undefined && shaMatch(o.sha, e.sha))?.files;
+
+  for (const raw of after) {
+    if (seen.some((s) => shaMatch(s, raw.sha))) continue;
+    seen.push(raw.sha);
+    const known = knownFiles(raw);
+    const e: CodeEvent = known ? { ...raw, files: known } : raw;
     const c = classifyFiles(e.files, paths.minorPaths, paths.highRiskPaths);
     const classified: CodeEvent = { ...e, class: c.class, highRisk: c.highRisk };
     if (c.class === 'minor') {

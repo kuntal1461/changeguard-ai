@@ -125,6 +125,22 @@ describe('recordCodeDelivery', () => {
     ]);
   });
 
+  it('the push that creates a branch links only commits that name the issue', async () => {
+    const created = push('PAY-118-rounding', [
+      {
+        sha: 'f'.repeat(40),
+        message: 'PAY-118 Round limits',
+        files: ['src/payment/Rounding.java'],
+      },
+      { sha: 'e'.repeat(40), message: 'Add source files', files: ['src/payment/Other.java'] },
+    ]);
+    if (created.kind === 'push') created.changes[0]!.createdBranch = true;
+    await recordCodeDelivery(deps, created);
+    const shas = (await load()).code.events.map((e) => e.sha);
+    expect(shas).toContain('f'.repeat(40));
+    expect(shas).not.toContain('e'.repeat(40));
+  });
+
   it('a push to the PAY-118 branch is a material, high-risk code event and makes QA stale (worked example B)', async () => {
     const out = await recordCodeDelivery(
       deps,

@@ -8,6 +8,7 @@ import { diffVersions, type TextDiff } from '../../core/requirement/diff';
 import { writtenNumberPairs } from '../../core/requirement/numbers';
 import { UNKNOWN_ACTOR } from '../../core/requirement/coalesce';
 import { coveredSince, coveredVersion } from '../../core/evidence/lifecycle';
+import { shaMatch } from '../../core/code/sha';
 import { roleLabel } from '../../core/summary/property-summary';
 import type {
   AccountId,
@@ -401,16 +402,27 @@ export function tabsFor(record: IssueRecord): PanelTabs {
         files: pr.files ?? [],
         ...(pr.url ? { url: pr.url } : {}),
       })),
-      events: newestFirst(record.code.events).map((c) => ({
-        sha: short(c.sha),
-        at: c.at,
-        label: c.type === 'push' ? copy.codeEvent.push(c.message) : copy.codeEvent[c.type](c.prId),
-        ...(c.author ? { author: c.author } : {}),
-        files: c.files ?? [],
-        filesUnknown: c.files === undefined,
-        minor: c.class === 'minor',
-        highRisk: c.highRisk,
-      })),
+      events: newestFirst(record.code.events).map((raw) => {
+        // a PR event without files takes them from another event of the same commit
+        const c =
+          raw.files !== undefined
+            ? raw
+            : (record.code.events.find((o) => o.files !== undefined && shaMatch(o.sha, raw.sha)) ??
+              raw);
+        return {
+          sha: short(raw.sha),
+          at: raw.at,
+          label:
+            raw.type === 'push'
+              ? copy.codeEvent.push(raw.message)
+              : copy.codeEvent[raw.type](raw.prId),
+          ...(raw.author ? { author: raw.author } : {}),
+          files: c.files ?? [],
+          filesUnknown: c.files === undefined,
+          minor: c.class === 'minor',
+          highRisk: c.highRisk,
+        };
+      }),
     },
     impact: impactGroups(record),
     echoes: (a?.echoes ?? []).map((e) => ({
