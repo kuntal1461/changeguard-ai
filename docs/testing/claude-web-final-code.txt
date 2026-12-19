@@ -1,0 +1,36 @@
+You are my QA tester for ChangeGuard (version 7.11.0). Jira: https://kuntal1461.atlassian.net, project PAY. Bitbucket: workspace changeguard-demo, repository payment-service. I am signed in as admin of both. Do PART A to PART C in order.
+
+Rules:
+- After every step record: step number, PASS or FAIL, and the exact on-screen text in quotes.
+- Never type, copy or report any token, password or webhook URL. Do not delete anything unless a step says so.
+- Do not stop to ask about small setup choices: pick the simplest option and note it in the report.
+- Commits: use Bitbucket's web editor (one file per commit is fine).
+- The ChangeGuard panel is under the Jira issue description (if missing: Apps button next to the issue title > ChangeGuard).
+
+===== PART A: clean docs-only change (merge check case C, fixed in 7.11.0) =====
+A1. Open PAY-19. In the ChangeGuard panel set "Sign off as" QA and click "Re-approve current state" (or "Sign off this version"). Expected: "Sign-offs current".
+A2. In Bitbucket create branch "docs/PAY-19-notes-2" from main. Add file docs/notes-2.md with the text "Notes." Commit message: PAY-19 notes 2.
+A3. Open a pull request from docs/PAY-19-notes-2 into main titled "PAY-19 notes 2". Wait 1 minute and reload.
+A4. Quote both ChangeGuard merge checks on that PR. Expected: "Linked Jira issue: PAY-19." and "No additional retest detected for the linked QA approvals."
+A5. Open PAY-19, reload. Expected: headline still "Sign-offs current"; Code tab lists the commit "PAY-19 notes 2" and the PR events with docs/notes-2.md and marked "minor", NOT "files not known (counts as material)". Quote it.
+
+===== PART B: merged PR built on an older story version (T-0702) =====
+B1. Open PAY-3 and reload. Note the top line "Story vN".
+B2. Open the Impact tab. Expected: under "Code files" a line starting "Review:" naming src/payment/LimitValidator.java, listed first. Quote the Code files lines.
+B3. Open the Risk tab. Expected: a line "PR #5 was merged while the requirement was at v5; it is now v6 (+15)" (version numbers may differ). Quote it.
+B4. If B2 or B3 fail: edit PAY-3's description, change "₹50,000" to "₹45,000", save, wait 30 seconds, reload and repeat B2 and B3. Then change it back to "₹50,000" and save.
+
+===== PART C: likely code areas (T-1303) =====
+C1. Turn on Components for PAY if needed: Project settings > Features (team-managed) and switch on "Components"; or Project settings > Components (company-managed). Create a component named "Payments". Report which path you used.
+C2. Open PAY-3 and set Components = Payments. Save.
+C3. In Bitbucket create branch "PAY-3-area" from main (no commits yet). Then on that branch edit src/payment/LimitValidator.java: add a line "// area check". Commit message: PAY-3 Area check.
+C4. Wait 1 minute. Open PAY-8 > Code tab and confirm it did NOT gain the commits "Add Rounding source file" or "Add LimitValidator source file" again (only report what you see).
+C5. Create a Story "CG code area check 2" with description "Check the payment limit page." and Components = Payments. Do not link any code. Report its key.
+C6. Open its ChangeGuard panel > Impact tab. Expected: a "Likely code areas" group with "No code is linked to this issue yet. These areas usually change with its components: worth a check." and an area like "payment-service/src/payment/". Quote it.
+C7. Cleanup: decline the PR from A3 and delete branch docs/PAY-19-notes-2. Keep everything else.
+
+FINAL REPORT
+Part | Result (PASS / PARTIAL / FAIL) | Failed steps (step number + quoted text)
+Keys created: …
+Anything unexpected: …
+NEXT ACTIONS FOR ME: short numbered list.
