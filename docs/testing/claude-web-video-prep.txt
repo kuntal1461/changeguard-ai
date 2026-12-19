@@ -1,0 +1,39 @@
+You are helping me prepare a demo video for a Jira app called ChangeGuard (production edition) on https://one-atlas-o8r4w.atlassian.net (Jira, Confluence and Rovo). I am signed in as site admin. You will (1) rehearse every shot of the video in a REHEARSAL project, then (2) set up a clean RECORDING project that I will film. Do PART 1 to PART 3 in order.
+
+Rules:
+- After every step record: step number, PASS or FAIL, and the exact on-screen text in quotes.
+- Never type, copy or report any token or password. Do not delete anything. Do not accept any terms.
+- Do not stop for small choices: pick the simplest option and note it.
+- The ChangeGuard panel is under the issue description (if missing: Apps button next to the issue title > ChangeGuard). The ChangeGuard project page is in the project sidebar (under Apps if grouped).
+- If the panel or page title shows "(DEVELOPMENT)", report it immediately: the video must show the production edition.
+
+===== PART 1: rehearsal project =====
+1. Create a new Jira project: Scrum, team-managed, name "Payments Rehearsal", key "PRH". Report the key.
+2. Project sidebar > ChangeGuard > Demo tab > "Use demo data" > confirm. Wait until "Demo data is ready." (up to 3 minutes). Report the issue keys created.
+3. Create fix version "2.4" (unreleased) in PRH and set it on "Implement payment transaction limit" and "Round limit checks to two decimals".
+4. Project settings > Apps > ChangeGuard: under "High-risk paths" enter src/payment/** and click "Save settings". Expected "Settings saved."
+5. Open "Implement payment transaction limit". Quote: the glance lozenge and line (right sidebar "ChangeGuard"), the panel headline, the timeline labels, the What changed tab, the Impact tab, the Echoes tab (wait 1 minute and reload if empty), the Risk band.
+6. Demo tab > "Simulate a push". Quote the result. Open "Round limit checks to two decimals", reload. Quote the headline and the Code tab line, and confirm the code lane after QA's marker is red with a label.
+7. On "Implement payment transaction limit" click "Draft test updates". Quote what opens (Rovo chat with the ChangeGuard agent, or the fallback text). If Rovo chat opens, send the prepared request and quote the first lines of the answer.
+8. Click "Create retest tasks (3)" > "Create tasks". Quote the result. Click "Request re-approval" > "Add comment". Quote the result.
+9. Sign off as QA > "Re-approve current state". Quote the headline. Open History and quote 4 entries.
+10. Project page > Releases: quote the 2.4 card. Exports > Fix version 2.4 > "Build CSV": quote the first line of the result.
+11. Open Rovo chat, choose the ChangeGuard agent (if two are listed, use the first and note it), ask "Is release 2.4 ready in PRH? What is still stale?" Quote the answer and say whether its issue links open the right issues.
+12. Time how long PART 1 steps 5 to 11 took. Report any step that was slow (over 10 seconds to show) or failed.
+
+===== PART 2: recording project (set up only, do not use its features) =====
+13. Create a new Jira project: Scrum, team-managed, name "Payments", key "PAYS". Report the key.
+14. ChangeGuard > Demo tab > "Use demo data" > confirm. Wait for "Demo data is ready." Report the keys.
+15. Create fix version "2.4" (unreleased) and set it on "Implement payment transaction limit" and "Round limit checks to two decimals".
+16. Project settings > Apps > ChangeGuard: High-risk paths src/payment/** > "Save settings".
+17. In Confluence, in any space, create and publish a page titled "Payment limits spec" with the text "Maximum transaction amount is ₹1,00,000 per payment."
+18. Do NOT click Simulate a push, Create retest tasks, Request re-approval, Re-approve or Build CSV in PAYS. Those are filmed live.
+
+===== PART 3: report =====
+FINAL REPORT
+Part 1 shots | PASS / FAIL with quoted text for any failure
+Rehearsal timings and slow steps: …
+Recording project key and issue keys: …
+"(DEVELOPMENT)" label seen anywhere: yes/no
+Anything that would look bad on camera: …
+NEXT ACTIONS FOR ME: short numbered list.
