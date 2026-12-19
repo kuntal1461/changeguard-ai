@@ -1,10 +1,10 @@
 # T-1705 Devpost submission text (draft)
 
-Paste section by section into the Devpost form. Fill every `TODO(user)`. Before submitting, check each feature claim against `docs/features.md` and the production install: anything that fails its live check must be removed. Status below is as of Dec 18, 2026: most features are built and deployed to development, with live checks pending.
+Paste section by section into the Devpost form. Fill every `TODO(user)`. Before submitting, check each feature claim against `docs/features.md` and the production install: anything that fails its live check must be removed. Status updated Dec 20, 2026: 72 of 88 tasks passed live checks on the development site; production is deployed (version 2.0.0). Not live: `rovo:mcp` (the Forge CLI rejects the `app.rovo` block, so the MCP step is removed) and Teamwork Graph (admin grant pending).
 
 **Deadline:** Tue Dec 22, 2026, 12:00 pm PT / 3:00 pm EST = **Wed Dec 23, 1:30 am IST**. Submit a day early.
 
-**Status for submission:** Verify Confluence design tracking, Confluence echoes, Teamwork Graph enrichment, deployment drift and the optional Bitbucket merge check on the recording and judge sites before including them in the final feature list. The main app uses Bitbucket API egress.
+**Status for submission (Dec 20):** passed live: Confluence design tracking, Confluence echoes, the Bitbucket merge checks (companion app), real Bitbucket pushes and PRs, link suggestions, likely code areas, release gate with override. Still to verify before claiming: Teamwork Graph enrichment and deployment drift. The main app uses Bitbucket API egress.
 
 ## Project basics
 
@@ -14,7 +14,7 @@ Paste section by section into the Devpost form. Fill every `TODO(user)`. Before 
 | Tagline (elevator pitch) | Know when a Jira sign-off no longer covers the story or the code. |
 | Category | **Apps for Software Teams** |
 | Bonus prize (primary) | **Best Agents with Rovo** |
-| Other bonus materials (a submission can win at most one bonus) | Best app with Atlassian MCP *(only if T-1404 passes live)*; Best Marketplace published app *(listing or review ticket link)*. Teamwork Graph materials require a successful live check of T-1501/T-0408. |
+| Other bonus materials (a submission can win at most one bonus) | Best app with Atlassian MCP: **not entered** (`rovo:mcp` is not deployable with the current Forge CLI); Best Marketplace published app *(listing or review ticket link)*. Teamwork Graph materials require a successful live check of T-1501/T-0408. |
 | Built with | Atlassian Forge, Jira Cloud, Confluence, Teamwork Graph, Rovo, Bitbucket Cloud, TypeScript, Forge UI Kit, Vitest |
 | Video | TODO(user): public YouTube URL |
 | Install link | TODO(user): Forge distribution link from the production environment (T-1701) |
@@ -77,7 +77,7 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 - **Main Jira Forge app**, UI Kit (`render: native`) on the Node.js 22 runtime. Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created/updated, ignoring the app's own events), `webtrigger` (code webhooks and an authenticated optional QA verdict endpoint), `consumer` (echo search queue), `rovo:agent`, eight `action` modules, `rovo:mcp`.
 - **A pure rule engine** (`src/core/`): no Forge imports, no network, no clock. Time is passed in. It covers text normalisation, acceptance-criteria items that keep their ids across rewording, line and word diffs, number parsing (₹1,00,000 = 100000, lakh/crore, %, units), the materiality classifier, issue-key matching, file path patterns, code drift, the sign-off lifecycle, link inference and rules R1–R17.
 - **Feature folders on a shared operations layer.** The panel, project page, validator, Rovo actions and MCP tools all call the same operations, so they never disagree (ADR-0001). "Simulate a push" calls the same operation the real webhook uses.
-- **Tests first for the engine.** TODO(user): test count from `npm test` *(771 on Dec 17)*, including golden tests that reproduce both worked examples exactly: PAY-102 requirement drift scores Critical and PAY-118 code drift scores 76 High, rule by rule.
+- **Tests first for the engine.** 1,002 automated tests (`npm test`, Dec 20), including golden tests that reproduce both worked examples exactly: PAY-102 requirement drift scores Critical and PAY-118 code drift scores 76 High, rule by rule.
 - **Storage** in Forge's key-value store, one capped record per issue (20 versions, 50 code events, 50 history entries, 10 echoes, 100 files per commit), and a small indexed issue property for JQL.
 - **Who it acts as:** UI, Demo tab and agent act as the user; only triggers, the webhook, the echo worker and the validator act as the app.
 - **Scopes:** Jira read/write, app storage, Confluence read/search, and read-only Teamwork Graph queries. The main app declares `api.bitbucket.org` for read-only file-list requests (see scopes.md).
@@ -131,7 +131,6 @@ The in-app demo requires a Jira Cloud site and a project admin; repository setup
 9. **Project page.** The **Releases** tab lists every stale sign-off in the project with filters. Readiness cards appear per unreleased fix version: the demo creates none, so create a version (for example 2.4) and add it to the demo stories to see one. Adding a fix version counts as a material change, so it also makes that story's sign-offs stale. The **Exports** tab gives the CSV audit export, the release sign-off pack and the release notes draft for a version.
 10. **Rovo** (if Rovo is on your site). Open Rovo chat, choose the **ChangeGuard** agent and ask, with your own project and issue keys: "Which approved stories in `<project key>` changed after sign-off?", "What changed in `<limit story key>` since QA approved it?", "Which commits landed on `<rounding story key>` after QA signed off?", "Draft updated test cases for `<limit story key>`."
 11. **Release gate (optional, company-managed project).** Project settings → ChangeGuard: switch the gate on and choose a status such as "Ready for Release". Then add the "ChangeGuard release gate" validator to that transition in the workflow editor. Moving a story with a stale High or Critical sign-off to that status is blocked.
-12. **MCP (optional).** Atlassian Administration → Apps → Connected apps → enable ChangeGuard's MCP tools, then connect an MCP client to `https://mcp.atlassian.com/forge/<appId>`. TODO(user): fill in the app id from the production app, and remove this step if T-1404 does not pass live.
 
 **Optional Bitbucket merge checks.** The companion must be installed separately and configured by the administrators as described in [the companion README](../../companion/bitbucket/README.md). The in-app judge demo uses Jira only.
 
@@ -141,7 +140,7 @@ The in-app demo requires a Jira Cloud site and a project admin; repository setup
 
 ## How it meets the technology requirement
 
-ChangeGuard’s Jira app was built on Atlassian Forge during the hackathon period. It integrates **Jira** (issue panel, sidebar, project page, project settings, workflow validator, issue triggers, indexed issue property), **Rovo** (an agent and eight actions) and the **Atlassian MCP server** (`rovo:mcp`), and receives code activity from **Bitbucket Cloud** (and GitHub) through a Forge web trigger. It also reads permitted Confluence page metadata and search matches and Teamwork Graph data. Data is stored in Forge storage. Forge LLM is not used. The app makes one outbound call, to `api.bitbucket.org` for commit file lists, so it is not "Runs on Atlassian".
+ChangeGuard’s Jira app was built on Atlassian Forge during the hackathon period. It integrates **Jira** (issue panel, sidebar, project page, project settings, workflow validator, issue triggers, indexed issue property), **Rovo** (an agent and eight actions) and receives code activity from **Bitbucket Cloud** (and GitHub) through a Forge web trigger. It also reads permitted Confluence page metadata and search matches and Teamwork Graph data. Data is stored in Forge storage. Forge LLM is not used. The app makes one outbound call, to `api.bitbucket.org` for commit file lists, so it is not "Runs on Atlassian".
 
 ## Submission checklist (from requirements.md §1 and §8)
 

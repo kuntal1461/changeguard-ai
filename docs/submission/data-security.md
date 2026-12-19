@@ -82,7 +82,7 @@ The manifest also includes `read:page:confluence`, `search:confluence`, the six 
 
 ## Security practices
 
-- Pure rule engine with unit tests (no network, no clock inside the engine); TODO(user): test count *(771 on Dec 17)* automated tests run in CI on every change.
+- Pure rule engine with unit tests (no network, no clock inside the engine); 1,002 automated tests run in CI on every change.
 - JQL inputs are validated (project keys match `^[A-Z][A-Z0-9_]*$`) and quoted.
 - CSV exports prefix cells starting with `= + - @` to block formula injection.
 - Writes to Jira are idempotent per story version and code state, so retries do not duplicate comments or tasks. The demo is idempotent per step.
