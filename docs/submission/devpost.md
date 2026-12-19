@@ -38,7 +38,7 @@ Paste section by section into the Devpost form. Fill every `TODO(user)`. Before 
 - Every action runs **as the user**, so the agent never shows an issue the user cannot open.
 - The actions call the same shared operations as the issue panel and project page, so the agent and the UI give the same answer from the same rules. The agent explains; it does not decide. Scores come from the deterministic rule engine, and answers cite issue keys, commit ids and rule ids.
 - `find-echoes` returns the other Jira issues that still mention a removed value and permitted Confluence page matches when that integration is available.
-- The actions are reusable: other Rovo agents can call them, and the same eight are exposed as MCP tools through `rovo:mcp` (off per site until an admin enables it).
+- The actions are reusable: other Rovo agents can call them.
 
 **Materials to show judges.**
 
@@ -69,14 +69,14 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 - **Project page.** Readiness per fix version, a filterable table of stale sign-offs, history per issue; exports: a CSV audit export, a release sign-off pack and a release notes draft.
 - **Release gate.** An opt-in workflow validator stops a chosen transition while a High or Critical sign-off is stale; admins can override with a logged reason.
 - **JQL.** `changeguardStale = "true"`, `changeguardDrift = "code"`, `changeguardQaCodeStale = "true"`, `changeguardRisk`, ready to save as filters or board quick filters.
-- **Rovo agent and MCP tools** over the same operations.
+- **Rovo agent** over the same operations.
 - **Demo tab.** "Use demo data" builds both worked examples in any project; "Simulate a push" shows code drift with no repository.
 
 ## How we built it
 
-- **Main Jira Forge app**, UI Kit (`render: native`) on the Node.js 22 runtime. Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created/updated, ignoring the app's own events), `webtrigger` (code webhooks and an authenticated optional QA verdict endpoint), `consumer` (echo search queue), `rovo:agent`, eight `action` modules, `rovo:mcp`.
+- **Main Jira Forge app**, UI Kit (`render: native`) on the Node.js 22 runtime. Modules: `jira:issuePanel`, `jira:issueContext`, `jira:projectPage`, `jira:projectSettingsPage`, `jira:workflowValidator`, `jira:entityProperty`, `trigger` (issue created/updated, ignoring the app's own events), `webtrigger` (code webhooks and an authenticated optional QA verdict endpoint), `consumer` (echo search queue), `rovo:agent`, eight `action` modules.
 - **A pure rule engine** (`src/core/`): no Forge imports, no network, no clock. Time is passed in. It covers text normalisation, acceptance-criteria items that keep their ids across rewording, line and word diffs, number parsing (₹1,00,000 = 100000, lakh/crore, %, units), the materiality classifier, issue-key matching, file path patterns, code drift, the sign-off lifecycle, link inference and rules R1–R17.
-- **Feature folders on a shared operations layer.** The panel, project page, validator, Rovo actions and MCP tools all call the same operations, so they never disagree (ADR-0001). "Simulate a push" calls the same operation the real webhook uses.
+- **Feature folders on a shared operations layer.** The panel, project page, validator and Rovo actions all call the same operations, so they never disagree (ADR-0001). "Simulate a push" calls the same operation the real webhook uses.
 - **Tests first for the engine.** 1,002 automated tests (`npm test`, Dec 20), including golden tests that reproduce both worked examples exactly: PAY-102 requirement drift scores Critical and PAY-118 code drift scores 76 High, rule by rule.
 - **Storage** in Forge's key-value store, one capped record per issue (20 versions, 50 code events, 50 history entries, 10 echoes, 100 files per commit), and a small indexed issue property for JQL.
 - **Who it acts as:** UI, Demo tab and agent act as the user; only triggers, the webhook, the echo worker and the validator act as the app.
@@ -150,7 +150,7 @@ ChangeGuard’s Jira app was built on Atlassian Forge during the hackathon perio
 - [ ] Judge instructions cover every configuration step and integration, including how to see code drift without our secrets (Simulate a push)
 - [ ] Demo video under 5 minutes, public on YouTube, shows the app working as installed, no unlicensed music or third-party trademarks (T-1704)
 - [ ] Bonus entry named with materials: Best Agents (manifest excerpt, video segment, screenshot)
-- [ ] Optional bonus materials: MCP tool list and client recording; Marketplace listing URL or review ticket link
+- [ ] Optional bonus materials: Marketplace listing URL or review ticket link
 - [ ] Explanation of the technology requirement (section above)
 - [ ] Built new for Codegeist (after Oct 27, 2026)
 - [ ] Every feature claim checked against features.md and the production install
