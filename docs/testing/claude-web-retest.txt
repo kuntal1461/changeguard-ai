@@ -1,0 +1,60 @@
+You are my QA tester for a Jira app called ChangeGuard (version 7.8.0) on https://kuntal1461.atlassian.net, Jira project PAY. I am signed in as a site admin and PAY project admin. This is a RETEST of the steps that did not pass last time, plus Run 8. Work through PART A to PART D in order.
+
+Rules:
+- After every step record: step number, PASS or FAIL, and the exact on-screen text in quotes. Report every issue key you create.
+- Do not change anything the steps do not ask for. Never delete anything without asking me first.
+- If a step fails, quote the exact message, take a screenshot, and continue when possible.
+- Never type, copy or report any token, password or API key. If a URL contains a token, write <hidden>.
+- The ChangeGuard panel is under the issue description (if missing, click the Apps button next to the issue title and choose ChangeGuard). The glance is the "ChangeGuard" row in the issue's right sidebar. The ChangeGuard project page is in the PAY project sidebar.
+- Stop and wait for me only where a step says so. Otherwise keep going.
+
+===== PART A: new story, sign-off and timing (T-0206, T-0503) =====
+1. In PAY, create a NEW Story with summary "CG live check B" and description "Refunds above ₹20,000 need a second approval." Report its key (B). Do not reuse an existing issue.
+2. Read the panel. Expected: top line "Story v1, first seen …"; headline "Not yet approved". Glance lozenge "Not approved" with "No sign-offs yet."
+3. Set "Sign off as" to QA and click "Sign off this version". Expected: "QA sign-off recorded on v1." and headline "Sign-offs current".
+4. The "Sign off this version" button must still be shown. Click it again with QA. Expected: "You already signed off this version and code in that role."
+5. Note the clock time to the second (T0). Edit the description to "Refunds above ₹15,000 need a second approval." and save. Reload the issue every 3 seconds until the panel top line reads "Story v2, last changed …". Note the time (T1). Report T1 - T0 in seconds. Expected: 10 seconds or less (allow for the time the reload itself takes; report the raw number).
+
+===== PART B: PAY-3 fix version and rule feedback (T-0603, T-1101) =====
+Before you start this part, STOP and ask me: "Please set Fix versions = 2.4 on PAY-3 yourself and reply 'done'." Wait for my reply. (Last time the fix version did not save from the browser automation.)
+6. Open PAY-3 and reload. Confirm the "Fix versions" field shows 2.4. Quote the panel top line and the headline.
+7. Open the panel's Risk tab. Quote "Risk N (Band)" and every rule line. Expected: a line "Fix version 2.4 is unreleased (+5)" with a "Not relevant here" button.
+8. Click "Not relevant here" on that line. Expected: dialog "Make this rule count less?". Click "Count it less". Expected: "R9 now counts less in this project (weight 0.75). The score is updated." Quote the new score (about 1 point lower).
+9. Open the History tab. Expected: "R9 marked not relevant here; its weight in this project went from 1 to 0.75".
+10. Click "Undo "R9 not relevant"". Expected: "R9 counts again (weight 1)." and the score is back to the step 7 value.
+
+===== PART C: project page, CSV and code connection (T-1101, T-1106, T-1301) =====
+11. Open the PAY project sidebar > ChangeGuard > Releases. Quote the whole card for 2.4. Expected: it now counts PAY-2 AND PAY-3 (for example "Release 2.4: N stale approvals (…), …", "2 issues affected").
+12. Open the Exports tab. The "Fix version" box must start EMPTY. Click "Build CSV" without choosing a version. Expected: "Choose a fix version first."
+13. Choose 2.4 and click "Build CSV". Expected: "N rows for 2.4. …". The first line must be: Issue,Summary,Status,Fix versions,Role,Signed off by (account id),Signed off at,How,Story version approved,Current story version,Code approved,Sign-off state,What changed,Not material reason,Latest change reason,Risk score,Risk band
+14. Check the PAY-3 rows: Role QA, "Story version approved" 2, "Sign-off state" stale. Then STOP and tell me to copy the CSV block to my clipboard; wait for me to say "done".
+15. Open the "Code connection" tab. Quote the status line, the repository table rows, and the share line "N% of recent commits name an issue (x of y). Target: 90%." if shown.
+16. Under "Set up a repository" confirm the label "Webhook address (add the URL token at the end)" and that the address ends "?token=<URL token>" (the real token is never shown). Report the Bitbucket steps text.
+17. In Bitbucket open https://bitbucket.org/changeguard-demo/payment-service/admin/webhooks. Report whether a webhook titled ChangeGuard exists, whether it is active, and its triggers (not its URL).
+
+===== PART D: release gate (Run 8: T-1104, T-1103, T-1101, T-1105) =====
+Number these steps D1 to D12.
+1. Report whether PAY is team-managed or company-managed (sidebar footer or Project settings > Details). Open PAY-3: quote the headline and the Risk band (expected High or Critical).
+2. Open the workflow for Story (team-managed: Project settings > Issue types > Story > Edit workflow; company-managed: Project settings > Workflows > edit). If there is no "Ready for Release" status, add it and allow a transition into it from any status. Report the status name you will use (call it TARGET). If you cannot add a status, use "Done" as TARGET.
+3. On the transition into TARGET add a rule/validator: choose "ChangeGuard release gate" ("Blocks the transition while a High or Critical sign-off is stale…"). Save or publish the workflow. Report whether the option was offered.
+4. Go to PAY > Project settings > Apps > ChangeGuard > "Release gate": tick "Block moving an issue on while High or Critical sign-offs are stale", set "Status the gate protects" to TARGET, tick "Let project admins override the gate with a reason". Click "Save settings". Expected: "Settings saved." (If it says "Enter a status that exists in this project’s workflow (under 100 characters).", quote it.)
+5. Open PAY > ChangeGuard > Releases. Expected: "Release gate on: moving an issue to "TARGET" is blocked while a High or Critical sign-off is stale." and the PAY-3 row shows "Blocks release".
+6. Move PAY-3 to TARGET. Expected: the move is blocked with a message starting "ChangeGuard: QA sign-off covers v2…, but the requirement is now v…. Re-approve or dismiss first." and ending "A project admin can allow it, with a reason, on the ChangeGuard project page." The status does not change. Quote it.
+7. On the Releases tab click "Allow release anyway" on the PAY-3 row. Expected: dialog "Allow this issue past the release gate?" with "Reason (required)". Click "Allow release" with the reason empty. Expected: "Enter a reason of up to 500 characters." or the button is disabled.
+8. Enter "Demo override: release manager accepted the risk" and click "Allow release". Expected: "Override recorded. The issue can now move past the release gate." and the row shows "Override given".
+9. Move PAY-3 to TARGET again. Expected: it succeeds. Then click "History" on the PAY-3 row. Expected: a "Gate override" entry "Release gate override on v… for stale … sign-off(s). Reason: Demo override: release manager accepted the risk". Then move PAY-3 back to its previous status.
+10. In ChangeGuard settings untick "Let project admins override the gate with a reason" and save ("Settings saved."). Reload the Releases tab. Expected: the PAY-3 row shows "Blocks release" again, not "Override given", and the 2.4 card counts PAY-3 as stale.
+11. Preparation for the next run: on PAY-3 set Components to "Payments" (create the component if Jira offers it; report if PAY has no Components field).
+12. Open PAY-8. Set "Sign off as" QA and click "Re-approve current state". Expected: "QA sign-off recorded on v…" and the headline "Sign-offs current". Report the time.
+
+At the end give a table: step, PASS/FAIL, quoted text, plus TARGET and the project type.
+
+===== FINAL REPORT =====
+At the very end print ONE summary in this exact format:
+
+FINAL REPORT
+Part | Result (PASS / PARTIAL / FAIL) | Failed steps (step number + quoted text)
+Keys created: B=…, TARGET=…, project type=…
+Timing: Part A step 5 = … s
+Anything unexpected: …
+NEXT ACTIONS FOR ME: a short numbered list of what I (the human) still need to do.
