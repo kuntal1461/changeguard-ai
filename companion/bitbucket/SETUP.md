@@ -65,7 +65,7 @@ read -rs "CG_MERGE_URL?Paste the merge-qa-check URL: "; echo
 [[ "$CG_MERGE_URL" == https://* ]] && echo "URL captured" || echo "No URL captured"
 ```
 
-1.5 Check the endpoint refuses callers without the token (expect `401` twice; the second sends a wrong token):
+1.5 Check the endpoint refuses callers without the token (expect `401` for the wrong token; with no `Authorization` header at all the Forge gateway may answer `404` before the app runs, which is also a refusal):
 
 ```zsh
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
@@ -161,3 +161,8 @@ Then:
 If the QA check says "ChangeGuard QA connection is not configured." the companion is missing `MERGE_CHECK_URL` or `MERGE_CHECK_TOKEN` (redo 2.4 and 2.5). If it says "Could not verify QA approval with ChangeGuard…" for every PR, the Jira app rejected the call: the tokens differ (redo 1.1 to 2.5 in one window) or the URL is for another site or environment.
 
 Evidence for the T-1304 note: the three PR links, the check messages for A, B and C, and the 401/200 results from 1.5 and 1.6.
+
+
+## Status
+
+Dec 19: registered (app id in `manifest.yml`), variables set on both apps, Jira app 7.9.0 and companion 2.0.0 deployed to development, companion installed on the `changeguard-demo` workspace. The `merge-qa-check` URL is for kuntal1461.atlassian.net, so test with PAY-3 (stale QA sign-off) for case A. Endpoint check: no header 404, wrong token 401, right token 200 `{"verdicts":{"PAY-3":"retest"}}`. Section 3 and section 4 remain.

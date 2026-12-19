@@ -3,14 +3,16 @@ modules:
     - key: changeguard-issue-key
       function: issue-key
       name: ChangeGuard issue key
-      description: Checks whether the pull request references a configured Jira project issue key.
+      description: Checks whether the pull request references a configured Jira
+        project issue key.
       triggers:
         - on-code-pushed
         - on-merge
     - key: changeguard-qa
       function: qa-check
       name: ChangeGuard QA retest
-      description: Warns when merging changes would need a retest or QA status cannot be checked. Configure as Not required.
+      description: Warns when merging changes would need a retest or QA status cannot
+        be checked. Configure as Not required.
       triggers:
         - on-code-pushed
         - on-merge
@@ -31,4 +33,4 @@ permissions:
 app:
   runtime:
     name: nodejs22.x
-  # Register separately from the Jira app to populate app.id.
+  id: ari:cloud:ecosystem::app/64dc4c08-1b0c-4da7-899c-b6ac560037b4

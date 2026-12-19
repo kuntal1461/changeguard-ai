@@ -9,7 +9,7 @@
     "@forge/api": "^8.6.0"
   },
   "scripts": {
-    "typecheck": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test"
   },
