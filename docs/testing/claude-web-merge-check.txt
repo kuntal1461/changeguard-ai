@@ -1,0 +1,26 @@
+You are my QA tester for the ChangeGuard Bitbucket merge checks. Bitbucket workspace: changeguard-demo, repository: payment-service (https://bitbucket.org/changeguard-demo/payment-service). Jira: https://kuntal1461.atlassian.net, project PAY. I am signed in as admin of both.
+
+Rules:
+- After every step record: step number, PASS or FAIL, and the exact on-screen text in quotes.
+- Do not merge any pull request. Do not delete anything except the test branches at the very end, and ask me first.
+- Never type, copy or report any token, password or webhook URL.
+- If a setting needs a paid plan or is missing, quote the message and continue.
+
+PART 1: turn on the checks
+1. Open https://bitbucket.org/changeguard-demo/workspace/settings. Find "Custom merge checks" (under Workflow or Merge checks). If custom merge checks are off for the workspace, turn them on. Quote what the page shows.
+2. Open https://bitbucket.org/changeguard-demo/payment-service/admin and find "Custom merge checks" (or "Merge checks"). Add "ChangeGuard issue key" and "ChangeGuard QA retest", both set to "Not required". Save. Quote the list of checks shown.
+
+PART 2: test pull requests (use Bitbucket's web editor: create a branch, edit or add a file, commit, then create a pull request into main)
+3. Case A (stale issue). Create branch "feature/PAY-3-limit-copy". Add a file src/payment/limit-note.txt with the text "Limit copy update." Commit message "PAY-3 limit copy". Open a pull request titled "PAY-3 limit copy". Wait up to 2 minutes and reload. In the merge checks area of the PR, quote both ChangeGuard checks. Expected: issue-key check passes ("Linked Jira issue: PAY-3."), QA check warns "PAY-3 has QA approval needing a retest before merge." Confirm the Merge button is still available (do not click it).
+4. Case B (no issue key). Create branch "chore/tidy-readme". Edit README.md, add a line "Tidy." Commit message "Tidy readme" (no issue key). Open a PR titled "Tidy readme". Quote both checks. Expected: issue-key check warns "Add a Jira issue key to the pull request title, branch or commit message."; QA check warns "No linked Jira issue found, so QA approval was not checked. …". Merge button still available.
+5. Case C (clean). In Jira PAY create a Story "CG merge clean" with description "Merge check clean case." Report its key (C). Open it, and in the ChangeGuard panel set "Sign off as" QA and click "Sign off this version". Expected: "Sign-offs current". Then in Bitbucket create branch "docs/C-notes" (use the real key, e.g. docs/PAY-20-notes). Add docs/merge-check-test.md with "Notes." Commit message "<key> notes". Open a PR titled "<key> notes". Quote both checks. Expected: issue-key passes; QA check passes "No additional retest detected for the linked QA approvals."
+6. Case D (unknown, optional). Create a Jira Story "CG merge unknown" and do NOT sign it off. Report its key (D). Create branch "docs/D-unknown" with docs/merge-unknown.md, PR titled "<key> unknown". Quote the QA check. Expected: "Could not verify QA approval for <key>." or a similar warning.
+7. Report the URLs of the PRs from steps 3 to 6.
+8. Ask me: "Shall I decline the test PRs and delete the test branches?" Wait for my answer.
+
+FINAL REPORT
+Step | PASS/FAIL | quoted text
+PR links: A=…, B=…, C=…, D=…
+Keys: C=…, D=…
+Anything unexpected: …
+NEXT ACTIONS FOR ME: short numbered list.
