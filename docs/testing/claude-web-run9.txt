@@ -1,0 +1,46 @@
+You are my QA tester for ChangeGuard (version 7.10.0). Jira: https://kuntal1461.atlassian.net, project PAY. Bitbucket: workspace changeguard-demo, repository payment-service (https://bitbucket.org/changeguard-demo/payment-service). I am signed in as admin of both. Do PART 1 to PART 4 in order.
+
+Rules:
+- After every step record: step number, PASS or FAIL, the exact on-screen text in quotes, and times where asked.
+- Do not merge anything unless a step says so. Do not delete anything unless a step says so.
+- Never type, copy or report any token, password or webhook URL.
+- To make commits, use Bitbucket's web editor: open the repository Source, switch to (or create) the branch, open or add the file, Edit, change the text, then Commit with the given message to that branch. Create a new branch from the main branch with "Create branch" when asked.
+- The ChangeGuard panel is under the Jira issue description (if missing: Apps button next to the issue title > ChangeGuard).
+
+===== PART 1: get ready =====
+1. Open PAY-8. In the ChangeGuard panel set "Sign off as" QA and click "Re-approve current state" (or "Sign off this version"). Expected: "QA sign-off recorded on v…" and headline "Sign-offs current".
+2. Open PAY-19. Same: QA, "Re-approve current state". Expected: "Sign-offs current".
+
+===== PART 2: real commits (Bitbucket web editor) =====
+3. Create branch "PAY-8-rounding" from main. Edit src/payment/Rounding.java: add one line at the end "// live check: refactor limit rounding". Commit message exactly: PAY-8 Refactor limit rounding ₹ (live). Note the clock time of the commit (PUSH TIME).
+4. Create branch "tidy-rounding" from main. Edit src/payment/Rounding.java: add "// tidy". Commit message: Round limit checks to two decimals: tidy. Then edit it again, add "// tidy 2", commit message: Round limit checks to two decimals: tidy 2.
+5. Create branch "PAY-3-limit-check" from main. Edit src/payment/LimitValidator.java: add "// live check: enforce the limit". Commit message: PAY-3 Enforce the payment limit.
+6. Switch to the existing branch "docs/PAY-19-notes". Edit docs/merge-check-test.md: add a line "Notes 2." Commit message: PAY-19 notes 2.
+
+===== PART 3: what ChangeGuard shows (Run 9). Number these steps R1 to R14. Wait 1 minute after PART 2 before R1. =====
+1. Open PAY-8 > Code tab. Expected: the commit "PAY-8 Refactor limit rounding ₹ (live)" from changeguard-demo/payment-service, marked "material", file src/payment/Rounding.java (NOT "files not known (counts as material)"). Report how many seconds after the push it appeared (expected under 60).
+2. Read PAY-8's headline and timeline. Expected: "QA sign-off is stale" and "QA sign-off came before new code: 1 commit after sign-off (…), touching src/payment/Rounding.java."; the commit drawn red after the QA marker on the Code lane.
+3. In Bitbucket open payment-service > Pull requests > Create pull request from PAY-3-limit-check into the main branch, title "PAY-3 Enforce the payment limit". Create it and report its number (#N).
+4. Open PAY-3 > Code tab (reload). Expected: under "Linked pull requests" "PR #N PAY-3 Enforce the payment limit (open)" and an event "opened PR #N".
+5. Edit PAY-3's description: change "₹50,000" to "₹40,000". Save. The panel shows a new story version.
+6. In Bitbucket merge PR #N.
+7. Reload PAY-3 > Code tab. Expected: an event "merged PR #N" and "PR #N PAY-3 Enforce the payment limit (merged)".
+8. PAY-3 > Impact tab. Expected: under "Code files" a line starting "Review:" naming LimitValidator.java, listed first. Risk tab: a line "PR #N was merged while the requirement was at v…; it is now v… (+15)". Quote both.
+9. Edit PAY-3's description back to "₹50,000" and save (cleanup).
+10. Open PAY > ChangeGuard > Code connection. Expected: "Connected: repositories sent changes to ChangeGuard in the last 7 days."; a row for payment-service, Host "Bitbucket", "Last change received" within the last minutes, "active"; the share line "N% of recent commits name an issue (x of y). Target: 90%."
+11. Under "Commits and pull requests without an issue key" quote the suggestions. Expected: "… Round limit checks to two decimals: tidy" suggesting PAY-8 with "High confidence"/"Medium confidence"/"Low confidence" and "Why: …".
+12. On one suggestion click "Not this issue". Expected: "ChangeGuard will not suggest PAY-8 for this change again." On the other click "Confirm link", then confirm in "Link to PAY-8?". Expected: "Linked to PAY-8."
+13. Open PAY-8. Expected: a new web link to the Bitbucket commit in the issue links, and the Code tab lists that commit. Reload Code connection: the rejected suggestion does not come back.
+14. Create a Story "CG code area check" with description "Check the limit rounding." and Components = Payments (no code linked). Open its Impact tab. Expected: "Likely code areas" with "No code is linked to this issue yet. These areas usually change with its components: worth a check." and an area like "payment-service/src/payment/". Report the key and the lines.
+
+===== PART 4: clean docs-only case (merge check case C) =====
+P1. Open PAY-19 and reload. Code tab: the commit "PAY-19 notes 2" is listed as "minor" (not "files not known"). Headline still "Sign-offs current". Quote both.
+P2. Open pull request #3 ("PAY-19 notes") in Bitbucket and reload. Quote both ChangeGuard checks. Expected: "Linked Jira issue: PAY-19." and "No additional retest detected for the linked QA approvals."
+P3. Cleanup: decline pull requests #2, #3 and #4 and delete their source branches (chore/tidy-readme, docs/PAY-19-notes, docs/PAY-20-unknown). Keep PR #1 and the PR from step 3 of PART 3 open or merged as the steps left them.
+
+FINAL REPORT
+Part | Result (PASS / PARTIAL / FAIL) | Failed steps (step number + quoted text)
+PUSH TIME and seconds until the PAY-8 commit appeared: …
+Keys and PR numbers: …
+Anything unexpected: …
+NEXT ACTIONS FOR ME: short numbered list.
