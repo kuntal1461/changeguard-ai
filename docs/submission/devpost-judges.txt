@@ -1,0 +1,24 @@
+The in-app demo requires a Jira Cloud site and a project admin; repository setup is optional. Allow several minutes for the core demo and additional time for the optional integrations. You need to be an admin of one Jira Software project (company-managed or team-managed; a new empty project is best).
+
+1. Install. Open the installation link (https://github.com/kuntal1461/changeguard-ai/blob/main/INSTALL.md), pick your site and install ChangeGuard (tick Jira; tick Confluence too if your site has it).
+2. Open the project page. In your project's sidebar, open ChangeGuard (under Apps if the sidebar groups them). Choose the Demo tab.
+3. Use demo data. Click Use demo data, then Add demo data in the dialog. ChangeGuard creates 8 issues as you (all labelled `changeguard-demo`), edits the limit story twice and records sign-offs from you. Allow up to two minutes; if it stops part way, click again and it carries on. Running it twice creates nothing new.
+4. Story change. Click Open next to "Implement payment transaction limit". The ChangeGuard panel says the QA sign-off is stale: QA approved v2 (₹1,00,000) and the story is now v3 (₹50,000, premium customers exempt). Look at:
+   - What changed: the number struck and replaced, the new exemption.
+   - Impact: the three linked tests to rerun. On a site without a "Test" issue type they are linked with "relates to" and still count as tests, because their titles start with "Test:".
+   - Risk: each rule with its points and a sentence.
+   - History: v3 with the reason "Compliance asked for a lower cap".
+   - The sidebar status ("Stale") gives the same answer without opening the panel.
+5. Echo. After a minute, reload the limit story. ChangeGuard lists "Show the transaction limit in the confirmation email" as still mentioning ₹1,00,000. (The search runs in the background, once per version.)
+6. Code change. Open the rounding story ("Round limit checks to two decimals"): QA approved it on the code it tested, so its sign-offs are current. Back on the Demo tab, click Simulate a push. ChangeGuard records a sample commit, "Refactor limit rounding [simulated]", changing `src/payment/Rounding.java` and `LimitValidator.java`, through the same code path a real repository webhook uses. Reload the rounding story: the code lane turns red and the Code tab marks the commit as material. (Optional: in the project settings, add `src/payment/**` as a high-risk path before simulating, and the risk rises.)
+7. Quiet changes. Fix a typo in the limit story's description, or reword a sentence without changing its meaning. No new stale sign-off appears.
+8. Act on it. On the limit story: Create retest tasks (a confirmation lists the tests first; clicking again creates no duplicates), Notify the approvers, then Sign off → re-approve the current state. The headline turns green and the History tab keeps every step.
+9. Project page. The Releases tab lists every stale sign-off in the project with filters. Readiness cards appear per unreleased fix version: the demo creates none, so create a version (for example 2.4) and add it to the demo stories to see one. Adding a fix version counts as a material change, so it also makes that story's sign-offs stale. The Exports tab gives the CSV audit export, the release sign-off pack and the release notes draft for a version.
+10. Rovo (if Rovo is on your site). Open Rovo chat, choose the ChangeGuard agent and ask, with your own project and issue keys: "Which approved stories in `<project key>` changed after sign-off?", "What changed in `<limit story key>` since QA approved it?", "Which commits landed on `<rounding story key>` after QA signed off?", "Draft updated test cases for `<limit story key>`."
+11. Release gate (optional, company-managed project). Project settings → ChangeGuard: switch the gate on and choose a status such as "Ready for Release". Then add the "ChangeGuard release gate" validator to that transition in the workflow editor. Moving a story with a stale High or Critical sign-off to that status is blocked.
+
+Optional Bitbucket merge checks. The companion must be installed separately and configured by the administrators as described in the companion README (https://github.com/kuntal1461/changeguard-ai/tree/main/companion/bitbucket). The in-app judge demo uses Jira only.
+
+Cleaning up. Search `labels = changeguard-demo` and delete the demo issues.
+
+Connecting a real repository. The Code connection tab shows project admins the webhook address and setup steps for Bitbucket Cloud and GitHub. The address needs a secret token held by the app's administrators, so judges should use Simulate a push, which exercises the same code path.

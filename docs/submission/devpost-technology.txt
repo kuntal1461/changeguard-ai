@@ -1,0 +1,10 @@
+ChangeGuard AI is built entirely on Atlassian Forge (UI Kit, Node.js 22 runtime, Forge storage). It was started on December 16, 2026, during the hackathon period.
+
+Products and what each does in the app:
+
+- Jira (main product): an issue panel and issue sidebar status show whether each Dev/QA/PO sign-off still covers the current story and code; a project page shows release readiness, stale sign-offs, history and exports; a project settings page; issue triggers record each version of a story; a workflow validator (release gate) blocks a release transition while a serious sign-off is stale; an indexed issue property makes the results searchable with JQL. After the user confirms, the app writes comments, retest tasks and links in Jira.
+- Rovo: a "ChangeGuard" Rovo agent with eight Forge actions answers questions such as "Is release 2.4 ready?" or "What changed since QA approved this story?" and can draft updated test cases. It uses the same operations as the Jira UI, as the signed-in user.
+- Bitbucket Cloud: repository webhooks deliver pushes and pull requests to a Forge web trigger; the app reads each commit's changed files (read-only) to tell material code changes from docs/tests-only ones. An optional companion Forge app adds Bitbucket merge checks (issue key required; block merge when QA must retest).
+- Confluence: tracks a linked design page's versions and finds Confluence pages that still mention a value the story removed (for example an old limit).
+
+All data stays in Forge storage. Forge LLM is not used. The app makes one outbound call, to api.bitbucket.org for commit file lists, so it is not "Runs on Atlassian".
