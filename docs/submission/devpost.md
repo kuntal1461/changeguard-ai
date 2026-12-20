@@ -15,10 +15,10 @@ Paste section by section into the Devpost form. Fill every `TODO(user)`. Before 
 | Category | **Apps for Software Teams** |
 | Bonus prize (primary) | **Best Agents with Rovo** |
 | Other bonus materials (a submission can win at most one bonus) | Best app with Atlassian MCP: **not entered** (`rovo:mcp` is not deployable with the current Forge CLI); Best Marketplace published app *(listing or review ticket link)*. Teamwork Graph materials require a successful live check of T-1501/T-0408. |
-| Built with | Atlassian Forge, Jira Cloud, Confluence, Teamwork Graph, Rovo, Bitbucket Cloud, TypeScript, Forge UI Kit, Vitest |
+| Built with | Atlassian Forge, Jira Cloud, Confluence, Rovo, Bitbucket Cloud, TypeScript, Forge UI Kit, Vitest |
 | Video | https://youtu.be/uA6tG351Ftc |
-| Install link | TODO(user): Forge distribution link from the production environment (T-1701) |
-| Repository (if asked) | TODO(user): public repo URL, or "private, available to judges on request" |
+| Install link | https://developer.atlassian.com/console/install/d5a087ef-39a4-4d75-b5e1-090700284c88?signature=AYABeOmOjsFqx6y6Vbwe8HlO0gcAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBj7UhzwM4ZUS5bYhaCb0AcwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDNJGk8czTmM9Mb6dlQIBEIA7DIwOsg8fTNt1%2BKVEs32gdK0jt1GlktGYM%2BslO9jvoDtzaxhLmjDDcDd4XQSj8ptymOzQJgrI3%2BB8yzwAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHMZJk9oL%2B9BrYfaIziFHcmAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMWWUNkgIENyQwoyYXAgEQgDuIVS9l4iq3xTcc85ITPWQV5KAhiRWfgI198UeTAQ8fC3%2FelAEHeMj7V5lxDwLbDL6JxjKM1klHEf3FXwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAdzqOJct2L5UWY0mlNHdIMkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwfnsyiOvbiM5p%2BcwkCARCAO56WCsbBlRKvLWzxX4ZqgNJ4zctblYH2VOKQDBemzkIEDXUR%2FFNtbiR8pjJPFl%2FcUe4sBN4e0alJPtuZAgAAAAAMAAAQAAAAAAAAAAAAAAAAAP2uh8PnDv16Gl%2BcQaIU%2BN%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADL8axrcOYWbgkvrqCp2N3SQRdN9kbD%2Byb5AvKnrOeBGgC7XJiKU%2FW0vMM4PURVMTEm5vznLru1vgZQOsIaM6%2Ff8eWk%3D&product=jira&product=confluence (production; Jira and Confluence, sharing with anyone) |
+| Repository (if asked) | https://github.com/kuntal1461/changeguard-ai (must be public before submitting) |
 | Team | TODO(user): team member names |
 
 ## Bonus entry: Best Agents with Rovo
@@ -46,7 +46,7 @@ Paste section by section into the Devpost form. Fill every `TODO(user)`. Before 
 - Video segments 7 and 8 (Rovo drafts the test; "Is release 2.4 ready?").
 - Screenshot: the agent asking for confirmation before creating tasks.
 
-*(Status: built and deployed to development; live answers still to be checked, T-1402/T-1403. Rovo must be on the judge's site.)*
+*(Rovo must be on the judge's site.)*
 
 ## Inspiration
 
@@ -106,16 +106,16 @@ ChangeGuard treats a sign-off as covering **one version of the story and one sta
 
 ## What's next for ChangeGuard
 
-- Complete live verification of Confluence echoes, design-document sign-offs and Teamwork Graph enrichment.
+- Complete live verification of Teamwork Graph enrichment and publishing findings into the graph.
 - Per-site webhook secrets, so every team can connect its own repository from the Code connection tab.
-- Run registration and live checks of the optional Bitbucket companion app’s issue-key and QA retest merge checks.
+- Distribute the Bitbucket companion app (merge checks) alongside the Jira app.
 - Validate deployment drift against real eligible deployment records.
 
 ## Instructions for judges
 
 The in-app demo requires a Jira Cloud site and a project admin; repository setup is optional. Allow several minutes for the core demo and additional time for the optional integrations. You need to be an admin of one Jira Software project (company-managed or team-managed; a new empty project is best).
 
-1. **Install.** Open TODO(user): install link, and install ChangeGuard on your Jira Cloud site.
+1. **Install.** Open the installation link above, pick your site and install ChangeGuard (tick Jira; tick Confluence too if your site has it).
 2. **Open the project page.** In your project's sidebar, open **ChangeGuard** (under Apps if the sidebar groups them). Choose the **Demo** tab.
 3. **Use demo data.** Click **Use demo data**, then **Add demo data** in the dialog. ChangeGuard creates 8 issues as you (all labelled `changeguard-demo`), edits the limit story twice and records sign-offs from you. Allow up to two minutes; if it stops part way, click again and it carries on. Running it twice creates nothing new.
 4. **Story change.** Click **Open** next to "Implement payment transaction limit". The ChangeGuard panel says the **QA sign-off is stale**: QA approved v2 (₹1,00,000) and the story is now v3 (₹50,000, premium customers exempt). Look at:
@@ -136,11 +136,11 @@ The in-app demo requires a Jira Cloud site and a project admin; repository setup
 
 **Cleaning up.** Search `labels = changeguard-demo` and delete the demo issues.
 
-**Connecting a real repository.** The **Code connection** tab shows project admins the webhook address and setup steps for Bitbucket Cloud and GitHub. The address needs a secret token held by the app's administrators, so judges should use **Simulate a push**, which exercises the same code path. TODO(user): decide whether to offer judges a token on request, or leave this sentence as is.
+**Connecting a real repository.** The **Code connection** tab shows project admins the webhook address and setup steps for Bitbucket Cloud and GitHub. The address needs a secret token held by the app's administrators, so judges should use **Simulate a push**, which exercises the same code path.
 
 ## How it meets the technology requirement
 
-ChangeGuard’s Jira app was built on Atlassian Forge during the hackathon period. It integrates **Jira** (issue panel, sidebar, project page, project settings, workflow validator, issue triggers, indexed issue property), **Rovo** (an agent and eight actions) and receives code activity from **Bitbucket Cloud** (and GitHub) through a Forge web trigger. It also reads permitted Confluence page metadata and search matches and Teamwork Graph data. Data is stored in Forge storage. Forge LLM is not used. The app makes one outbound call, to `api.bitbucket.org` for commit file lists, so it is not "Runs on Atlassian".
+ChangeGuard’s Jira app was built on Atlassian Forge during the hackathon period. It integrates **Jira** (issue panel, sidebar, project page, project settings, workflow validator, issue triggers, indexed issue property), **Rovo** (an agent and eight actions) and receives code activity from **Bitbucket Cloud** (and GitHub) through a Forge web trigger. It also reads permitted Confluence page metadata and search matches. Data is stored in Forge storage. Forge LLM is not used. The app makes one outbound call, to `api.bitbucket.org` for commit file lists, so it is not "Runs on Atlassian".
 
 ## Submission checklist (from requirements.md §1 and §8)
 
