@@ -16,7 +16,7 @@ Paste section by section into the Devpost form. Fill every `TODO(user)`. Before 
 | Bonus prize (primary) | **Best Agents with Rovo** |
 | Other bonus materials (a submission can win at most one bonus) | Best app with Atlassian MCP: **not entered** (`rovo:mcp` is not deployable with the current Forge CLI); Best Marketplace published app *(listing or review ticket link)*. Teamwork Graph materials require a successful live check of T-1501/T-0408. |
 | Built with | Atlassian Forge, Jira Cloud, Confluence, Teamwork Graph, Rovo, Bitbucket Cloud, TypeScript, Forge UI Kit, Vitest |
-| Video | TODO(user): public YouTube URL |
+| Video | https://youtu.be/uA6tG351Ftc |
 | Install link | TODO(user): Forge distribution link from the production environment (T-1701) |
 | Repository (if asked) | TODO(user): public repo URL, or "private, available to judges on request" |
 | Team | TODO(user): team member names |
