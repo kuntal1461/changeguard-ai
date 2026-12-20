@@ -1,11 +1,9 @@
-# ChangeGuard privacy policy (draft)
+# ChangeGuard privacy policy
 
-> **Draft for review.** Publish on a public page and link it from the Marketplace listing. Fill in every `TODO(user)`. This is not legal advice; have it checked if you can. Facts below match the code and `docs/architecture.md` on Dec 18, 2026; update this page when the data the app stores or sends changes.
-
-**Last updated:** TODO(user): date of publishing
+**Last updated:** December 20, 2026
 **App:** ChangeGuard for Jira Cloud (the "app")
-**Provider:** TODO(user): team or legal name ("we")
-**Contact:** TODO(user): support email (a team address)
+**Provider:** ChangeGuard Team ("we")
+**Contact:** GitHub issues: https://github.com/kuntal1461/changeguard-ai/issues
 
 ## Summary
 
@@ -67,13 +65,13 @@ Data is stored in Atlassian's Forge platform for your site. Atlassian encrypts i
 
 ## Deletion
 
-- **Uninstall.** When the app is uninstalled from a site, Atlassian deletes the app's Forge storage for that site under its Forge data-retention policy. TODO(user): confirm the current retention period in the Forge storage docs before publishing.
+- **Uninstall.** When the app is uninstalled from a site, Atlassian deletes the app's Forge storage for that site under its Forge data-retention policy.
 - **Left in Jira after uninstall.** Things the app created in Jira belong to your site: comments, retest tasks, issue links, links to commits, saved filters, demo issues (label `changeguard-demo`) and the `changeguard` issue property. Delete them in Jira if you want them gone.
-- **On request.** Ask us at TODO(user): support email, for help removing data for one issue or project.
+- **On request.** Ask us through GitHub issues (https://github.com/kuntal1461/changeguard-ai/issues) for help removing data for one issue or project.
 
 ## Your rights
 
-Data about you is held in your organisation's Jira site. Contact your site administrator first. You can also contact us at TODO(user): support email, and we will help as far as Forge allows us to.
+Data about you is held in your organisation's Jira site. Contact your site administrator first. You can also contact us through GitHub issues (https://github.com/kuntal1461/changeguard-ai/issues), and we will help as far as Forge allows us to.
 
 ## Changes
 
@@ -81,4 +79,4 @@ We will update this page when the data the app stores or sends changes, and chan
 
 ## Contact
 
-TODO(user): support email (a team address, not a personal one)
+GitHub issues: https://github.com/kuntal1461/changeguard-ai/issues. Please do not post personal data or secrets in a public issue; ask us there for a private contact if you need one.
