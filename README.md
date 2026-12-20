@@ -1,6 +1,8 @@
 # ChangeGuard AI
 
-A Forge app for Jira that flags when the requirement **or** the code changes after work was built, tested or approved, and says which sign-offs are no longer valid and what to do about it. Built for **Codegeist 2026** (Apps for Software Teams, plus the Rovo, MCP, Teamwork Graph and Marketplace bonuses).
+A Forge app for Jira that flags when the requirement **or** the code changes after work was built, tested or approved, and says which sign-offs are no longer valid and what to do about it. Built for **Codegeist 2026** (Apps for Software Teams, bonus: Best Agents with Rovo).
+
+**[Install ChangeGuard AI](INSTALL.md)** · [Demo video](https://youtu.be/uA6tG351Ftc)
 
 **Submission deadline: Tue Dec 22, 2026, 3:00 pm EST = Wed Dec 23, 1:30 am IST.**
 
