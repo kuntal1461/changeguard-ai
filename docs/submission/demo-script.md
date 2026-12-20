@@ -14,10 +14,11 @@ Rewritten Dec 20, 2026 for what is built and passed live. It uses the in-app dem
 
 1. Production install on the demo site (Jira and Confluence), opened once as a project admin.
 2. In an empty project (for example key `PAY`): project sidebar → **ChangeGuard** → **Demo** → **Use demo data** → confirm → wait for "Demo data is ready."
-3. Set **Fix versions = 2.4** (unreleased) on "Implement payment transaction limit" and "Round limit checks to two decimals".
-4. ChangeGuard settings: high-risk path `src/payment/**`. Optional for segment 7: add a "Ready for Release" status with the **ChangeGuard release gate** rule, and switch the gate on.
-5. Optional for the echo shot: a Confluence page "Payment limits spec" saying "Maximum transaction amount is ₹1,00,000."
-6. Zoom the browser to 110–125%. Close other tabs and notifications.
+3. Set **Fix versions = 2.4** (unreleased) on "Implement payment transaction limit" and "Round limit checks to two decimals". Easiest: Releases → 2.4 → Add work items. Adding a fix version counts as a story change, so it makes sign-offs stale.
+4. Open "Round limit checks to two decimals" → Sign off as **QA** → **Re-approve current state**, so it starts green ("Sign-offs current") and segment 4 shows a fresh, code-only stale sign-off. The limit story now reads "v2 → v4" instead of "v2 → v3": say "the story changed since QA approved", not a version number.
+5. ChangeGuard settings: high-risk path `src/payment/**`. Optional for segment 7: add a "Ready for Release" status with the **ChangeGuard release gate** rule, and switch the gate on.
+6. Optional for the echo shot: a Confluence page "Payment limits spec" saying "Maximum transaction amount is ₹1,00,000."
+7. Zoom the browser to 110–125%. Close other tabs and notifications.
 
 ## Shot list
 
@@ -38,8 +39,8 @@ Rewritten Dec 20, 2026 for what is built and passed live. It uses the in-app dem
 **Clicks:** open "Implement payment transaction limit".
 
 1. Sidebar glance: lozenge "Stale" and its one-line cause (2 s).
-2. Panel timeline: story lane v1 → v2 → v3, QA marker on v2, the part after it red with "stale".
-3. Headline "QA sign-off is stale", "QA approved v2; the story changed since: v2 → v3."
+2. Panel timeline: story lane v1 → v2 → v3 → v4, QA marker on v2, the part after it red with "stale".
+3. Headline "Dev and QA sign-offs are stale" with "QA approved v2; the story changed since: v2 → v4." (the last step is the fix version)
 4. **What changed**: "1,00,000" struck, "50,000" added, "Premium customers are exempt" added.
 5. **Impact**: the three linked tests first, then code files.
 6. **Echoes**: "Show the transaction limit in the confirmation email still mentions 1,00,000" (and the Confluence page if prepared).
